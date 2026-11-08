@@ -4,6 +4,7 @@ import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { createCapacityGate } from './capacity.js';
 import { createLogger } from './log.js';
+import { redactText } from './redact.js';
 
 function envInt(name, fallback, minimum, maximum) {
   const raw = process.env[name];
@@ -251,6 +252,13 @@ async function execute(request, response) {
     let context;
     let page;
     let result;
+    let finalUrl = null;
+    let httpStatus = null;
+    let readyState = null;
+    let firstPageError = null;
+    const consoleErrors = [];
+    const pageErrors = [];
+    const failedRequests = [];
     const started = Date.now();
     try {
       browser = await getBrowser();
@@ -266,19 +274,72 @@ async function execute(request, response) {
         return origin === target.origin ? route.continue() : route.abort('blockedbyclient');
       });
       page = await context.newPage();
+      page.on('console', (message) => {
+        if (message.type() !== 'error' || consoleErrors.length >= 20) return;
+        const text = message.text();
+        // Resource-load errors produced by our own off-origin route block are expected noise.
+        if (/net::ERR_BLOCKED_BY_CLIENT/i.test(text)) return;
+        let locationUrl = '';
+        try { locationUrl = message.location()?.url ?? ''; } catch { locationUrl = ''; }
+        if (locationUrl) {
+          try { if (new URL(locationUrl).origin !== target.origin) return; } catch { return; }
+        }
+        consoleErrors.push(redactText(text, { maxLength: 500 }));
+      });
+      page.on('pageerror', (error) => {
+        const text = error?.message ?? String(error);
+        if (pageErrors.length < 20) pageErrors.push(redactText(text, { maxLength: 500 }));
+        if (firstPageError === null) firstPageError = text;
+      });
+      page.on('requestfailed', (request) => {
+        if (failedRequests.length >= 20) return;
+        let origin;
+        try { origin = new URL(request.url()).origin; }
+        catch { return; }
+        // Off-origin requests are deliberately aborted by the context route.
+        if (origin !== target.origin) return;
+        failedRequests.push({
+          url: redactText(request.url()),
+          method: redactText(request.method()),
+          failure: redactText(request.failure()?.errorText ?? 'unknown failure', { maxLength: 500 }),
+        });
+      });
       await page.routeWebSocket(/.*/, (socket) => socket.close({ code: 1008, reason: 'Blocked by Agnos' }));
       const navigation = await page.goto(target.href, { waitUntil: 'domcontentloaded', timeout: 15_000 });
       if (controller.signal.aborted) throw new Error('Run canceled');
-      if (!navigation || new URL(page.url()).origin !== target.origin) throw new Error('Navigation escaped configured target origin');
+      finalUrl = page.url();
+      httpStatus = navigation ? navigation.status() : null;
+      if (!navigation || new URL(finalUrl).origin !== target.origin) throw new Error('Navigation escaped configured target origin');
+      if (controller.signal.aborted) throw new Error('Run canceled');
+      await page.waitForLoadState('load', { timeout: 5_000 }).catch(() => {});
+      readyState = await page.evaluate(() => document.readyState);
+      if (firstPageError !== null) throw new Error(`Uncaught page error: ${firstPageError}`);
       const title = await page.title();
       if (!title.trim()) throw new Error('Page title is empty');
-      result = { status: 'passed', suite: 'smoke', title, durationMs: Date.now() - started };
+      result = {
+        status: 'passed',
+        suite: 'smoke',
+        title: redactText(title),
+        finalUrl: redactText(finalUrl),
+        httpStatus,
+        readyState,
+        consoleErrors: [...consoleErrors],
+        pageErrors: [...pageErrors],
+        failedRequests: [...failedRequests],
+        durationMs: Date.now() - started,
+      };
     } catch (error) {
       const canceled = controller.signal.aborted;
       result = {
         status: canceled ? 'canceled' : 'failed',
         suite: 'smoke',
-        error: canceled ? 'Canceled' : error.message.slice(0, 1000),
+        error: canceled ? 'Canceled' : redactText(error?.message ?? String(error), { maxLength: 1_000 }),
+        finalUrl: finalUrl === null ? null : redactText(finalUrl),
+        httpStatus,
+        readyState,
+        consoleErrors: [...consoleErrors],
+        pageErrors: [...pageErrors],
+        failedRequests: [...failedRequests],
         durationMs: Date.now() - started,
       };
     } finally {

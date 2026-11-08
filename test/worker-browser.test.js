@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -106,6 +106,11 @@ test('worker runs an isolated browser with service workers, WebSockets, and cros
   const result = await response.json();
   assert.equal(result.status, 'passed');
   assert.equal(result.title, 'Hardened worker fixture');
+  assert.equal(result.finalUrl, `http://127.0.0.1:${fixturePort}/`);
+  assert.equal(result.httpStatus, 200);
+  assert.equal(result.readyState, 'complete');
+  assert.deepEqual(result.consoleErrors, []);
+  assert.deepEqual(result.pageErrors, []);
   assert.deepEqual(result.artifacts, ['result.json', 'trace.zip']);
   assert.deepEqual((await readdir(join(artifactDir, runId))).sort(), ['result.json', 'trace.zip']);
   assert.deepEqual(await readdir(artifactDir), [runId]);
@@ -366,4 +371,120 @@ test('worker admits parallel runs up to its concurrency limit and rejects excess
   assert.match(metrics, /^agnos_worker_runs_total\{status="passed"\} 2$/m);
   assert.match(metrics, /^agnos_worker_admission_rejected_total 1$/m);
   assert.match(metrics, /^agnos_worker_active_runs 0$/m);
+});
+
+test('worker fails on an uncaught page error and redacts the bearer token it carried', { skip: enabled ? false : 'WORKER_BROWSER_TEST not set' }, async (t) => {
+  const runId = '88888888-8888-4888-8888-888888888888';
+  const artifactDir = await mkdtemp(join(tmpdir(), 'agnos-worker-pageerror-'));
+  const secret = 'abcdef1234567890secretbearer';
+  const fixture = createServer((request, response) => {
+    if (request.url !== '/') {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html><head><title>Page error fixture</title></head>
+      <body><script>throw new Error('Bearer ${secret}');</script></body></html>`);
+  });
+  const fixturePort = await listen(fixture);
+  const workerPort = await freePort();
+  const token = 'p'.repeat(64);
+  const child = spawn(process.execPath, ['src/worker.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env,
+      WORKER_TOKEN: token,
+      WORKER_PORT: String(workerPort),
+      SUT_BASE_URL: `http://127.0.0.1:${fixturePort}`,
+      ARTIFACT_DIR: artifactDir,
+    },
+    stdio: 'ignore',
+  });
+  t.after(async () => {
+    child.kill('SIGTERM');
+    await Promise.race([once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 2_000))]);
+    await new Promise((resolve) => fixture.close(resolve));
+    await rm(artifactDir, { recursive: true, force: true });
+  });
+  let ready = false;
+  for (let i = 0; i < 100; i += 1) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${workerPort}/health`, { headers: { authorization: `Bearer ${token}` } });
+      ready = response.status === 200;
+      break;
+    } catch { await new Promise((resolve) => setTimeout(resolve, 20)); }
+  }
+  assert.equal(ready, true);
+  const response = await fetch(`http://127.0.0.1:${workerPort}/execute/smoke`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ runId }),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.status, 'failed');
+  assert.ok(Array.isArray(result.pageErrors));
+  assert.ok(result.pageErrors.length > 0);
+  assert.equal(result.pageErrors[0].includes(secret), false);
+  assert.ok(result.pageErrors[0].includes('Bearer [redacted]'));
+  assert.equal(result.error.includes(secret), false);
+  assert.match(result.error, /\[redacted\]/);
+  assert.equal(JSON.stringify(result).includes(secret), false);
+  const onDisk = await readFile(join(artifactDir, runId, 'result.json'), 'utf8');
+  assert.equal(onDisk.includes(secret), false);
+  assert.ok(onDisk.includes('[redacted]'));
+  assert.equal(JSON.parse(onDisk).status, 'failed');
+});
+
+test('worker records console errors without failing the run', { skip: enabled ? false : 'WORKER_BROWSER_TEST not set' }, async (t) => {
+  const runId = '99999999-9999-4999-8999-999999999999';
+  const artifactDir = await mkdtemp(join(tmpdir(), 'agnos-worker-console-'));
+  const fixture = createServer((request, response) => {
+    if (request.url !== '/') {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html><head><title>Console fixture</title></head>
+      <body><script>console.error('boom');</script></body></html>`);
+  });
+  const fixturePort = await listen(fixture);
+  const workerPort = await freePort();
+  const token = 'e'.repeat(64);
+  const child = spawn(process.execPath, ['src/worker.js'], {
+    cwd: new URL('..', import.meta.url),
+    env: {
+      ...process.env,
+      WORKER_TOKEN: token,
+      WORKER_PORT: String(workerPort),
+      SUT_BASE_URL: `http://127.0.0.1:${fixturePort}`,
+      ARTIFACT_DIR: artifactDir,
+    },
+    stdio: 'ignore',
+  });
+  t.after(async () => {
+    child.kill('SIGTERM');
+    await Promise.race([once(child, 'exit'), new Promise((resolve) => setTimeout(resolve, 2_000))]);
+    await new Promise((resolve) => fixture.close(resolve));
+    await rm(artifactDir, { recursive: true, force: true });
+  });
+  let ready = false;
+  for (let i = 0; i < 100; i += 1) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${workerPort}/health`, { headers: { authorization: `Bearer ${token}` } });
+      ready = response.status === 200;
+      break;
+    } catch { await new Promise((resolve) => setTimeout(resolve, 20)); }
+  }
+  assert.equal(ready, true);
+  const response = await fetch(`http://127.0.0.1:${workerPort}/execute/smoke`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ runId }),
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.status, 'passed');
+  assert.ok(result.consoleErrors.some((entry) => entry.includes('boom')));
+  assert.deepEqual(result.pageErrors, []);
 });

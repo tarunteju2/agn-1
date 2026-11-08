@@ -13,6 +13,7 @@
     "fixture": "node src/fixture.js",
     "test": "node --test",
     "test:browser": "playwright test",
+    "ci:local": "bash scripts/ci-local.sh",
     "db:init": "node scripts/init-db.js",
     "db:role": "node scripts/create-app-role.js",
     "db:backup": "node scripts/backup-db.js",

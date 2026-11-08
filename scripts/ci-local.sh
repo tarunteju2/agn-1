@@ -65,7 +65,7 @@ check_compose() {
 API_TOKEN=ci-local-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 WORKER_TOKEN=ci-local-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 POSTGRES_PASSWORD=ci-local-postgres-password
-APP_DATABASE_PASSWORD=ci-local-app-database-password
+APP_DATABASE_PASSWORD=ci-local-app-database-password-cccccccc
 EOF
   local rc=0 profile
   for profile in default temporal backup; do

@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && chown -R pwuser:pwuser /app
 RUN mkdir -p /artifacts && chown pwuser:pwuser /artifacts
-COPY --chown=pwuser:pwuser src/worker.js src/capacity.js src/log.js ./src/
+COPY --chown=pwuser:pwuser src/worker.js src/capacity.js src/log.js src/redact.js ./src/
 USER pwuser
 EXPOSE 4100
 CMD ["node", "src/worker.js"]
