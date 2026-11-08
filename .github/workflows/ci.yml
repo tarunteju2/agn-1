@@ -15,6 +15,7 @@ concurrency:
 jobs:
   unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +33,7 @@ jobs:
 
   postgres:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:17-alpine
@@ -59,6 +61,7 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     env:
       SUT_BASE_URL: http://127.0.0.1:4173
       WORKER_BROWSER_TEST: '1'
@@ -94,6 +97,7 @@ jobs:
 
   compose-config:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Validate Compose configuration with throwaway values
@@ -108,9 +112,12 @@ jobs:
           docker compose config --quiet
       - name: Validate Compose configuration with the temporal profile
         run: docker compose --profile temporal config --quiet
+      - name: Validate Compose configuration with the backup profile
+        run: docker compose --profile backup config --quiet
 
   temporal:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17-alpine
@@ -166,9 +173,44 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Build API image
         run: docker build --file Dockerfile.api --tag agnos-api:ci .
       - name: Build worker image
         run: docker build --file Dockerfile.worker --tag agnos-worker:ci .
+
+  image-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: docker-build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build --file Dockerfile.api --tag agnos-api:ci .
+      - name: Build worker image
+        run: docker build --file Dockerfile.worker --tag agnos-worker:ci .
+      # Advisory only until a baseline is accepted; findings do not fail this job.
+      - name: Scan API image
+        run: |
+          set -euo pipefail
+          mkdir -p image-scan
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --format table --exit-code 0 agnos-api:ci \
+            | tee image-scan/agnos-api.txt
+      - name: Scan worker image
+        run: |
+          set -euo pipefail
+          mkdir -p image-scan
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --format table --exit-code 0 agnos-worker:ci \
+            | tee image-scan/agnos-worker.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-scan-reports
+          path: image-scan/
+          if-no-files-found: ignore
