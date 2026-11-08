@@ -1,0 +1,174 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm sbom --sbom-format=cyclonedx > agnos-sbom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: agnos-sbom.json
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  browser:
+    runs-on: ubuntu-latest
+    env:
+      SUT_BASE_URL: http://127.0.0.1:4173
+      WORKER_BROWSER_TEST: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - name: Run browser suite against the fixture
+        run: |
+          set -euo pipefail
+          npm run fixture >/tmp/agnos-fixture.log 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 50); do
+            if curl -fsS "$SUT_BASE_URL/" >/dev/null; then break; fi
+            sleep 0.2
+          done
+          curl -fsS "$SUT_BASE_URL/" >/dev/null
+          npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-artifacts
+          path: |
+            artifacts/
+            test-results/
+          if-no-files-found: ignore
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration with throwaway values
+        run: |
+          set -euo pipefail
+          cat > .env <<'EOF'
+          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          POSTGRES_PASSWORD=ci-postgres-password
+          APP_DATABASE_PASSWORD=ci-app-database-password
+          EOF
+          docker compose config --quiet
+      - name: Validate Compose configuration with the temporal profile
+        run: docker compose --profile temporal config --quiet
+
+  temporal:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      temporal:
+        image: temporalio/auto-setup:1.25.2
+        env:
+          DB: postgres12
+          DB_PORT: "5432"
+          DBNAME: temporal
+          VISIBILITY_DBNAME: temporal_visibility
+          POSTGRES_SEEDS: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PWD: postgres
+        ports:
+          - 7233:7233
+    env:
+      TEMPORAL_ADDRESS: 127.0.0.1:7233
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Wait for the Temporal default namespace
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            if timeout 10s node --input-type=module -e "
+              import { Connection } from '@temporalio/client';
+              const connection = await Connection.connect({ address: process.env.TEMPORAL_ADDRESS });
+              await connection.workflowService.describeNamespace({ namespace: 'default' });
+              await connection.close();
+            " 2>/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'Temporal default namespace did not become ready' >&2
+          exit 1
+      - run: node --test test/temporal.test.js
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build --file Dockerfile.api --tag agnos-api:ci .
+      - name: Build worker image
+        run: docker build --file Dockerfile.worker --tag agnos-worker:ci .

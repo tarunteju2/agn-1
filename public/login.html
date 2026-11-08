@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070707'/%3E%3Cpath d='M9 11l5 5-5 5M17 21h7' fill='none' stroke='%23dedbc8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Sign in — Agnos</title>
+  <meta name="description" content="Sign in to the Agnos developer preview with the API token configured by your local operator.">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/theme.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body data-page="login">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Agnos home">
+        <svg class="brand-mark" viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" focusable="false">
+          <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
+          <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
+        </svg>
+        <span class="brand-type">
+          <span class="brand-name">Agnos</span>
+          <span class="brand-sub">Evidence control</span>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link" href="/">Overview</a>
+        <a class="nav-link" href="/console">Console</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="auth-main" id="main">
+    <div class="shell auth-grid">
+      <section class="auth-intro" aria-labelledby="login-title">
+        <p class="hero-kicker">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Phase 0
+          <span class="kicker-divider" aria-hidden="true">/</span>
+          Operator access
+        </p>
+        <h1 class="auth-title" id="login-title">Connect to the local <em>control plane.</em></h1>
+        <p class="auth-lede">Agnos uses a single bearer token, not user accounts. This page verifies the token against the same-origin API and keeps it in this browser tab.</p>
+
+        <div class="auth-schematic">
+          <div class="auth-schematic__bar">
+            <span>Authentication contract</span>
+            <span>Same origin</span>
+          </div>
+          <dl class="auth-schematic__rows" aria-label="Authentication details">
+            <div class="auth-spec">
+              <dt>Check</dt>
+              <dd><code>GET /health</code></dd>
+            </div>
+            <div class="auth-spec">
+              <dt>Header</dt>
+              <dd><code>Authorization: Bearer …</code></dd>
+            </div>
+            <div class="auth-spec">
+              <dt>Storage</dt>
+              <dd>Session storage / this tab</dd>
+            </div>
+            <div class="auth-spec">
+              <dt>Lifetime</dt>
+              <dd>Until this tab closes or you sign out</dd>
+            </div>
+          </dl>
+        </div>
+
+        <p class="auth-warning"><span class="mono">Boundary</span> Use only the token issued by your local operator. This preview has no account recovery and is not production-ready.</p>
+      </section>
+
+      <section class="auth-card" aria-labelledby="login-card-title">
+        <div class="auth-card__bar">
+          <span class="auth-card__index" aria-hidden="true">01</span>
+          <h2 id="login-card-title">API authentication</h2>
+          <span class="tag">Bearer</span>
+        </div>
+
+        <div class="auth-card__body">
+          <p class="auth-card__copy">Verification stays on this origin. The token is never added to the URL, logged, or written to local storage.</p>
+
+          <form class="auth-form" id="login-form" action="/login" method="post" novalidate>
+            <div class="field">
+              <div class="field__row">
+                <label class="field__label" for="api-token">API token</label>
+                <span class="field__required">Required</span>
+              </div>
+              <div class="token-control">
+                <input
+                  class="token-input"
+                  id="api-token"
+                  type="password"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  autocorrect="off"
+                  aria-describedby="token-help"
+                  required
+                >
+                <button
+                  class="token-reveal"
+                  type="button"
+                  data-token-reveal
+                  aria-controls="api-token"
+                  aria-pressed="false"
+                  aria-label="Show API token"
+                ><span data-token-reveal-label>Show</span></button>
+              </div>
+              <p class="field__help" id="token-help">The token configured by the local Agnos operator.</p>
+            </div>
+
+            <p class="form-error" id="login-error" role="alert" hidden></p>
+            <p class="form-progress" id="login-progress" role="status" aria-live="polite"></p>
+
+            <button class="button button--accent button--large auth-submit" type="submit" data-login-submit>
+              <span data-submit-label>Verify and continue</span>
+              <span data-submit-loading hidden>Checking token…</span>
+              <span class="button-arrow" data-submit-arrow aria-hidden="true">→</span>
+            </button>
+
+            <p class="auth-footnote">Session-only. Closing this tab ends the browser session.</p>
+            <noscript>
+              <p class="form-error">JavaScript is required to verify the API token.</p>
+            </noscript>
+          </form>
+        </div>
+
+        <div class="auth-card__foot">
+          <a class="text-link" href="/"><span aria-hidden="true">←</span> Back to overview</a>
+          <a class="text-link" href="/console">Console <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-plate">
+        <span class="footer-screw footer-screw--tl" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--tr" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--bl" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--br" aria-hidden="true"></span>
+        <span class="footer-vents" aria-hidden="true"></span>
+
+        <div class="footer-top">
+          <div>
+            <a class="footer-brand" href="/" aria-label="Agnos home">
+              <svg class="brand-mark" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true" focusable="false">
+                <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
+                <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
+              </svg>
+              <span class="brand-type">
+                <span class="brand-name">Agnos</span>
+                <span class="brand-sub">Evidence control</span>
+              </span>
+            </a>
+            <p class="footer-tagline">The token stays in this tab. Verification, runs, and artifact downloads all use the same local origin.</p>
+          </div>
+
+          <nav class="footer-nav" aria-label="Footer">
+            <div class="footer-col">
+              <h2>Product</h2>
+              <ul>
+                <li><a href="/">Overview</a></li>
+                <li><a href="/console">Console</a></li>
+                <li><a href="/#evidence">Evidence</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h2>Security</h2>
+              <ul>
+                <li><a href="/#boundary">Limits</a></li>
+                <li><a href="/login?next=/console">Sign in</a></li>
+                <li><a href="/#loop">The loop</a></li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+
+        <div class="footer-status">
+          <div class="footer-status__group">
+            <span class="lamp" aria-hidden="true"></span>
+            <span class="footer-status__strong">Local control plane</span>
+            <span class="footer-status__detail">Loopback-bound · development software</span>
+          </div>
+          <a class="footer-status__link" href="/">Back to overview <span aria-hidden="true">→</span></a>
+        </div>
+
+        <p class="footer-monogram" aria-hidden="true">Agnos</p>
+
+        <div class="footer-base">
+          <p class="footer-legal">Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly.</p>
+          <span class="footer-stamp">Rev 0.1 · Local</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,298 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import pg from 'pg';
+import { applyMigrations } from '../src/migrations.js';
+import { createPostgresStore } from '../src/postgres-store.js';
+import { createApi } from '../src/server.js';
+import { createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
+
+const databaseUrl = process.env.TEST_DATABASE_URL;
+const skip = databaseUrl ? false : 'TEST_DATABASE_URL not set';
+const token = 'a'.repeat(64);
+const workerToken = 'b'.repeat(64);
+const auth = { authorization: `Bearer ${token}` };
+
+let adminPool;
+let migrations;
+
+function getAdminPool() {
+  adminPool ??= new pg.Pool({ connectionString: databaseUrl, max: 4 });
+  return adminPool;
+}
+
+function ensureMigrations() {
+  migrations ??= applyMigrations(getAdminPool(), { logger: { log() {} } });
+  return migrations;
+}
+
+test.after(async () => {
+  await adminPool?.end();
+});
+
+async function clearTenant(tenant) {
+  const client = await getAdminPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
+    await client.query('DELETE FROM runs WHERE tenant_id = $1', [tenant]);
+    await client.query('DELETE FROM audit_events WHERE tenant_id = $1', [tenant]);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function waitFor(check, timeout = 10_000, label = 'condition') {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Timed out after ${timeout}ms waiting for ${label}`);
+}
+
+async function setup(t, { execute, retryDelayMs = 50, pollIntervalMs = 25, leaseMs = 30_000 }) {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const tenant = `e2e-${suffix}`;
+  const store = createPostgresStore({
+    connectionString: databaseUrl,
+    tenantId: tenant,
+    max: 4,
+    workerId: `e2e-${suffix}`,
+    leaseMs,
+    logger: { error() {} },
+  });
+  const finished = [];
+  const dispatcher = createDispatcher({
+    store,
+    execute,
+    concurrency: 1,
+    retryDelayMs,
+    pollIntervalMs,
+    onFinished: async (run) => {
+      finished.push({ id: run.id, status: run.status, attempts: run.attempts });
+    },
+    logger: { error() {}, info() {} },
+  });
+  const api = createApi({
+    token,
+    workerToken,
+    store,
+    execute,
+    scheduleRuns: false,
+    logger: { error() {}, info() {} },
+  });
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  const { port } = api.server.address();
+  t.after(async () => {
+    dispatcher.stop();
+    await new Promise((resolve) => api.server.close(resolve));
+    await store.close().catch(() => {});
+    await clearTenant(tenant).catch(() => {});
+  });
+  return { tenant, store, dispatcher, finished, base: `http://127.0.0.1:${port}` };
+}
+
+async function postRun(base) {
+  const response = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite: 'smoke' }),
+  });
+  assert.equal(response.status, 202);
+  const run = await response.json();
+  assert.equal(run.status, 'queued');
+  return run;
+}
+
+test('e2e API + PostgreSQL dispatcher completes a queued run', { skip }, async (t) => {
+  const executions = [];
+  const { store, dispatcher, finished, base } = await setup(t, {
+    execute: async (run) => {
+      executions.push({ id: run.id, attempts: run.attempts });
+      run.status = 'passed';
+      run.result = { status: 'passed' };
+      run.artifacts = ['result.json'];
+    },
+  });
+
+  const accepted = await postRun(base);
+  dispatcher.start();
+  await waitFor(async () => (await store.get(accepted.id))?.status === 'passed', 10_000, 'run completion');
+
+  const stored = await store.get(accepted.id);
+  assert.equal(stored.status, 'passed');
+  assert.equal(stored.attempts, 1);
+  assert.deepEqual(executions, [{ id: accepted.id, attempts: 1 }]);
+
+  const read = await fetch(`${base}/runs/${accepted.id}`, { headers: auth });
+  assert.equal(read.status, 200);
+  const body = await read.json();
+  assert.equal(body.status, 'passed');
+  assert.deepEqual(body.result, { status: 'passed' });
+
+  const listed = await fetch(`${base}/runs`, { headers: auth });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json()).map((run) => run.id), [accepted.id]);
+
+  await waitFor(() => finished.length === 1, 5_000, 'dispatcher finish notification');
+  assert.deepEqual(finished, [{ id: accepted.id, status: 'passed', attempts: 1 }]);
+});
+
+test('e2e RetryableError requeues once and the second attempt passes', { skip }, async (t) => {
+  let calls = 0;
+  const { store, dispatcher, base } = await setup(t, {
+    retryDelayMs: 400,
+    execute: async (run) => {
+      calls += 1;
+      if (calls === 1) throw new RetryableError('worker unavailable');
+      run.status = 'passed';
+      run.error = undefined;
+    },
+  });
+
+  const requeues = [];
+  const realRequeue = store.requeue.bind(store);
+  store.requeue = async (id, message, delay, claim) => {
+    requeues.push({ id, message, delay, claimAttempts: claim?.attempts, claimWorkerId: claim?.workerId });
+    return realRequeue(id, message, delay, claim);
+  };
+
+  const accepted = await postRun(base);
+  dispatcher.start();
+  await waitFor(() => requeues.length === 1, 10_000, 'retryable failure to requeue');
+
+  const { id, message, delay, claimAttempts, claimWorkerId } = requeues[0];
+  assert.equal(id, accepted.id);
+  assert.equal(message, 'worker unavailable');
+  assert.equal(delay, 400);
+  assert.equal(claimAttempts, 1);
+  assert.ok(claimWorkerId);
+
+  const requeued = await store.get(accepted.id);
+  assert.equal(requeued.status, 'queued');
+  assert.equal(requeued.attempts, 1);
+  assert.equal(requeued.error, 'worker unavailable');
+  assert.ok(requeued.nextAttemptAt);
+  assert.ok(Date.parse(requeued.nextAttemptAt) > Date.now());
+  assert.equal(requeued.leaseExpiresAt, undefined);
+  assert.equal(requeued.workerId, undefined);
+
+  await waitFor(async () => (await store.get(accepted.id))?.status === 'passed', 10_000, 'second attempt to pass');
+  const stored = await store.get(accepted.id);
+  assert.equal(stored.status, 'passed');
+  assert.equal(stored.attempts, 2);
+  assert.equal(stored.error, undefined);
+  assert.equal(calls, 2);
+
+  const read = await fetch(`${base}/runs/${accepted.id}`, { headers: auth });
+  assert.equal(read.status, 200);
+  assert.equal((await read.json()).status, 'passed');
+});
+
+test('e2e CapacityError defers through SQL without consuming an attempt', { skip }, async (t) => {
+  let mode = 'capacity';
+  const attemptsSeen = [];
+  const { tenant, store, dispatcher, base } = await setup(t, {
+    retryDelayMs: 500,
+    pollIntervalMs: 25,
+    execute: async (run) => {
+      attemptsSeen.push(run.attempts);
+      if (mode === 'capacity') throw new CapacityError('No worker capacity available');
+      run.status = 'passed';
+      run.error = undefined;
+    },
+  });
+
+  const defers = [];
+  const requeues = [];
+  const realDefer = store.defer.bind(store);
+  const realRequeue = store.requeue.bind(store);
+  store.defer = async (id, delay, claim) => {
+    defers.push({ id, delay, claimAttempts: claim?.attempts, claimWorkerId: claim?.workerId });
+    return realDefer(id, delay, claim);
+  };
+  store.requeue = async (...args) => {
+    requeues.push(args);
+    return realRequeue(...args);
+  };
+
+  const accepted = await postRun(base);
+  dispatcher.start();
+  await waitFor(() => defers.length >= 1, 10_000, 'capacity defer');
+
+  const { id, delay, claimAttempts, claimWorkerId } = defers[0];
+  assert.equal(id, accepted.id);
+  assert.equal(delay, 500);
+  assert.equal(claimAttempts, 1);
+  assert.ok(claimWorkerId);
+  assert.equal(requeues.length, 0);
+
+  const deferred = await store.get(accepted.id);
+  assert.equal(deferred.status, 'queued');
+  assert.equal(deferred.attempts, 0);
+  assert.equal(deferred.error, undefined);
+  assert.ok(deferred.nextAttemptAt);
+  assert.equal(deferred.leaseExpiresAt, undefined);
+
+  const persisted = await getAdminPool().query(
+    'SELECT status, attempts, next_attempt_at, error, worker_id, lease_expires_at FROM runs WHERE id = $1 AND tenant_id = $2',
+    [accepted.id, tenant],
+  );
+  assert.equal(persisted.rowCount, 1);
+  assert.equal(persisted.rows[0].status, 'queued');
+  assert.equal(persisted.rows[0].attempts, 0);
+  assert.ok(persisted.rows[0].next_attempt_at);
+  assert.equal(persisted.rows[0].error, null);
+  assert.equal(persisted.rows[0].worker_id, null);
+  assert.equal(persisted.rows[0].lease_expires_at, null);
+
+  mode = 'pass';
+  await waitFor(async () => (await store.get(accepted.id))?.status === 'passed', 10_000, 'deferred run to pass');
+  const stored = await store.get(accepted.id);
+  assert.equal(stored.status, 'passed');
+  assert.equal(stored.attempts, 1);
+  assert.equal(stored.error, undefined);
+  assert.ok(attemptsSeen.length >= 2);
+  assert.ok(attemptsSeen.every((value) => value === 1));
+});
+
+test('e2e cancelling a queued run before the dispatcher starts never executes', { skip }, async (t) => {
+  let calls = 0;
+  const { store, dispatcher, base } = await setup(t, {
+    execute: async () => {
+      calls += 1;
+    },
+  });
+
+  let claims = 0;
+  const realClaimNext = store.claimNext.bind(store);
+  store.claimNext = async (...args) => {
+    claims += 1;
+    return realClaimNext(...args);
+  };
+
+  const accepted = await postRun(base);
+  const canceled = await fetch(`${base}/runs/${accepted.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(canceled.status, 202);
+  const canceledBody = await canceled.json();
+  assert.equal(canceledBody.status, 'canceled');
+  assert.equal(canceledBody.error, 'Canceled');
+  assert.ok(canceledBody.cancelRequestedAt);
+  assert.ok(canceledBody.finishedAt);
+  assert.equal(calls, 0);
+
+  dispatcher.start();
+  await waitFor(() => claims >= 2, 5_000, 'dispatcher claim attempts');
+  assert.equal(calls, 0);
+
+  const stored = await store.get(accepted.id);
+  assert.equal(stored.status, 'canceled');
+  assert.equal(stored.attempts, 0);
+  assert.ok(stored.cancelRequestedAt);
+});

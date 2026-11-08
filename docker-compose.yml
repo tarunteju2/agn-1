@@ -1,0 +1,223 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: agnos-api
+    working_dir: /app
+    command: node src/server.js
+    user: "1001:1001"
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 4000
+      API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
+      STATE_FILE: /state/runs.jsonl
+      ARTIFACT_DIR: /artifacts
+      WORKER_URL: http://worker:4100
+      WORKER_URLS: ${WORKER_URLS:-}
+      WORKER_TOKEN: ${WORKER_TOKEN:?Set WORKER_TOKEN in .env}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_APP_ID: ${GITHUB_APP_ID:-}
+      GITHUB_APP_PRIVATE_KEY_FILE: ${GITHUB_APP_PRIVATE_KEY_FILE:-}
+      GITHUB_INSTALLATION_ID: ${GITHUB_INSTALLATION_ID:-}
+      GITHUB_RECONCILE_MS: ${GITHUB_RECONCILE_MS:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      DATABASE_URL: postgres://agnos_app:${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}@postgres:5432/agnos
+      TENANT_ID: ${TENANT_ID:-local}
+      RUN_CONCURRENCY: ${RUN_CONCURRENCY:-1}
+      RUN_ORCHESTRATOR: ${RUN_ORCHESTRATOR:-}
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:-}
+      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-}
+      TEMPORAL_RECOVERY_MS: ${TEMPORAL_RECOVERY_MS:-}
+      EXECUTE_TIMEOUT_MS: ${EXECUTE_TIMEOUT_MS:-}
+      RUN_MAX_ATTEMPTS: ${RUN_MAX_ATTEMPTS:-}
+      RUN_RETRY_BASE_MS: ${RUN_RETRY_BASE_MS:-}
+      RUN_LEASE_MS: ${RUN_LEASE_MS:-}
+      RUN_HEARTBEAT_MS: ${RUN_HEARTBEAT_MS:-}
+      WORKER_HEALTH_MS: ${WORKER_HEALTH_MS:-}
+      DB_CONNECTION_TIMEOUT_MS: ${DB_CONNECTION_TIMEOUT_MS:-}
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
+      DB_IDLE_TIMEOUT_MS: ${DB_IDLE_TIMEOUT_MS:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    volumes:
+      - ./src:/app/src:ro
+      - ./package.json:/app/package.json:ro
+      - run_state:/state
+      - run_artifacts:/artifacts:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      worker:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [control, fleet, edge]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 256
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: agnos-api
+    working_dir: /app
+    command: ["sh", "-c", "node scripts/init-db.js && node scripts/create-app-role.js"]
+    environment:
+      NODE_ENV: development
+      ADMIN_DATABASE_URL: postgres://agnos:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/agnos
+      APP_DATABASE_PASSWORD: ${APP_DATABASE_PASSWORD:?Set APP_DATABASE_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [control]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: agnos
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: agnos
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agnos -d agnos"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    networks: [control]
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 256
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    profiles: [temporal]
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: agnos
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose: [7233]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [control]
+    cpus: 1
+    mem_limit: 1g
+    pids_limit: 256
+
+  temporal-ui:
+    image: temporalio/ui:2.58.0
+    profiles: [temporal]
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://127.0.0.1:${TEMPORAL_UI_PORT:-8233}
+    depends_on:
+      temporal:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8080"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [control, edge]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 256
+
+  fixture:
+    image: node:22-alpine
+    working_dir: /app
+    command: node src/fixture.js
+    environment:
+      FIXTURE_HOST: 0.0.0.0
+    volumes:
+      - ./src/fixture.js:/app/src/fixture.js:ro
+    networks: [sut]
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    init: true
+    depends_on:
+      fixture:
+        condition: service_healthy
+    environment:
+      WORKER_TOKEN: ${WORKER_TOKEN:?Set WORKER_TOKEN in .env}
+      SUT_BASE_URL: ${COMPOSE_SUT_BASE_URL:-http://fixture:4173}
+      WORKER_HOST: 0.0.0.0
+      WORKER_PORT: 4100
+      ARTIFACT_DIR: /artifacts
+      ARTIFACT_RETENTION_RUNS: ${ARTIFACT_RETENTION_RUNS:-50}
+      ARTIFACT_RETENTION_DAYS: ${ARTIFACT_RETENTION_DAYS:-0}
+      ARTIFACT_MAX_BYTES: ${ARTIFACT_MAX_BYTES:-0}
+      WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-1}
+      WORKER_MAX_QUEUE: ${WORKER_MAX_QUEUE:-8}
+      WORKER_MAX_LOCK_WAITERS: ${WORKER_MAX_LOCK_WAITERS:-}
+    expose: [4100]
+    volumes:
+      - run_artifacts:/artifacts
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid
+      - /home/pwuser:size=64m,noexec,nosuid
+    shm_size: 1gb
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [fleet, sut]
+    cpus: 2
+    mem_limit: 2g
+    pids_limit: 512
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4100/health',{headers:{authorization:'Bearer '+process.env.WORKER_TOKEN}}).then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+networks:
+  control:
+    internal: true
+  fleet:
+    internal: true
+  sut:
+    internal: true
+  edge:
+
+volumes:
+  run_state:
+  run_artifacts:
+  postgres_data:

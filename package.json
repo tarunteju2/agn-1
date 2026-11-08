@@ -1,0 +1,29 @@
+{
+  "name": "agnos",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "worker": "node src/worker.js",
+    "fixture": "node src/fixture.js",
+    "test": "node --test",
+    "test:browser": "playwright test",
+    "db:init": "node scripts/init-db.js",
+    "db:role": "node scripts/create-app-role.js",
+    "db:backup": "node scripts/backup-db.js",
+    "db:restore": "node scripts/restore-db.js"
+  },
+  "dependencies": {
+    "@playwright/test": "1.56.1",
+    "@temporalio/activity": "1.25.0",
+    "@temporalio/client": "1.25.0",
+    "@temporalio/worker": "1.25.0",
+    "@temporalio/workflow": "1.25.0",
+    "pg": "^8.23.1"
+  }
+}

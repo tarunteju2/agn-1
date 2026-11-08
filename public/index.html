@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070707">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23070707'/%3E%3Cpath d='M9 11l5 5-5 5M17 21h7' fill='none' stroke='%23dedbc8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>Agnos — Every run leaves evidence</title>
+  <meta name="description" content="Agnos is a local-first Phase 0 QA control plane: a signed GitHub event or the console starts a fixed Playwright smoke suite, and every run leaves authenticated browser evidence.">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/theme.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body data-page="landing">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Agnos home">
+        <svg class="brand-mark" viewBox="0 0 34 34" width="34" height="34" aria-hidden="true" focusable="false">
+          <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
+          <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
+        </svg>
+        <span class="brand-type">
+          <span class="brand-name">Agnos</span>
+          <span class="brand-sub">Evidence control</span>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="Primary">
+        <a class="nav-link nav-link--section" href="#loop">The loop</a>
+        <a class="nav-link nav-link--section" href="#evidence">Evidence</a>
+        <a class="nav-link nav-link--section" href="#boundary">Limits</a>
+        <a class="nav-link" href="/console">Console</a>
+        <div class="auth-switch">
+          <a class="button button--solid button--small" href="/login?next=/console" data-signed-out>Sign in</a>
+          <div class="session-controls" data-signed-in hidden>
+            <span class="session-label"><span class="session-dot" aria-hidden="true"></span>API session</span>
+            <a class="button button--solid button--small" href="/console">Open console</a>
+            <button class="button button--quiet button--small" type="button" data-sign-out>Sign out</button>
+          </div>
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero-cine" aria-labelledby="hero-title">
+      <div class="hero-frame">
+        <div class="hero-inner">
+          <div class="hero-topline">
+            <p class="hero-kicker">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              Phase 0
+              <span class="kicker-divider" aria-hidden="true">/</span>
+              Local control plane
+            </p>
+            <span class="hero-edition">Developer preview · Rev 0.1</span>
+          </div>
+
+          <div class="hero-main">
+            <div class="hero-title-wrap">
+              <h1 class="hero-wordmark" id="hero-title">Agnos<span class="hero-wordmark__star" aria-hidden="true">*</span><span class="sr-only"> — every run leaves evidence</span></h1>
+            </div>
+
+            <div class="hero-aside">
+              <p class="hero-thesis">Every run leaves <em>evidence.</em></p>
+              <p class="hero-lede">Agnos is a local-first QA control plane for one narrow job: a signed GitHub event starts a fixed Playwright smoke suite, and every run leaves an inspectable trail of browser evidence. The console can start the same suite by hand.</p>
+              <div class="hero-actions">
+                <a class="button button--accent button--large" href="/login?next=/console" data-primary-cta>
+                  Open console
+                  <span class="button-arrow" aria-hidden="true">→</span>
+                </a>
+                <a class="text-link" href="#loop">Read the loop <span aria-hidden="true">↓</span></a>
+              </div>
+              <ul class="hero-meta" aria-label="Phase 0 scope">
+                <li>Fixed smoke suite</li>
+                <li>Separate Chromium worker</li>
+                <li>No AI generation</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="hero-footline">
+            <span>Loopback-bound · synthetic data only</span>
+            <a href="#about">Inspect the system <span aria-hidden="true">↓</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section" id="about" aria-labelledby="about-title">
+      <div class="shell">
+        <div class="about-panel">
+          <p class="about-label">Evidence control / Phase 0</p>
+          <h2 class="about-title" id="about-title">One narrow job, <em>done end to end.</em></h2>
+          <p class="about-body">A signed event or a click in the console starts the same fixed Playwright smoke suite. A separate Chromium worker runs it against one operator-configured origin, records the evidence, and the API serves every artifact behind the same bearer token.</p>
+
+          <figure class="terminal" aria-labelledby="terminal-title">
+            <figcaption class="terminal__bar" id="terminal-title">
+              <span class="terminal__lights" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="terminal__title">sample-run.log</span>
+              <span class="terminal__tag">Illustrative</span>
+            </figcaption>
+            <div class="terminal__screen">
+              <pre class="terminal__body"><code><span class="t-line"><span class="t-prompt">$</span> POST /webhooks/github</span><span class="t-line"><span class="t-ok">202 accepted</span>  <span class="t-dim">delivery 7f2c9a41</span></span><span class="t-line"><span class="t-prompt">›</span> dispatch <span class="t-accent">smoke</span></span><span class="t-line"><span class="t-dim">run</span>     4b91c0de-2a6f-4f3a-9f2a</span><span class="t-line"><span class="t-dim">status</span>  <span class="t-ok">passed</span> · 1.84s</span><span class="t-line"><span class="t-prompt">$</span> GET /runs/4b91…/artifacts/trace.zip</span><span class="t-line"><span class="t-ok">200 ok</span>  <span class="t-dim">bearer required</span></span></code></pre>
+
+              <div class="terminal__evidence">
+                <div class="terminal__evidence-head">
+                  <span>Evidence set</span>
+                  <span>2 written</span>
+                </div>
+                <div class="t-file">
+                  <span class="t-file__icon" aria-hidden="true">JS</span>
+                  <span>result.json</span>
+                  <span class="t-file__meta">1.2 KB</span>
+                </div>
+                <div class="t-file">
+                  <span class="t-file__icon" aria-hidden="true">ZP</span>
+                  <span>trace.zip</span>
+                  <span class="t-file__meta">1.9 MB</span>
+                </div>
+                <div class="t-file t-file--muted">
+                  <span class="t-file__icon" aria-hidden="true">PN</span>
+                  <span>failure.png</span>
+                  <span class="t-file__meta">not written</span>
+                </div>
+              </div>
+
+              <div class="terminal__status">
+                <span class="status status--passed">Passed</span>
+                <span>1.84s</span>
+                <span>4b91c0de</span>
+              </div>
+            </div>
+            <p class="terminal__foot">Illustrative transcript. No live data shown.</p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <div class="readout" aria-label="Phase 0 system readout">
+      <div class="shell readout__inner">
+        <div class="readout__item">
+          <span class="readout__label">Ingress</span>
+          <span class="readout__value">HMAC-SHA256</span>
+        </div>
+        <div class="readout__item">
+          <span class="readout__label">Dispatch</span>
+          <span class="readout__value">Concurrency 1</span>
+        </div>
+        <div class="readout__item">
+          <span class="readout__label">Worker</span>
+          <span class="readout__value">Chromium · same origin</span>
+        </div>
+        <div class="readout__item">
+          <span class="readout__label">Artifacts</span>
+          <span class="readout__value">Bearer-authenticated</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="loop-section" id="loop" aria-labelledby="loop-title">
+      <div class="shell">
+        <div class="section-head section-head--dark">
+          <div>
+            <p class="section-label section-label--dark">01 / The loop</p>
+            <h2 class="section-title" id="loop-title">One event. One suite.<br><em>One trail.</em></h2>
+          </div>
+          <p class="section-note">No generated tests. No autonomous repair. The Phase 0 loop is deliberately small, deterministic, and inspectable end to end.</p>
+        </div>
+
+        <ol class="loop">
+          <li class="loop-step">
+            <span class="loop-step__ghost" aria-hidden="true">01</span>
+            <div class="loop-step__top">
+              <span class="loop-step__index" aria-hidden="true">01</span>
+              <span class="tag">Ingress</span>
+            </div>
+            <h3>Signed PR event</h3>
+            <p>GitHub sends <code>opened</code>, <code>reopened</code>, or <code>synchronize</code>. The API verifies the HMAC-SHA256 signature, filters the event, deduplicates the delivery, and optionally binds the installation.</p>
+            <p class="loop-step__path">POST /webhooks/github</p>
+          </li>
+          <li class="loop-step">
+            <span class="loop-step__ghost" aria-hidden="true">02</span>
+            <div class="loop-step__top">
+              <span class="loop-step__index" aria-hidden="true">02</span>
+              <span class="tag">Execution</span>
+            </div>
+            <h3>Fixed smoke suite</h3>
+            <p>The run queues and dispatches one at a time to a separate Chromium worker. The worker navigates one operator-configured origin and aborts off-origin requests and redirected top-level navigation.</p>
+            <p class="loop-step__path">POST /execute/smoke</p>
+          </li>
+          <li class="loop-step">
+            <span class="loop-step__ghost" aria-hidden="true">03</span>
+            <div class="loop-step__top">
+              <span class="loop-step__index" aria-hidden="true">03</span>
+              <span class="tag">Evidence</span>
+            </div>
+            <h3>Trace, result, capture</h3>
+            <p>The worker records a Playwright trace and result JSON; failures add a full-page screenshot. The console reads authenticated run state and downloads artifacts. A configured GitHub App receives final PR status.</p>
+            <p class="loop-step__path">GET /runs/:id</p>
+          </li>
+        </ol>
+
+        <div class="queue">
+          <div class="queue__head">
+            <span>Dispatch queue <strong>· schematic</strong></span>
+            <span>In-memory · concurrency 1</span>
+          </div>
+          <div class="queue__slots">
+            <div class="queue-slot queue-slot--live">
+              <span class="queue-slot__no">01</span>
+              <span>smoke · 4b91c0de</span>
+              <span class="queue-slot__state">running</span>
+            </div>
+            <div class="queue-slot">
+              <span class="queue-slot__no">02</span>
+              <span>smoke</span>
+              <span class="queue-slot__state">queued</span>
+            </div>
+            <div class="queue-slot">
+              <span class="queue-slot__no">03</span>
+              <span>empty</span>
+              <span class="queue-slot__state">idle</span>
+            </div>
+          </div>
+          <p class="queue__foot">Restart requeues queued runs and marks running runs interrupted. There are no retries, leases, or cancellation yet.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--evidence" id="evidence" aria-labelledby="evidence-title">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <p class="section-label">02 / Evidence</p>
+            <h2 class="section-title" id="evidence-title">What a run leaves behind.</h2>
+          </div>
+          <p class="section-note">Every file below is produced by the checked-in suite and served only through an authenticated, path-contained artifact route.</p>
+        </div>
+
+        <div class="evidence-grid">
+          <article class="evidence-card evidence-card--result">
+            <div class="evidence-card__head">
+              <span class="file-tab">result.json</span>
+              <span class="tag">JSON</span>
+            </div>
+            <p class="evidence-card__copy">Structured outcome for the run: status, suite, page title, and worker duration. Written for both pass and fail.</p>
+            <div class="code-window">
+              <div class="code-window__bar">
+                <strong>result.json</strong>
+                <span>JSON · 4 keys</span>
+              </div>
+              <div class="code-window__body">
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">1</span><span class="code-line__text"><span class="tok-punct">{</span></span></div>
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">2</span><span class="code-line__text">  <span class="tok-key">"status"</span><span class="tok-punct">:</span> <span class="tok-str">"passed"</span><span class="tok-punct">,</span></span></div>
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">3</span><span class="code-line__text">  <span class="tok-key">"suite"</span><span class="tok-punct">:</span> <span class="tok-str">"smoke"</span><span class="tok-punct">,</span></span></div>
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">4</span><span class="code-line__text">  <span class="tok-key">"title"</span><span class="tok-punct">:</span> <span class="tok-str">"Agnos local fixture"</span><span class="tok-punct">,</span></span></div>
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">5</span><span class="code-line__text">  <span class="tok-key">"durationMs"</span><span class="tok-punct">:</span> <span class="tok-num">1842</span></span></div>
+                <div class="code-line"><span class="code-line__no" aria-hidden="true">6</span><span class="code-line__text"><span class="tok-punct">}</span></span></div>
+              </div>
+              <div class="code-window__foot">
+                <span>Written by worker</span>
+                <span>Readable</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="evidence-card evidence-card--trace">
+            <div class="evidence-card__head">
+              <span class="file-tab">trace.zip</span>
+              <span class="tag">ZIP</span>
+            </div>
+            <p class="evidence-card__copy">A Playwright trace with screenshots, DOM snapshots, and network activity. Open it locally with the trace viewer.</p>
+            <div class="trace-visual" aria-label="Illustrative trace steps">
+              <div class="trace-step">
+                <span class="trace-step__action">tracing.start</span>
+                <span class="trace-step__detail">snapshots</span>
+                <span class="trace-step__time">01</span>
+              </div>
+              <div class="trace-step">
+                <span class="trace-step__action">navigate</span>
+                <span class="trace-step__detail">/ · operator origin</span>
+                <span class="trace-step__time">02</span>
+              </div>
+              <div class="trace-step">
+                <span class="trace-step__action">read title</span>
+                <span class="trace-step__detail">non-empty assertion</span>
+                <span class="trace-step__time">03</span>
+              </div>
+              <div class="trace-step">
+                <span class="trace-step__action">tracing.stop</span>
+                <span class="trace-step__detail">trace.zip</span>
+                <span class="trace-step__time">04</span>
+              </div>
+            </div>
+            <p class="trace-caption"><span>Captured every run</span><span>4 steps shown</span></p>
+            <code class="card-command">npx playwright show-trace trace.zip</code>
+          </article>
+
+          <article class="evidence-card evidence-card--capture">
+            <div class="evidence-card__head">
+              <span class="file-tab">failure.png</span>
+              <span class="tag">PNG</span>
+            </div>
+            <div class="capture-layout">
+              <div class="capture-copy">
+                <p class="evidence-card__copy">A full-page capture written only when the smoke suite fails. Retained with the run and pruned by run count.</p>
+                <ul class="capture-points">
+                  <li>Never fetched without the bearer token.</li>
+                  <li>Filename allowlisted and path-contained.</li>
+                  <li>Can contain page content; treat as sensitive.</li>
+                </ul>
+              </div>
+              <div class="capture-shot" aria-hidden="true">
+                <div class="capture-shot__bar">
+                  <i></i><i></i><i></i>
+                  <span class="capture-shot__url">http://127.0.0.1:4173/ · full page</span>
+                </div>
+                <div class="capture-shot__page">
+                  <span class="capture-label">failure.png</span>
+                  <div class="capture-sketch">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                  <span class="capture-target"></span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <p class="evidence-note"><span class="mono">Note</span> Traces and screenshots can contain page content, credentials, or PII. The artifact volume is sensitive and is not encrypted or scrubbed.</p>
+      </div>
+    </section>
+
+    <section class="section section--capabilities" aria-labelledby="capabilities-title">
+      <div class="shell spec-layout">
+        <div class="spec-intro">
+          <p class="section-label">03 / Present capabilities</p>
+          <h2 class="section-title" id="capabilities-title">Working today, not mocked.</h2>
+          <p class="section-note">A vertical slice inside hard Phase 0 boundaries. Anything not listed here is not implemented.</p>
+          <p class="spec-stamp">Six verified capabilities</p>
+        </div>
+
+        <div class="spec-list">
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">01</span>
+            <div>
+              <h3>Signed GitHub ingress</h3>
+              <p>HMAC-SHA256 verification, pull-request action filtering, delivery-ID deduplication, and optional installation binding.</p>
+            </div>
+            <span class="spec-row__tag">POST /webhooks/github</span>
+          </article>
+
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">02</span>
+            <div>
+              <h3>Fixed smoke execution</h3>
+              <p>Only the checked-in <code>smoke</code> suite is accepted. A separate Chromium worker runs against a single operator-configured target and blocks off-origin requests.</p>
+            </div>
+            <span class="spec-row__tag">Playwright Chromium</span>
+          </article>
+
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">03</span>
+            <div>
+              <h3>Serialized dispatch</h3>
+              <p>One run executes at a time through an in-memory queue. Persisted queued runs are requeued on restart; runs caught running are marked interrupted.</p>
+            </div>
+            <span class="spec-row__tag">Concurrency 1</span>
+          </article>
+
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">04</span>
+            <div>
+              <h3>Per-run browser evidence</h3>
+              <p>Trace, result JSON, and failure screenshot captured per run. Downloads are allowlisted, path-contained, and bearer-authenticated.</p>
+            </div>
+            <span class="spec-row__tag">GET /runs/:id/artifacts</span>
+          </article>
+
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">05</span>
+            <div>
+              <h3>Authenticated control and console</h3>
+              <p>Constant-time bearer auth over run creation, status, history, and artifact downloads. The console launches the suite and follows dispatch live.</p>
+            </div>
+            <span class="spec-row__tag">GET /health · /runs</span>
+          </article>
+
+          <article class="spec-row">
+            <span class="spec-row__index" aria-hidden="true">06</span>
+            <div>
+              <h3>Optional GitHub PR status</h3>
+              <p>An RS256 App JWT and cached installation token publish a final success or failure status to the pull-request head SHA when credentials are configured.</p>
+            </div>
+            <span class="spec-row__tag">Commit status</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="boundary-section" id="boundary" aria-labelledby="boundary-title">
+      <div class="shell">
+        <div class="boundary-plate">
+          <div class="boundary-top">
+            <p class="section-label section-label--dark">04 / System boundary</p>
+            <span class="boundary-alarm"><span class="lamp" aria-hidden="true"></span>Not production-ready</span>
+          </div>
+
+          <div class="boundary-grid">
+            <div>
+              <h2 class="boundary-title" id="boundary-title">Not production-ready.<br><em>By design.</em></h2>
+              <p class="boundary-lede">A working vertical slice, not the full autonomous QA platform. Phase 0 stays on operator-controlled systems and synthetic data.</p>
+              <p class="boundary-warning">Do not expose the API or worker publicly. There is no TLS, account system, or tenant-isolated authorization.</p>
+            </div>
+
+            <ul class="boundary-list">
+              <li class="boundary-item">
+                <span class="boundary-item__num" aria-hidden="true">01</span>
+                <div>
+                  <h3>Single tenant</h3>
+                  <p>One deployment-wide API token and tenant context. No user accounts, tenant-scoped tokens, or multi-tenant authorization.</p>
+                </div>
+              </li>
+              <li class="boundary-item">
+                <span class="boundary-item__num" aria-hidden="true">02</span>
+                <div>
+                  <h3>In-memory orchestration</h3>
+                  <p>A serialized in-process queue, not a durable workflow engine. No retries, leases, cancellation, or Temporal.</p>
+                </div>
+              </li>
+              <li class="boundary-item">
+                <span class="boundary-item__num" aria-hidden="true">03</span>
+                <div>
+                  <h3>Sensitive artifacts</h3>
+                  <p>Local traces and screenshots are unencrypted and unscrubbed. Treat the artifact volume as sensitive; use synthetic data only.</p>
+                </div>
+              </li>
+              <li class="boundary-item">
+                <span class="boundary-item__num" aria-hidden="true">04</span>
+                <div>
+                  <h3>Local-first only</h3>
+                  <p>Loopback-bound by default. No durable object storage, backups, migration tracking, production database role, or Compose end-to-end validation.</p>
+                </div>
+              </li>
+              <li class="boundary-item">
+                <span class="boundary-item__num" aria-hidden="true">05</span>
+                <div>
+                  <h3>No AI loop yet</h3>
+                  <p>No test generation, locator healing, repair proposals, ephemeral environments, model gateway, or AST impact planning.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="boundary-foot">
+            <span>Loopback-bound · synthetic data only</span>
+            <span>Phase 0 · developer preview</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-section" aria-labelledby="cta-title">
+      <div class="shell">
+        <div class="cta-panel">
+          <div>
+            <p class="section-label">05 / Console</p>
+            <h2 class="cta-title" id="cta-title">Take the console for a <em>run.</em></h2>
+            <p class="cta-copy">Sign in with the operator token, launch the fixed smoke suite, and download the trace, result, and failure capture.</p>
+            <div class="cta-actions">
+              <a class="button button--accent button--large" href="/login?next=/console">
+                Open console
+                <span class="button-arrow" aria-hidden="true">→</span>
+              </a>
+              <p class="cta-note">Session-only token · same origin · no accounts</p>
+            </div>
+          </div>
+
+          <dl class="cta-receipt" aria-label="Console access contract">
+            <div class="cta-receipt__bar">
+              <span>Access contract</span>
+              <span>Bearer</span>
+            </div>
+            <div class="cta-receipt__row">
+              <dt>Token</dt>
+              <dd>Operator-issued</dd>
+            </div>
+            <div class="cta-receipt__row">
+              <dt>Storage</dt>
+              <dd>This tab only</dd>
+            </div>
+            <div class="cta-receipt__row">
+              <dt>Scope</dt>
+              <dd>Runs · history · artifacts</dd>
+            </div>
+            <div class="cta-receipt__row">
+              <dt>Check</dt>
+              <dd><span>GET</span> /health</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-plate">
+        <span class="footer-screw footer-screw--tl" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--tr" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--bl" aria-hidden="true"></span>
+        <span class="footer-screw footer-screw--br" aria-hidden="true"></span>
+        <span class="footer-vents" aria-hidden="true"></span>
+
+        <div class="footer-top">
+          <div>
+            <a class="footer-brand" href="/" aria-label="Agnos home">
+              <svg class="brand-mark" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true" focusable="false">
+                <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
+                <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
+              </svg>
+              <span class="brand-type">
+                <span class="brand-name">Agnos</span>
+                <span class="brand-sub">Evidence control</span>
+              </span>
+            </a>
+            <p class="footer-tagline">Local-first QA control plane. One fixed suite, a separate Chromium worker, and an authenticated evidence trail.</p>
+          </div>
+
+          <nav class="footer-nav" aria-label="Footer">
+            <div class="footer-col">
+              <h2>Product</h2>
+              <ul>
+                <li><a href="/">Overview</a></li>
+                <li><a href="#loop">The loop</a></li>
+                <li><a href="/console">Console</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h2>Evidence</h2>
+              <ul>
+                <li><a href="#evidence">result.json</a></li>
+                <li><a href="#evidence">trace.zip</a></li>
+                <li><a href="#evidence">failure.png</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h2>System</h2>
+              <ul>
+                <li><a href="#boundary">Limits</a></li>
+                <li><a href="/login?next=/console">Sign in</a></li>
+                <li><a href="#capabilities-title">Capabilities</a></li>
+              </ul>
+            </div>
+          </nav>
+        </div>
+
+        <div class="footer-status">
+          <div class="footer-status__group">
+            <span class="lamp" aria-hidden="true"></span>
+            <span class="footer-status__strong">Local control plane</span>
+            <span class="footer-status__detail">Loopback-bound · development software</span>
+          </div>
+          <a class="footer-status__link" href="/console">Open console <span aria-hidden="true">→</span></a>
+        </div>
+
+        <p class="footer-monogram" aria-hidden="true">Agnos</p>
+
+        <div class="footer-base">
+          <p class="footer-legal">Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly.</p>
+          <span class="footer-stamp">Rev 0.1 · Local</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

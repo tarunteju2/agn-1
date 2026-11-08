@@ -1,0 +1,1002 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApi, executeOnWorker, parseWorkerUrls, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
+import { RetryableError } from '../src/dispatcher.js';
+
+const token = 'a'.repeat(64);
+const suite = 'smoke';
+process.env.SUT_BASE_URL ||= 'http://127.0.0.1:4173';
+process.env.WORKER_URL ||= 'http://127.0.0.1:4100';
+process.env.NODE_ENV = 'test';
+
+async function withApi(t, options = {}) {
+  const persisted = [];
+  const api = createApi({
+    token,
+    workerToken: 'b'.repeat(64),
+    store: { persist: async (run) => persisted.push(structuredClone(run)) },
+    execute: async () => {},
+    logger: { error() {} },
+    ...options,
+  });
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => api.server.close(resolve)));
+  const { port } = api.server.address();
+  return { api, persisted, base: `http://127.0.0.1:${port}` };
+}
+
+const auth = { authorization: `Bearer ${token}` };
+
+async function waitFor(check, timeout = 500) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    if (check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('Timed out waiting for API state');
+}
+
+test('parses a worker fleet URL list and rejects unsafe entries', () => {
+  assert.deepEqual(parseWorkerUrls(undefined, 'http://127.0.0.1:4100'), ['http://127.0.0.1:4100']);
+  assert.deepEqual(parseWorkerUrls(' http://127.0.0.1:4100, https://worker.internal:4100/ ', 'http://ignored'), ['http://127.0.0.1:4100', 'https://worker.internal:4100']);
+  assert.deepEqual(parseWorkerUrls('http://127.0.0.1:4100,http://127.0.0.1:4100/'), ['http://127.0.0.1:4100']);
+  assert.throws(() => parseWorkerUrls('ftp://127.0.0.1:4100'));
+  assert.throws(() => parseWorkerUrls('http://user:pass@127.0.0.1:4100'));
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100/?x=1'));
+  assert.throws(() => parseWorkerUrls('not a url'));
+});
+
+test('audits run creation, cancellation, and artifact access', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agnos-audit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events = [];
+  const store = {
+    persist: async () => {},
+    recordAudit: async (event) => { events.push(structuredClone(event)); },
+  };
+  const { base, api } = await withApi(t, { store, artifactDir: directory, scheduleRuns: false });
+  const created = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json', 'x-request-id': 'req_audit_0001' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(created.status, 202);
+  const run = await created.json();
+  assert.deepEqual(events[0], { operation: 'run.create', resourceType: 'run', resourceId: run.id, requestId: 'req_audit_0001', outcome: 'accepted', detail: { trigger: 'api' } });
+  const canceled = await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST', headers: { ...auth, 'x-request-id': 'req_audit_0002' } });
+  assert.equal(canceled.status, 202);
+  assert.deepEqual(events[1], { operation: 'run.cancel', resourceType: 'run', resourceId: run.id, requestId: 'req_audit_0002', outcome: 'accepted', detail: { previousStatus: 'queued' } });
+  const deniedCancel = await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(deniedCancel.status, 409);
+  assert.equal(events[2].outcome, 'denied');
+  assert.deepEqual(events[2].detail, { reason: 'terminal', status: 'canceled' });
+  const missing = await fetch(`${base}/runs/${run.id}/artifacts/trace.zip`, { headers: auth });
+  assert.equal(missing.status, 404);
+  assert.equal(events[3].operation, 'artifact.download');
+  assert.equal(events[3].outcome, 'denied');
+  assert.equal(events[3].detail.reason, 'not_listed');
+  const localRun = api.runs.get(run.id);
+  localRun.artifacts = ['result.json'];
+  await mkdir(join(directory, run.id));
+  await writeFile(join(directory, run.id, 'result.json'), '{"status":"canceled"}\n');
+  const download = await fetch(`${base}/runs/${run.id}/artifacts/result.json`, { headers: auth });
+  assert.equal(download.status, 200);
+  assert.deepEqual(events[4].detail, { name: 'result.json' });
+  assert.equal(events[4].outcome, 'succeeded');
+  store.recordAudit = async () => { throw new Error('audit store unavailable'); };
+  const unavailable = await fetch(`${base}/runs/${run.id}/artifacts/result.json`, { headers: auth });
+  assert.equal(unavailable.status, 503);
+  const unavailableBody = await unavailable.text();
+  assert.deepEqual(JSON.parse(unavailableBody), { error: 'Audit unavailable' });
+  assert.ok(!unavailableBody.includes('canceled'));
+});
+
+test('fails closed when the run creation audit fails', async (t) => {
+  const persisted = [];
+  const executed = [];
+  const store = {
+    persist: async (run) => { persisted.push(structuredClone(run)); },
+    recordAudit: async () => { throw new Error('audit store unavailable'); },
+  };
+  const { base, api } = await withApi(t, { store, execute: async (run) => { executed.push(run.id); } });
+  const response = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json', 'x-request-id': 'req_audit_denied' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'Audit unavailable' });
+  assert.deepEqual(persisted, []);
+  assert.equal(api.runs.size, 0);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(executed, []);
+  assert.deepEqual(await (await fetch(`${base}/runs`, { headers: auth })).json(), []);
+});
+
+test('lists and retries dead-lettered GitHub status reports', async (t) => {
+  const finishedAt = new Date().toISOString();
+  const dead = {
+    id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    status: 'failed',
+    repository: 'acme/app',
+    pullNumber: 7,
+    headSha: 'a'.repeat(40),
+    finishedAt,
+    statusReportAttempts: 5,
+    statusReportDeadLetteredAt: finishedAt,
+    statusReportLastError: 'GitHub status failed with HTTP 504',
+  };
+  const other = { ...dead, id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', statusReportDeadLetteredAt: undefined, statusReportLastError: undefined, statusReportAttempts: 0 };
+  const retried = [];
+  const finished = [];
+  const store = {
+    persist: async () => {},
+    listStatusReportDeadLetters: async () => [dead],
+    retryStatusReport: async (runId) => { retried.push(runId); return runId === dead.id; },
+    get: async (runId) => runId === dead.id ? { ...other, id: dead.id } : runId === other.id ? { ...other } : null,
+  };
+  const { base } = await withApi(t, { store, onFinished: async (run) => { finished.push(run.id); } });
+  assert.equal((await fetch(`${base}/github/status-reports/dead-letters`)).status, 401);
+  const listed = await fetch(`${base}/github/status-reports/dead-letters`, { headers: auth });
+  assert.equal(listed.status, 200);
+  assert.deepEqual(await listed.json(), [dead]);
+  const retry = await fetch(`${base}/runs/${dead.id}/status-report/retry`, { method: 'POST', headers: auth });
+  assert.equal(retry.status, 202);
+  assert.deepEqual(retried, [dead.id]);
+  assert.deepEqual(finished, [dead.id]);
+  const conflict = await fetch(`${base}/runs/${other.id}/status-report/retry`, { method: 'POST', headers: auth });
+  assert.equal(conflict.status, 409);
+  assert.equal((await fetch(`${base}/runs/${dead.id}/status-report/retry`, { method: 'POST' })).status, 401);
+});
+
+test('lists audit events and degrades to an empty list without a store', async (t) => {
+  const events = [{ id: 1, operation: 'run.create', resourceType: 'run', outcome: 'accepted', createdAt: new Date().toISOString() }];
+  const store = { persist: async () => {}, listAuditEvents: async () => events };
+  const first = await withApi(t, { store });
+  assert.equal((await fetch(`${first.base}/audit-events`)).status, 401);
+  const listed = await fetch(`${first.base}/audit-events`, { headers: auth });
+  assert.equal(listed.status, 200);
+  assert.deepEqual(await listed.json(), events);
+
+  const second = await withApi(t);
+  const empty = await fetch(`${second.base}/audit-events`, { headers: auth });
+  assert.equal(empty.status, 200);
+  assert.deepEqual(await empty.json(), []);
+});
+
+test('reconciles on-disk artifacts for terminal runs whose result was lost', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agnos-reconcile-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const terminalId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const keepId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const runningId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const missingId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const canceledId = '99999999-9999-4999-8999-999999999999';
+  await mkdir(join(directory, terminalId));
+  await writeFile(join(directory, terminalId, 'trace.zip'), 'PK');
+  await writeFile(join(directory, terminalId, 'result.json'), '{}');
+  await mkdir(join(directory, terminalId, 'nested'));
+  await symlink(join(directory, terminalId, 'result.json'), join(directory, terminalId, 'linked.json'));
+  const runs = new Map([
+    [terminalId, { id: terminalId, status: 'failed', artifacts: [] }],
+    [keepId, { id: keepId, status: 'passed', artifacts: ['result.json'] }],
+    [runningId, { id: runningId, status: 'running', artifacts: [] }],
+    [missingId, { id: missingId, status: 'interrupted', artifacts: [] }],
+    [canceledId, { id: canceledId, status: 'canceled', artifacts: [] }],
+  ]);
+  await mkdir(join(directory, canceledId));
+  await writeFile(join(directory, canceledId, 'result.json'), '{"status":"canceled"}');
+  const persisted = [];
+  const store = { persist: async (run) => persisted.push(structuredClone(run)) };
+  const count = await reconcileArtifacts({
+    store,
+    runs,
+    artifactDir: directory,
+    logger: { error() {} },
+  });
+  assert.equal(count, 1);
+  assert.deepEqual(runs.get(terminalId).artifacts, ['result.json', 'trace.zip']);
+  assert.deepEqual(persisted.map((run) => run.id), [terminalId]);
+  assert.deepEqual(runs.get(runningId).artifacts, []);
+  assert.deepEqual(runs.get(missingId).artifacts, []);
+  assert.deepEqual(runs.get(canceledId).artifacts, []);
+  assert.equal(persisted.some((run) => run.id === canceledId), false);
+  assert.deepEqual(runs.get(keepId).artifacts, ['result.json']);
+
+  const periodicId = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  const reconciler = startArtifactReconciliation({ store, runs, artifactDir: directory, intervalMs: 25, logger: { info() {}, error() {} } });
+  runs.set(periodicId, { id: periodicId, status: 'failed', artifacts: [] });
+  await mkdir(join(directory, periodicId));
+  await writeFile(join(directory, periodicId, 'result.json'), '{}');
+  await waitFor(() => persisted.some((run) => run.id === periodicId), 2_000);
+  reconciler.stop();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const afterStopId = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  runs.set(afterStopId, { id: afterStopId, status: 'failed', artifacts: [] });
+  await mkdir(join(directory, afterStopId));
+  await writeFile(join(directory, afterStopId, 'trace.zip'), 'PK');
+  await new Promise((resolve) => setTimeout(resolve, 75));
+  assert.equal(persisted.some((run) => run.id === afterStopId), false);
+});
+
+test('rejects missing and weak API tokens', () => {
+  assert.throws(() => createApi({ token: '', workerToken: 'b'.repeat(64), store: {}, execute() {} }));
+  assert.throws(() => createApi({ token: 'short', workerToken: 'b'.repeat(64), store: {}, execute() {} }));
+});
+
+test('rejects production mode at startup', () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    assert.throws(
+      () => createApi({ token, workerToken: 'b'.repeat(64), store: { persist: async () => {} }, execute: async () => {} }),
+      /production/,
+    );
+  } finally {
+    process.env.NODE_ENV = previous ?? 'test';
+  }
+});
+
+test('requires bearer token for all routes', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/health`);
+  assert.equal(response.status, 401);
+  assert.match(response.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+  const echoed = await fetch(`${base}/health`, { headers: { ...auth, 'x-request-id': 'trace_12345678' } });
+  assert.equal(echoed.status, 200);
+  assert.equal(echoed.headers.get('x-request-id'), 'trace_12345678');
+  const invalid = await fetch(`${base}/health`, { headers: { ...auth, 'x-request-id': 'bad id' } });
+  assert.match(invalid.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+});
+
+test('requires an exact Bearer authorization header', async (t) => {
+  const { base } = await withApi(t);
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: token } })).status, 401);
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer ${'c'.repeat(8)}` } })).status, 401);
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer ${token}x` } })).status, 401);
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer  ${token}` } })).status, 401);
+  assert.equal((await fetch(`${base}/health`, { headers: auth })).status, 200);
+});
+
+test('logs one structured line per request with its request ID', async (t) => {
+  const entries = [];
+  const { base } = await withApi(t, { logger: { error() {}, info: (message, fields) => entries.push({ message, ...fields }) } });
+  const response = await fetch(`${base}/health`, { headers: { ...auth, 'x-request-id': 'log_req_1234' } });
+  assert.equal(response.status, 200);
+  await waitFor(() => entries.some((entry) => entry.message === 'request'));
+  const line = entries.find((entry) => entry.message === 'request');
+  assert.equal(line.requestId, 'log_req_1234');
+  assert.equal(line.method, 'GET');
+  assert.equal(line.path, '/health');
+  assert.equal(line.status, 200);
+  assert.equal(typeof line.durationMs, 'number');
+});
+
+test('accepts authorized health check', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/health`, { headers: auth });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: 'ok' });
+});
+
+test('reports degraded health when the durable store is unavailable', async (t) => {
+  const { base } = await withApi(t, {
+    store: { persist: async () => {}, ping: async () => { throw new Error('database unavailable'); } },
+  });
+  const response = await fetch(`${base}/health`, { headers: auth });
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { status: 'degraded' });
+});
+
+test('serves authenticated Prometheus metrics', async (t) => {
+  const { base, api } = await withApi(t, { execute: async (run) => { run.status = 'passed'; } });
+  assert.equal((await fetch(`${base}/metrics`)).status, 401);
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(accepted.status, 202);
+  const { id } = await accepted.json();
+  await waitFor(() => api.runs.get(id)?.status === 'passed');
+  const response = await fetch(`${base}/metrics`, { headers: auth });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/plain; version=0.0.4; charset=utf-8');
+  const body = await response.text();
+  assert.match(body, /^agnos_runs_accepted_total 1$/m);
+  assert.match(body, /^agnos_runs_completed_total\{status="passed"\} 1$/m);
+  assert.match(body, /^agnos_runs_completed_total\{status="failed"\} 0$/m);
+  assert.match(body, /^agnos_run_duration_seconds_count 1$/m);
+  assert.match(body, /^agnos_uptime_seconds \d+(\.\d+)?$/m);
+});
+
+test('exposes durable queue gauges when the store supports them', async (t) => {
+  const { base } = await withApi(t, {
+    store: {
+      persist: async () => {},
+      queueStats: async () => ({
+        counts: { queued: 2, running: 1, passed: 3 },
+        oldestQueuedAt: new Date(Date.now() - 5_000).toISOString(),
+        statusReports: { pending: 4, exhausted: 1 },
+      }),
+    },
+  });
+  const response = await fetch(`${base}/metrics`, { headers: auth });
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /^agnos_runs_current\{status="queued"\} 2$/m);
+  assert.match(body, /^agnos_runs_current\{status="running"\} 1$/m);
+  assert.match(body, /^agnos_runs_current\{status="passed"\} 3$/m);
+  assert.match(body, /^agnos_runs_current\{status="failed"\} 0$/m);
+  assert.match(body, /^agnos_oldest_queued_run_age_seconds [4-9](\.\d+)?$/m);
+  assert.match(body, /^agnos_github_status_reports_pending 4$/m);
+  assert.match(body, /^agnos_github_status_reports_exhausted 1$/m);
+});
+
+test('reconciles missed GitHub status reports and records failures', async () => {
+  const passed = { id: 'a'.repeat(36), status: 'passed', trigger: 'github' };
+  const failed = { id: 'b'.repeat(36), status: 'failed', trigger: 'github' };
+  const marked = [];
+  const recorded = [];
+  const reported = [];
+  const store = {
+    listRunsNeedingStatusReport: async (limit) => {
+      assert.equal(limit, 20);
+      return [passed, failed];
+    },
+    markStatusReported: async (id) => { marked.push(id); return true; },
+    recordStatusReportFailure: async (id) => { recorded.push(id); return true; },
+  };
+  const count = await reconcileStatusReports({
+    store,
+    report: async (run) => {
+      if (run === failed) throw new Error('GitHub unavailable');
+      reported.push(run.id);
+    },
+    logger: { error() {} },
+  });
+  assert.equal(count, 1);
+  assert.deepEqual(reported, [passed.id]);
+  assert.deepEqual(marked, [passed.id]);
+  assert.deepEqual(recorded, [failed.id]);
+});
+
+test('exposes cancellation listener gauges when the store reports them', async (t) => {
+  const { base } = await withApi(t, {
+    store: {
+      persist: async () => {},
+      listenerStats: () => ({ connected: true, reconnects: 3, subscribed: true }),
+    },
+  });
+  const response = await fetch(`${base}/metrics`, { headers: auth });
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /^agnos_cancel_listener_connected 1$/m);
+  assert.match(body, /^agnos_cancel_listener_reconnects_total 3$/m);
+});
+
+test('serves process metrics when durable queue stats are unavailable', async (t) => {
+  const { base } = await withApi(t, {
+    store: { persist: async () => {}, queueStats: async () => { throw new Error('database unavailable'); } },
+  });
+  const response = await fetch(`${base}/metrics`, { headers: auth });
+  assert.equal(response.status, 200);
+  const body = await response.text();
+  assert.match(body, /^agnos_runs_accepted_total 0$/m);
+  assert.doesNotMatch(body, /agnos_runs_current/);
+});
+
+test('serves public landing, login, and console assets without exposing authenticated routes', async (t) => {
+  const publicDir = await mkdtemp(join(tmpdir(), 'Agnos-public-'));
+  t.after(() => rm(publicDir, { recursive: true, force: true }));
+  await writeFile(join(publicDir, 'index.html'), '<!doctype html><title>Agnos</title>');
+  await writeFile(join(publicDir, 'login.html'), '<!doctype html><title>Sign in</title>');
+  await writeFile(join(publicDir, 'console.html'), '<!doctype html><title>Console</title>');
+  await writeFile(join(publicDir, 'styles.css'), 'body{}');
+  await writeFile(join(publicDir, 'theme.css'), ':root{}');
+  await writeFile(join(publicDir, 'app.js'), 'void 0;');
+  await writeFile(join(publicDir, 'console.js'), 'void 0;');
+  await writeFile(join(publicDir, 'session.js'), 'export {};');
+  const { base } = await withApi(t, { publicDir });
+
+  const landing = await fetch(`${base}/`);
+  assert.equal(landing.status, 200);
+  assert.equal(landing.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.match(landing.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match(await landing.text(), /Agnos/);
+  assert.equal((await fetch(`${base}/login`)).status, 200);
+  const consolePage = await fetch(`${base}/console`);
+  assert.equal(consolePage.status, 200);
+  assert.equal(consolePage.headers.get('content-type'), 'text/html; charset=utf-8');
+  assert.match(await consolePage.text(), /Console/);
+  assert.equal((await fetch(`${base}/styles.css`)).status, 200);
+  const theme = await fetch(`${base}/theme.css`);
+  assert.equal(theme.status, 200);
+  assert.equal(theme.headers.get('content-type'), 'text/css; charset=utf-8');
+  assert.equal((await fetch(`${base}/app.js`)).status, 200);
+  assert.equal((await fetch(`${base}/console.js`)).status, 200);
+  assert.equal((await fetch(`${base}/session.js`)).status, 200);
+  assert.equal((await fetch(`${base}/health`)).status, 401);
+});
+
+test('rejects arbitrary target URLs and unsupported suites', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ target: 'http://127.0.0.1:5432' }) });
+  assert.equal(response.status, 400);
+  const unsupported = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite: 'arbitrary-command' }) });
+  assert.equal(unsupported.status, 400);
+});
+
+test('accepts only checked-in smoke suite', async (t) => {
+  const { base, persisted } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).suite, suite);
+  assert.ok(persisted.length >= 1);
+  assert.equal(new Set(persisted.map((run) => run.id)).size, 1);
+});
+
+test('rejects oversized request body', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite, filler: 'x'.repeat(20_000) }) });
+  assert.equal(response.status, 413);
+});
+
+test('rejects non-object JSON input', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: 'null' });
+  assert.equal(response.status, 400);
+});
+
+
+test('persists and returns accepted run', async (t) => {
+  const { base, api, persisted } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(response.status, 202);
+  const run = await response.json();
+  assert.equal(run.status, 'queued');
+  assert.ok(persisted.some((entry) => entry.id === run.id));
+  const poll = await fetch(`${base}/runs/${run.id}`, { headers: auth });
+  assert.equal((await poll.json()).id, run.id);
+  assert.equal(api.runs.size, 1);
+});
+
+test('does not publish internal run fields', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const run = await response.json();
+  assert.equal(Object.hasOwn(run, 'target'), false);
+  assert.equal(Object.hasOwn(run, 'workerToken'), false);
+});
+
+test('does not accept extraneous request fields', async (t) => {
+  const { base } = await withApi(t);
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite, target: 'http://127.0.0.1:5432' }) });
+  assert.equal(response.status, 400);
+});
+
+test('does not report accepted run when persistence fails', async (t) => {
+  const { base } = await withApi(t, { store: { persist: async () => { throw new Error('disk full'); } } });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(response.status, 500);
+});
+
+test('does not leave queued run after executor failure', async (t) => {
+  const { base, api } = await withApi(t, { execute: async () => { throw new Error('worker call failed'); } });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const { id } = await response.json();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(api.runs.get(id).status, 'failed');
+});
+
+test('retries transient executor failures within the attempt limit', async (t) => {
+  let calls = 0;
+  const { base, api } = await withApi(t, {
+    retryDelayMs: 1,
+    maxAttempts: 2,
+    execute: async (run) => {
+      calls += 1;
+      if (calls === 1) throw new RetryableError('worker unavailable');
+      run.status = 'passed';
+    },
+  });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const { id } = await response.json();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(calls, 2);
+  assert.equal(api.runs.get(id).status, 'passed');
+  assert.equal(api.runs.get(id).attempts, 2);
+});
+
+test('stops retrying transient failures at the attempt limit', async (t) => {
+  let calls = 0;
+  const { base, api } = await withApi(t, {
+    retryDelayMs: 1,
+    maxAttempts: 2,
+    execute: async () => {
+      calls += 1;
+      throw new RetryableError('worker unavailable');
+    },
+  });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const { id } = await response.json();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(calls, 2);
+  assert.equal(api.runs.get(id).status, 'failed');
+  assert.equal(api.runs.get(id).error, 'worker unavailable');
+});
+
+test('classifies a worker capacity rejection as a deferrable failure', async (t) => {
+  const worker = createServer((request, response) => {
+    response.writeHead(429, { 'retry-after': '1' }).end('{"error":"Worker is at capacity"}');
+  });
+  await new Promise((resolve) => worker.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => worker.close(resolve)));
+  const { port } = worker.address();
+  await assert.rejects(
+    executeOnWorker({ id: '11111111-1111-4111-8111-111111111111', suite }, 'w'.repeat(64), null, `http://127.0.0.1:${port}`, 5_000),
+    (error) => error.capacity === true && error.retryable === true,
+  );
+});
+
+test('keeps worker server errors retryable but not deferrable', async (t) => {
+  const worker = createServer((request, response) => {
+    response.writeHead(500).end('{"error":"Internal error"}');
+  });
+  await new Promise((resolve) => worker.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => worker.close(resolve)));
+  const { port } = worker.address();
+  await assert.rejects(
+    executeOnWorker({ id: '22222222-2222-4222-8222-222222222222', suite }, 'w'.repeat(64), null, `http://127.0.0.1:${port}`, 5_000),
+    (error) => error.retryable === true && error.capacity === undefined,
+  );
+});
+
+test('cancels a queued run and rejects repeat cancellation', async (t) => {
+  const finished = [];
+  const { base, persisted } = await withApi(t, { scheduleRuns: false, onFinished: async (run) => { finished.push(run.status); } });
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const run = await accepted.json();
+  const canceled = await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(canceled.status, 202);
+  const body = await canceled.json();
+  assert.equal(body.status, 'canceled');
+  assert.equal(body.error, 'Canceled');
+  assert.ok(body.cancelRequestedAt);
+  assert.ok(body.finishedAt);
+  assert.equal(persisted.at(-1).status, 'canceled');
+  await waitFor(() => finished.length === 1);
+  assert.deepEqual(finished, ['canceled']);
+  const metrics = await (await fetch(`${base}/metrics`, { headers: auth })).text();
+  assert.match(metrics, /^agnos_runs_completed_total\{status="canceled"\} 1$/m);
+  assert.equal((await fetch(`${base}/runs/${run.id}`, { headers: auth })).status, 200);
+  assert.equal((await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST', headers: auth })).status, 409);
+  assert.equal((await fetch(`${base}/runs/00000000-0000-4000-8000-000000000000/cancel`, { method: 'POST', headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST' })).status, 401);
+});
+
+test('accounts for terminal completions reported by the durable dispatcher', async (t) => {
+  const { api, base } = await withApi(t, { scheduleRuns: false });
+  const startedAt = new Date(Date.now() - 1_000).toISOString();
+  await api.notifyFinished({
+    id: '44444444-4444-4444-8444-444444444444',
+    status: 'passed',
+    createdAt: startedAt,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+  });
+  const metrics = await (await fetch(`${base}/metrics`, { headers: auth })).text();
+  assert.match(metrics, /^agnos_runs_completed_total\{status="passed"\} 1$/m);
+  assert.match(metrics, /^agnos_run_duration_seconds_count 1$/m);
+});
+
+test('reads and cancels runs through a durable store', async (t) => {
+  const external = {
+    id: '11111111-1111-4111-8111-111111111111',
+    suite,
+    status: 'running',
+    createdAt: new Date().toISOString(),
+    attempts: 1,
+    maxAttempts: 2,
+  };
+  const calls = [];
+  let listLimit;
+  const store = {
+    persist: async () => {},
+    async get(id) { return id === external.id ? structuredClone(external) : null; },
+    async listRuns(limit) { listLimit = limit; return [structuredClone(external)]; },
+    async requestCancel(id) {
+      calls.push(id);
+      return { ...structuredClone(external), cancelRequestedAt: new Date().toISOString() };
+    },
+  };
+  const { api, base } = await withApi(t, { store, scheduleRuns: false });
+  assert.equal(api.runs.has(external.id), false);
+
+  const listed = await fetch(`${base}/runs`, { headers: auth });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json()).map((run) => run.id), [external.id]);
+  assert.equal(listLimit, 100);
+
+  const read = await fetch(`${base}/runs/${external.id}`, { headers: auth });
+  assert.equal(read.status, 200);
+  assert.equal((await read.json()).status, 'running');
+  assert.equal((await fetch(`${base}/runs/00000000-0000-4000-8000-000000000000`, { headers: auth })).status, 404);
+
+  const canceled = await fetch(`${base}/runs/${external.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(canceled.status, 202);
+  const body = await canceled.json();
+  assert.equal(body.status, 'running');
+  assert.ok(body.cancelRequestedAt);
+  assert.deepEqual(calls, [external.id]);
+});
+
+test('cooperatively cancels and aborts a running run', async (t) => {
+  let signalRef;
+  const { base, api, persisted } = await withApi(t, {
+    execute: async (run, signal) => {
+      signalRef = signal;
+      await new Promise((resolve) => {
+        if (signal.aborted) resolve();
+        else signal.addEventListener('abort', resolve, { once: true });
+      });
+      run.status = 'passed';
+    },
+  });
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const run = await accepted.json();
+  await waitFor(() => api.runs.get(run.id)?.status === 'running' && signalRef);
+  const canceled = await fetch(`${base}/runs/${run.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(canceled.status, 202);
+  assert.equal((await canceled.json()).status, 'running');
+  assert.ok(api.runs.get(run.id).cancelRequestedAt);
+  await waitFor(() => api.runs.get(run.id).status === 'canceled');
+  assert.equal(signalRef.aborted, true);
+  assert.equal(api.runs.get(run.id).error, 'Canceled');
+  assert.equal(persisted.at(-1).status, 'canceled');
+});
+
+test('skips execution when cancellation lands between persist and execute', async (t) => {
+  let persists = 0;
+  let executed = 0;
+  const store = {
+    persist: async (run) => {
+      persists += 1;
+      if (persists === 2) run.cancelRequestedAt = new Date().toISOString();
+    },
+  };
+  const { base, api } = await withApi(t, { store, execute: async () => { executed += 1; } });
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const { id } = await accepted.json();
+  await waitFor(() => api.runs.get(id)?.status === 'canceled' && persists >= 3);
+  assert.equal(executed, 0);
+  assert.equal(api.runs.get(id).error, 'Canceled');
+});
+
+const webhookSecret = 'c'.repeat(64);
+const pullRequestPayload = {
+  action: 'opened',
+  repository: { full_name: 'acme/app' },
+  pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+};
+
+function sign(secret, body) {
+  return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
+}
+
+async function postWebhook(base, { delivery = 'delivery-1', event = 'pull_request', body = JSON.stringify(pullRequestPayload), signature = sign(webhookSecret, body) } = {}) {
+  return fetch(`${base}/webhooks/github`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-github-event': event, 'x-github-delivery': delivery, 'x-hub-signature-256': signature },
+    body,
+  });
+}
+
+test('rejects webhook payloads with traversing repository names', async (t) => {
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret });
+  for (const fullName of ['../..', 'acme/..', './app']) {
+    const body = JSON.stringify({ ...pullRequestPayload, repository: { full_name: fullName } });
+    const response = await postWebhook(base, { body });
+    assert.equal(response.status, 400, fullName);
+  }
+  assert.equal(api.runs.size, 0);
+});
+
+test('webhook route is disabled without a configured secret', async (t) => {
+  const { base } = await withApi(t, { githubWebhookSecret: null });
+  assert.equal((await postWebhook(base)).status, 404);
+});
+
+test('rejects unsigned and tampered webhook requests', async (t) => {
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret });
+  const unsigned = await fetch(`${base}/webhooks/github`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(pullRequestPayload) });
+  assert.equal(unsigned.status, 401);
+  const tampered = await postWebhook(base, { signature: sign(webhookSecret, '{"action":"opened"}') });
+  assert.equal(tampered.status, 401);
+  assert.equal(api.runs.size, 0);
+});
+
+test('accepts signed pull_request webhooks and deduplicates deliveries', async (t) => {
+  const { base, api, persisted } = await withApi(t, { githubWebhookSecret: webhookSecret });
+  const first = await postWebhook(base);
+  assert.equal(first.status, 202);
+  const run = await first.json();
+  assert.equal(run.trigger, 'github');
+  assert.equal(run.repository, 'acme/app');
+  assert.equal(run.pullNumber, 42);
+  assert.equal(run.status, 'queued');
+  const replay = await postWebhook(base);
+  assert.equal(replay.status, 202);
+  assert.equal((await replay.json()).id, run.id);
+  assert.equal(api.runs.size, 1);
+  assert.equal(new Set(persisted.map((entry) => entry.id)).size, 1);
+});
+
+test('notifies pending status for webhook runs only', async (t) => {
+  const queued = [];
+  const { base } = await withApi(t, {
+    githubWebhookSecret: webhookSecret,
+    scheduleRuns: false,
+    onQueued: async (run) => queued.push(run),
+  });
+  const response = await postWebhook(base, { delivery: 'delivery-pending' });
+  assert.equal(response.status, 202);
+  const run = await response.json();
+  await waitFor(() => queued.length === 1);
+  assert.equal(queued[0].id, run.id);
+  assert.equal(queued[0].status, 'queued');
+  assert.equal(queued[0].trigger, 'github');
+  const manual = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(manual.status, 202);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(queued.length, 1);
+});
+
+test('ignores unsupported webhook events and actions', async (t) => {
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret });
+  const otherEvent = await postWebhook(base, { event: 'push' });
+  assert.equal(otherEvent.status, 202);
+  assert.equal((await otherEvent.json()).status, 'ignored');
+  const closed = await postWebhook(base, { delivery: 'delivery-2', body: JSON.stringify({ ...pullRequestPayload, action: 'closed' }) });
+  assert.equal(closed.status, 202);
+  assert.equal((await closed.json()).status, 'ignored');
+  assert.equal(api.runs.size, 0);
+});
+
+test('rejects malformed webhook pull request payloads', async (t) => {
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret });
+  const body = JSON.stringify({ action: 'opened', repository: { full_name: 'acme/app' }, pull_request: { number: 0, head: { sha: 'nope' } } });
+  const response = await postWebhook(base, { body });
+  assert.equal(response.status, 400);
+  assert.equal(api.runs.size, 0);
+});
+
+test('does not report webhook run when persistence fails', async (t) => {
+  const { base } = await withApi(t, { githubWebhookSecret: webhookSecret, store: { persist: async () => { throw new Error('disk full'); } } });
+  assert.equal((await postWebhook(base)).status, 500);
+});
+
+test('fails closed when the webhook run creation audit fails and deduplicates after recovery', async (t) => {
+  const persisted = [];
+  const events = [];
+  let auditFails = true;
+  const store = {
+    persist: async (run) => { persisted.push(structuredClone(run)); },
+    recordAudit: async (event) => {
+      if (auditFails) throw new Error('audit store unavailable');
+      events.push(structuredClone(event));
+    },
+  };
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret, store, scheduleRuns: false });
+  const delivery = 'delivery-audit-failure';
+  const failed = await postWebhook(base, { delivery });
+  assert.equal(failed.status, 503);
+  assert.deepEqual(await failed.json(), { error: 'Audit unavailable' });
+  assert.equal(api.runs.size, 0);
+  assert.deepEqual(persisted, []);
+
+  auditFails = false;
+  const recovered = await postWebhook(base, { delivery });
+  assert.equal(recovered.status, 202);
+  const run = await recovered.json();
+  assert.equal(run.trigger, 'github');
+  assert.equal(api.runs.get(run.id).delivery, delivery);
+  assert.equal(api.runs.size, 1);
+  assert.equal(persisted.length, 1);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].operation, 'run.create');
+  assert.equal(events[0].resourceId, run.id);
+  assert.deepEqual(events[0].detail, { trigger: 'github', repository: 'acme/app', pullNumber: 42 });
+
+  const replay = await postWebhook(base, { delivery });
+  assert.equal(replay.status, 202);
+  assert.equal((await replay.json()).id, run.id);
+  assert.equal(api.runs.size, 1);
+  assert.equal(persisted.length, 1);
+  assert.equal(events.length, 1);
+});
+
+test('binds webhook runs to the configured GitHub installation', async (t) => {
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret, githubInstallationId: 77 });
+  const wrong = await postWebhook(base, { body: JSON.stringify({ ...pullRequestPayload, installation: { id: 88 } }) });
+  assert.equal(wrong.status, 403);
+  const missing = await postWebhook(base, { delivery: 'delivery-no-installation' });
+  assert.equal(missing.status, 403);
+  assert.equal(api.runs.size, 0);
+  const accepted = await postWebhook(base, { delivery: 'delivery-installation', body: JSON.stringify({ ...pullRequestPayload, installation: { id: 77 } }) });
+  assert.equal(accepted.status, 202);
+  const run = await accepted.json();
+  assert.equal(api.runs.get(run.id).installationId, 77);
+});
+
+test('deduplicates concurrent webhook deliveries', async (t) => {
+  const persisted = [];
+  const store = { persist: async (run) => { await new Promise((resolve) => setTimeout(resolve, 20)); persisted.push(structuredClone(run)); } };
+  const { base, api } = await withApi(t, { githubWebhookSecret: webhookSecret, store });
+  const [first, second] = await Promise.all([postWebhook(base, { delivery: 'delivery-concurrent' }), postWebhook(base, { delivery: 'delivery-concurrent' })]);
+  assert.equal(first.status, 202);
+  assert.equal(second.status, 202);
+  assert.equal(api.runs.size, 1);
+  assert.equal(new Set(persisted.map((entry) => entry.id)).size, 1);
+});
+
+test('returns the winning run when a delivery insert races another process', async (t) => {
+  const winner = {
+    id: '22222222-2222-4222-8222-222222222222',
+    suite,
+    status: 'queued',
+    createdAt: new Date().toISOString(),
+    delivery: 'delivery-process-race',
+    trigger: 'github',
+    repository: 'acme/app',
+    pullNumber: 42,
+    headSha: 'd'.repeat(40),
+    artifacts: [],
+  };
+  let lookups = 0;
+  const store = {
+    async findByDelivery() { lookups += 1; return lookups === 1 ? null : structuredClone(winner); },
+    async persist() { const error = new Error('duplicate key'); error.code = '23505'; throw error; },
+  };
+  const { api, base } = await withApi(t, { githubWebhookSecret: webhookSecret, store });
+  const response = await postWebhook(base, { delivery: winner.delivery });
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).id, winner.id);
+  assert.equal(lookups, 2);
+  assert.equal(api.runs.get(winner.id).delivery, winner.delivery);
+});
+
+test('rejects malformed run IDs without querying the store', async (t) => {
+  let lookups = 0;
+  const store = {
+    persist: async () => {},
+    get: async () => { lookups += 1; return null; },
+    requestCancel: async () => { lookups += 1; return null; },
+  };
+  const { base } = await withApi(t, { store, scheduleRuns: false });
+  const malformed = '-'.repeat(36);
+  assert.equal((await fetch(`${base}/runs/${malformed}`, { headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${malformed}/cancel`, { method: 'POST', headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${malformed}/artifacts/result.json`, { headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${malformed}/status-report/retry`, { method: 'POST', headers: auth })).status, 404);
+  assert.equal(lookups, 0);
+});
+
+test('serves only listed artifacts over an authenticated download', async (t) => {
+  const artifactDir = await mkdtemp(join(tmpdir(), 'Agnos-artifacts-'));
+  t.after(() => rm(artifactDir, { recursive: true, force: true }));
+  const { base } = await withApi(t, {
+    artifactDir,
+    execute: async (run) => {
+      await mkdir(join(artifactDir, run.id), { recursive: true });
+      await writeFile(join(artifactDir, run.id, 'result.json'), '{"status":"passed"}\n');
+      await symlink('/etc/passwd', join(artifactDir, run.id, 'secret.txt'));
+      run.artifacts = ['result.json', 'secret.txt'];
+      run.status = 'passed';
+    },
+  });
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const run = await accepted.json();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const polled = await (await fetch(`${base}/runs/${run.id}`, { headers: auth })).json();
+  assert.deepEqual(polled.artifacts, ['result.json', 'secret.txt']);
+  assert.equal(polled.status, 'passed');
+  const download = await fetch(`${base}/runs/${run.id}/artifacts/result.json`, { headers: auth });
+  assert.equal(download.status, 200);
+  assert.equal(download.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(download.headers.get('content-disposition'), 'attachment; filename="result.json"');
+  assert.equal(await download.text(), '{"status":"passed"}\n');
+  assert.equal((await fetch(`${base}/runs/${run.id}/artifacts/result.json`)).status, 401);
+  assert.equal((await fetch(`${base}/runs/${run.id}/artifacts/other.txt`, { headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${run.id}/artifacts/secret.txt`, { headers: auth })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${run.id}/artifacts/..%2F..%2Fetc%2Fpasswd`, { headers: auth })).status, 404);
+});
+
+
+test('rejects artifacts from symlinked run directories', async (t) => {
+  const artifactDir = await mkdtemp(join(tmpdir(), 'agnos-artifacts-'));
+  const outside = await mkdtemp(join(tmpdir(), 'agnos-outside-'));
+  t.after(() => rm(artifactDir, { recursive: true, force: true }));
+  t.after(() => rm(outside, { recursive: true, force: true }));
+  const events = [];
+  const store = { persist: async () => {}, recordAudit: async (event) => { events.push(structuredClone(event)); } };
+  const { base, api } = await withApi(t, { store, artifactDir, scheduleRuns: false });
+  const accepted = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  const run = await accepted.json();
+  api.runs.get(run.id).artifacts = ['result.json'];
+  await writeFile(join(outside, 'result.json'), 'outside-secret');
+  await symlink(outside, join(artifactDir, run.id));
+  const download = await fetch(`${base}/runs/${run.id}/artifacts/result.json`, { headers: auth });
+  assert.equal(download.status, 404);
+  assert.ok(!(await download.text()).includes('outside-secret'));
+  const denied = events.find((event) => event.operation === 'artifact.download');
+  assert.equal(denied.outcome, 'denied');
+  assert.equal(denied.detail.reason, 'run_dir_unsafe');
+  const runs = new Map([[run.id, { id: run.id, status: 'failed', artifacts: [] }]]);
+  const persisted = [];
+  const reconciled = await reconcileArtifacts({ store: { persist: async (entry) => persisted.push(entry) }, runs, artifactDir, logger: { error() {} } });
+  assert.equal(reconciled, 0);
+  assert.deepEqual(runs.get(run.id).artifacts, []);
+  assert.deepEqual(persisted, []);
+});
+
+test('marks running runs interrupted and keeps queued runs for resume on restore', async () => {
+  const persisted = [];
+  const runs = new Map();
+  await restoreRuns({
+    restore: async () => [
+      { id: 'running', status: 'running' },
+      { id: 'cancel-requested', status: 'running', cancelRequestedAt: new Date().toISOString() },
+      { id: 'queued', status: 'queued' },
+      { id: 'passed', status: 'passed' },
+    ],
+    persist: async (run) => persisted.push(structuredClone(run)),
+  }, runs);
+  assert.equal(runs.get('running').status, 'interrupted');
+  assert.equal(runs.get('cancel-requested').status, 'canceled');
+  assert.equal(runs.get('cancel-requested').error, 'Canceled');
+  assert.equal(runs.get('queued').status, 'queued');
+  assert.equal(runs.get('passed').status, 'passed');
+  assert.equal(persisted.length, 2);
+  assert.equal(persisted[0].id, 'running');
+  assert.ok(persisted[0].finishedAt);
+  assert.equal(persisted[1].id, 'cancel-requested');
+});
+
+test('resumes queued runs through the serialized dispatch queue', async (t) => {
+  const executed = [];
+  let active = 0;
+  let peak = 0;
+  const { api } = await withApi(t, {
+    execute: async (run) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      executed.push(run.id);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      run.status = 'passed';
+      active -= 1;
+    },
+  });
+  const base = { suite: 'smoke', status: 'queued', createdAt: new Date().toISOString() };
+  const first = { ...base, id: '00000000-0000-4000-8000-000000000001' };
+  const second = { ...base, id: '00000000-0000-4000-8000-000000000002' };
+  api.runs.set(first.id, first);
+  api.runs.set(second.id, second);
+  api.resume(first);
+  api.resume(second);
+  await waitFor(() => executed.length === 2, 2_000);
+  await waitFor(() => first.status === 'passed' && second.status === 'passed', 2_000);
+  assert.deepEqual(executed, [first.id, second.id]);
+  assert.equal(peak, 1);
+  assert.equal(first.status, 'passed');
+  assert.equal(second.status, 'passed');
+});
+
+test('rejects malformed JSON and unknown run IDs', async (t) => {
+  const { base } = await withApi(t);
+  const badJson = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{' });
+  assert.equal(badJson.status, 400);
+  const missing = await fetch(`${base}/runs/00000000-0000-0000-0000-000000000000`, { headers: auth });
+  assert.equal(missing.status, 404);
+});
