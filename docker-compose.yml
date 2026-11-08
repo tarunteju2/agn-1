@@ -61,6 +61,12 @@ services:
     cpus: 1
     mem_limit: 512m
     pids_limit: 256
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health',{headers:{authorization:'Bearer '+process.env.API_TOKEN}}).then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
 
   migrate:
     build:
@@ -146,6 +152,76 @@ services:
     mem_limit: 512m
     pids_limit: 256
 
+  backup:
+    image: postgres:17-alpine
+    profiles: [backup]
+    environment:
+      PGHOST: postgres
+      PGUSER: agnos
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATABASE: agnos
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-21600}
+      BACKUP_RETENTION: ${BACKUP_RETENTION:-7}
+      BACKUP_DIR: /backups
+    command:
+      - sh
+      - -c
+      - |
+        set -eu
+        trap 'echo "backup: received termination signal, shutting down" >&2; exit 0' TERM INT
+        interval="$${BACKUP_INTERVAL_SECONDS:-21600}"
+        case "$$interval" in ''|*[!0-9]*) interval=21600 ;; esac
+        if [ "$$interval" -lt 10 ]; then interval=10; fi
+        retention="$${BACKUP_RETENTION:-7}"
+        case "$$retention" in ''|*[!0-9]*) retention=7 ;; esac
+        if [ "$$retention" -lt 1 ]; then retention=1; fi
+        mkdir -p "$$BACKUP_DIR"
+        while :; do
+          stamp="$$(date -u +%Y-%m-%dT%H-%M-%SZ)"
+          file="$$BACKUP_DIR/agnos-$$stamp.dump"
+          error="$$BACKUP_DIR/.pg_dump.err"
+          if pg_dump --format=custom --no-owner --no-privileges --file "$$file" 2>"$$error"; then
+            if [ ! -s "$$file" ]; then
+              rm -f "$$file"
+              echo "backup: failed reason=empty-dump file=$$file" >&2
+            else
+              chmod 600 "$$file"
+              bytes="$$(wc -c < "$$file" | tr -d ' ')"
+              pruned=0
+              kept=0
+              for old in $$(ls -1t "$$BACKUP_DIR"/agnos-*.dump 2>/dev/null); do
+                kept=$$((kept + 1))
+                if [ "$$kept" -gt "$$retention" ]; then
+                  rm -f "$$old"
+                  pruned=$$((pruned + 1))
+                fi
+              done
+              echo "backup: ok file=$$file bytes=$$bytes pruned=$$pruned" >&2
+            fi
+          else
+            rm -f "$$file"
+            reason="$$(tr '\n' ' ' < "$$error" | cut -c1-400)"
+            echo "backup: failed reason=$$reason" >&2
+          fi
+          rm -f "$$error"
+          sleep "$$interval" & wait $$! || true
+        done
+    volumes:
+      - pg_backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    networks: [control]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 128
+
   fixture:
     image: node:22-alpine
     working_dir: /app
@@ -221,3 +297,4 @@ volumes:
   run_state:
   run_artifacts:
   postgres_data:
+  pg_backups:
