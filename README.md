@@ -15,13 +15,27 @@ npm ci
 npx playwright install chromium
 ```
 
-In three terminals from project directory, load `.env` then start fixture, worker, API:
+In three terminals from project directory, start fixture, worker, and API. Scope worker environment to worker settings only; do not pass API, database, GitHub, or provider credentials to it:
 
 ```sh
 set -a; . ./.env; set +a; npm run fixture
-set -a; . ./.env; set +a; npm run worker
+set -a; . ./.env; set +a
+env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
+  SUT_BASE_URL="$SUT_BASE_URL" \
+  WORKER_HOST="${WORKER_HOST:-127.0.0.1}" WORKER_PORT="${WORKER_PORT:-4100}" \
+  ARTIFACT_DIR="${ARTIFACT_DIR:-./data/artifacts}" \
+  ARTIFACT_RETENTION_RUNS="${ARTIFACT_RETENTION_RUNS:-50}" \
+  ARTIFACT_RETENTION_DAYS="${ARTIFACT_RETENTION_DAYS:-30}" \
+  ARTIFACT_MAX_BYTES="${ARTIFACT_MAX_BYTES:-2147483648}" \
+  WORKER_MAX_CONCURRENCY="${WORKER_MAX_CONCURRENCY:-1}" \
+  WORKER_MAX_QUEUE="${WORKER_MAX_QUEUE:-8}" \
+  WORKER_MAX_LOCK_WAITERS="${WORKER_MAX_LOCK_WAITERS:-8}" \
+  BROWSER_LAUNCH_TIMEOUT_MS="${BROWSER_LAUNCH_TIMEOUT_MS:-30000}" \
+  bash -c 'IFS= read -r -s -p "Worker token: " WORKER_TOKEN || { printf "\\n" >&2; exit 1; }; printf "\\n"; [ -n "$WORKER_TOKEN" ] || { printf "Worker token is required\\n" >&2; exit 1; }; export WORKER_TOKEN; exec node src/worker.js'
 set -a; . ./.env; set +a; npm start
 ```
+
+Enter worker token at hidden prompt. It stays out of command arguments and shell history, but remains in worker process environment and may be visible to sufficiently privileged same-host process inspection.
 
 Submit run, copy `id` from response, poll status:
 
@@ -30,16 +44,18 @@ curl -sS -H "Authorization: Bearer $API_TOKEN" -H 'content-type: application/jso
   -d '{"suite":"smoke"}' http://127.0.0.1:4000/runs
 curl -sS -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:4000/runs/<run-id>
 curl -sS -X POST -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:4000/runs/<run-id>/cancel
-# Download a listed artifact:
-curl -sS -OJ -H "Authorization: Bearer $API_TOKEN" \
-  http://127.0.0.1:4000/runs/<run-id>/artifacts/trace.zip
+# Download a listed artifact (for example, result.json):
+curl -sS -OJ -H "Authorization: Bearer ***" \
+  http://127.0.0.1:4000/runs/<run-id>/artifacts/result.json
 ```
 
 ## Frontend
 
-The API serves a landing page at `/`, a token login page at `/login`, and an authenticated run console at `/console` from `public/`. The interface uses a dependency-free, dark Creative Studio theme: black cinematic canvas, warm radial light, cream ink, grain, an oversized wordmark, and serif italic accents. Fonts fall back to local system families and all marks and decorative assets are local. The console launches the fixed smoke suite, follows dispatch, cancels active runs, lists run history, downloads artifacts, shows the recent audit trail, and lists dead-lettered GitHub status reports with a retry action. Login validates `GET /health`, keeps the token in `sessionStorage`, and never stores it in URLs or `localStorage`. The token is sent only in the `Authorization` header, including for artifact downloads. No user accounts or cookies yet. Start the API, then open <http://127.0.0.1:4000/>.
+The API serves static shells for the landing page (`/`), token login (`/login`), and authenticated run console (`/console`) from `public/`. The same-origin esbuild bundle is served at `/client.js` with `/tailwind.generated.css`; it is built from `frontend/main.jsx`, and the console is rendered and controlled by React components in `frontend/console.jsx`. The console uses the shared styles and reduced-motion rules in `public/styles.css` and `public/theme.css`; it has no inline scripts or styles and remains compatible with the strict CSP. It launches the fixed smoke suite, follows dispatch, cancels active runs, lists run history, downloads artifacts, shows the audit trail, and lists dead-lettered GitHub status reports with a confirmed retry action. Login validates `GET /health`, keeps the token in `sessionStorage`, and never stores it in URLs or `localStorage`. Console requests—including artifact downloads—send the token only in the `Authorization` header. No user accounts or cookies yet. `npm start` and `npm run dev` build the frontend bundle automatically; open <http://127.0.0.1:4000/>.
 
-Run API tests with `npm test`. `WORKER_BROWSER_TEST=1 npm test` also runs the hardened-worker Chromium tests; `TEST_DATABASE_URL=... npm test` runs the PostgreSQL integration and API-plus-PostgreSQL end-to-end tests. `npm run test:browser` runs the standalone Playwright suite against `SUT_BASE_URL`. The full matrix was executed on 2026-11-08: 137 tests total. Default: 119 pass, 18 skipped. `WORKER_BROWSER_TEST=1`: 126 pass, 11 skipped. `TEST_DATABASE_URL`: 125 pass, 12 skipped. With `TEST_DATABASE_URL`, `TEMPORAL_ADDRESS`, and `WORKER_BROWSER_TEST=1`: 137 pass, 0 skipped. The five live Temporal tests run when `TEMPORAL_ADDRESS` points at a live frontend and passed against a local headless dev server on `127.0.0.1:7233`; they include a mid-execution cancellation. The four `test/e2e-postgres.test.js` tests passed in three consecutive runs. Per-file counts include `test/server.test.js` 55, `test/e2e-postgres.test.js` 4, `test/temporal.test.js` 5, `test/temporal-recovery.test.js` 8, `test/redact.test.js` 8, and `test/worker-browser.test.js` 7. `npm run ci:local` runs syntax checks, `npm audit`, `npm test`, and Compose validation for the default, `temporal`, and `backup` profiles in one command. CI (`.github/workflows/ci.yml`) runs a high-severity dependency audit, unit tests, PostgreSQL integration tests, the browser worker and suite, Compose config validation for three profiles, live Temporal tests, image builds, SBOM generation, and an advisory Trivy image scan, with per-job timeouts; it triggers on pushes to `main` and `phase-0-baseline` and on pull requests. The repository is at `github.com/tarunteju2/agn-1`, and remote run `42519700839` completed all seven jobs successfully on 2026-11-08; every job's commands, the image builds, and the full `temporal` Compose boot were also executed locally, and `npm audit` reported zero vulnerabilities.
+Run console component and interaction tests with `npm run test:console`. These Playwright tests use a same-origin static test server and mock only API responses. The configured SUT smoke browser suite remains `npm run test:browser` with `SUT_BASE_URL` set.
+
+Run API tests with `npm test`. `WORKER_BROWSER_TEST=1 npm test` also runs the hardened-worker Chromium tests; `TEST_DATABASE_URL=... npm test` runs the PostgreSQL integration and API-plus-PostgreSQL end-to-end tests. `npm run test:browser` runs the standalone Playwright suite against `SUT_BASE_URL`. The current default `npm test` run reports 148 tests total: 130 pass, 18 skipped, and 0 failed. The 2026-11-08 matrix is historical: 137 tests total; preserve that date when comparing older results. `WORKER_BROWSER_TEST=1`: 126 pass, 11 skipped. `TEST_DATABASE_URL`: 125 pass, 12 skipped. With `TEST_DATABASE_URL`, `TEMPORAL_ADDRESS`, and `WORKER_BROWSER_TEST=1`: 137 pass, 0 skipped. The five live Temporal tests run when `TEMPORAL_ADDRESS` points at a live frontend and passed against a local headless dev server on `127.0.0.1:7233`; they include a mid-execution cancellation. The four `test/e2e-postgres.test.js` tests passed in three consecutive runs. Per-file counts include `test/server.test.js` 55, `test/e2e-postgres.test.js` 4, `test/temporal.test.js` 5, `test/temporal-recovery.test.js` 8, `test/redact.test.js` 8, and `test/worker-browser.test.js` 7. `npm run ci:local` runs syntax checks, `npm audit`, `npm test`, and Compose validation for the default, `temporal`, and `backup` profiles in one command. CI (`.github/workflows/ci.yml`) runs a high-severity dependency audit, unit tests, PostgreSQL integration tests, the browser worker and suite, Compose config validation for three profiles, live Temporal tests, image builds, SBOM generation, and an advisory Trivy image scan, with per-job timeouts; it triggers on pushes to `main` and `phase-0-baseline` and on pull requests. The repository is at `github.com/tarunteju2/agn-1`, and remote run `42519700839` completed all seven jobs successfully on 2026-11-08; every job's commands, the image builds, and the full `temporal` Compose boot were also executed locally, and `npm audit` reported zero vulnerabilities at that time. As of 2026-11-17, full `npm audit --audit-level=high` reports high-severity development-dependency findings in Tailwind 3's transitive glob-scanning chain; production-only `npm audit --omit=dev --audit-level=high` passes. See `docs/known-issues.md`.
 
 To use PostgreSQL instead of JSONL, apply versioned migrations as an admin role, create the non-superuser application role, then run the API as that role:
 

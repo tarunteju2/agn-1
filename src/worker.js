@@ -4,6 +4,7 @@ import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
 import { createCapacityGate } from './capacity.js';
 import { createLogger } from './log.js';
+import { launchWithSafeEnvironment } from './browser-environment.js';
 import { redactText } from './redact.js';
 
 function envInt(name, fallback, minimum, maximum) {
@@ -20,8 +21,9 @@ const host = process.env.WORKER_HOST || '127.0.0.1';
 const configuredTarget = process.env.SUT_BASE_URL;
 const artifactDir = resolve(process.env.ARTIFACT_DIR || './data/artifacts');
 const retention = envInt('ARTIFACT_RETENTION_RUNS', 50, 1, Number.MAX_SAFE_INTEGER);
-const retentionDays = Number(process.env.ARTIFACT_RETENTION_DAYS || 0);
-const maxArtifactBytes = envInt('ARTIFACT_MAX_BYTES', 0, 0, Number.MAX_SAFE_INTEGER);
+const retentionDays = Number(process.env.ARTIFACT_RETENTION_DAYS || 30);
+const maxArtifactBytes = envInt('ARTIFACT_MAX_BYTES', 2_147_483_648, 1, Number.MAX_SAFE_INTEGER);
+const artifactPruneMs = envInt('ARTIFACT_PRUNE_MS', 300_000, 60_000, 86_400_000);
 const browserLaunchTimeoutMs = envInt('BROWSER_LAUNCH_TIMEOUT_MS', 30_000, 1_000, 300_000);
 const runIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 if (!token || token.length < 32 || token === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must contain at least 32 random characters');
@@ -89,7 +91,7 @@ async function bodyJson(request) {
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 4_096) throw Object.assign(new Error('Request body too large'), { status: 413 });
+    if (size > 16_384) throw Object.assign(new Error('Request body too large'), { status: 413 });
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); }
@@ -155,7 +157,7 @@ let browserPromise = null;
 function getBrowser() {
   if (!browserPromise) {
     browserPromise = import('playwright')
-      .then(({ chromium }) => chromium.launch({ headless: true, timeout: browserLaunchTimeoutMs }))
+      .then(({ chromium }) => launchWithSafeEnvironment(chromium, { headless: true, timeout: browserLaunchTimeoutMs }))
       .then((browser) => {
         browser.on('disconnected', () => { browserPromise = null; });
         return browser;
@@ -351,7 +353,7 @@ async function execute(request, response) {
     }
     await writeFile(join(runDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
     metrics.completed.set(result.status, (metrics.completed.get(result.status) ?? 0) + 1);
-    const artifacts = (await readdir(runDir, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+    const artifacts = (await readdir(runDir, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).filter((name) => name !== 'trace.zip').sort();
     await pruneArtifacts().catch((error) => logger.error('Artifact pruning failed', { error }));
     response.off('close', abortOnClose);
     if (!response.destroyed) response.writeHead(200).end(JSON.stringify({ ...result, artifacts }));
@@ -372,6 +374,8 @@ const server = createServer((request, response) => {
   });
 });
 server.listen(port, host, () => logger.info('Runner listening', { host, port }));
+pruneArtifacts().catch((error) => logger.error('Artifact pruning failed', { error }));
+setInterval(() => pruneArtifacts().catch((error) => logger.error('Artifact pruning failed', { error })), artifactPruneMs).unref();
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => server.close(() => {
   browserPromise?.then((browser) => browser.close()).catch(() => {}).finally(() => process.exit(0));
   if (!browserPromise) process.exit(0);

@@ -7,8 +7,33 @@ import { createServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { launchWithSafeEnvironment } from '../src/browser-environment.js';
 
 const enabled = process.env.WORKER_BROWSER_TEST === '1';
+
+test('browser launch passes only minimal platform environment', async () => {
+  const common = { PATH: '/safe/bin', HOME: '/safe/home', TMPDIR: '/safe/tmp', LANG: 'en_US.UTF-8' };
+  const secrets = {
+    DATABASE_URL: 'sentinel-database-url',
+    ADMIN_DATABASE_URL: 'sentinel-admin-database-url',
+    API_TOKEN: 'sentinel-api-token',
+    GITHUB_WEBHOOK_SECRET: 'sentinel-github-secret',
+    OPENAI_API_KEY: 'sentinel-provider-key',
+    WORKER_TOKEN: 'sentinel-worker-token',
+    SUT_BASE_URL: 'http://127.0.0.1:4173',
+  };
+  for (const [platform, runtime] of [
+    ['darwin', { DYLD_LIBRARY_PATH: '/safe/dyld' }],
+    ['linux', { LD_LIBRARY_PATH: '/safe/lib', DISPLAY: ':0', WAYLAND_DISPLAY: 'wayland-0', XDG_RUNTIME_DIR: '/safe/runtime' }],
+    ['win32', { SYSTEMROOT: '/safe/windows', WINDIR: '/safe/windows', USERPROFILE: '/safe/profile', HOMEDRIVE: 'C:', HOMEPATH: '\\\\safe\\profile', APPDATA: 'C:\\\\safe\\appdata', LOCALAPPDATA: 'C:\\\\safe\\local' }],
+  ]) {
+    let captured;
+    await launchWithSafeEnvironment({ launch: async (options) => { captured = options; } }, { headless: true }, { ...common, ...runtime, ...secrets }, platform);
+    assert.deepEqual(captured.env, { ...common, ...runtime });
+    for (const name of Object.keys(secrets)) assert.equal(captured.env[name], undefined, `${name} must not reach Chromium`);
+    assert.equal(captured.headless, true);
+  }
+});
 
 async function listen(server) {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -111,7 +136,7 @@ test('worker runs an isolated browser with service workers, WebSockets, and cros
   assert.equal(result.readyState, 'complete');
   assert.deepEqual(result.consoleErrors, []);
   assert.deepEqual(result.pageErrors, []);
-  assert.deepEqual(result.artifacts, ['result.json', 'trace.zip']);
+  assert.deepEqual(result.artifacts, ['result.json']);
   assert.deepEqual((await readdir(join(artifactDir, runId))).sort(), ['result.json', 'trace.zip']);
   assert.deepEqual(await readdir(artifactDir), [runId]);
   assert.equal(upgrades, 0);
