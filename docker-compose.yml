@@ -8,7 +8,7 @@ services:
     command: node src/server.js
     user: "1001:1001"
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-production}
       HOST: 0.0.0.0
       PORT: 4000
       API_TOKEN: ${API_TOKEN:?Set API_TOKEN in .env}
@@ -16,6 +16,8 @@ services:
       ARTIFACT_DIR: /artifacts
       WORKER_URL: http://worker:4100
       WORKER_URLS: ${WORKER_URLS:-}
+      # Compose keeps the worker on the private fleet network; native production defaults to HTTPS.
+      WORKER_REQUIRE_HTTPS: ${WORKER_REQUIRE_HTTPS:-0}
       WORKER_TOKEN: ${WORKER_TOKEN:?Set WORKER_TOKEN in .env}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
@@ -258,8 +260,8 @@ services:
       WORKER_PORT: 4100
       ARTIFACT_DIR: /artifacts
       ARTIFACT_RETENTION_RUNS: ${ARTIFACT_RETENTION_RUNS:-50}
-      ARTIFACT_RETENTION_DAYS: ${ARTIFACT_RETENTION_DAYS:-0}
-      ARTIFACT_MAX_BYTES: ${ARTIFACT_MAX_BYTES:-0}
+      ARTIFACT_RETENTION_DAYS: ${ARTIFACT_RETENTION_DAYS:-30}
+      ARTIFACT_MAX_BYTES: ${ARTIFACT_MAX_BYTES:-2147483648}
       WORKER_MAX_CONCURRENCY: ${WORKER_MAX_CONCURRENCY:-1}
       WORKER_MAX_QUEUE: ${WORKER_MAX_QUEUE:-8}
       WORKER_MAX_LOCK_WAITERS: ${WORKER_MAX_LOCK_WAITERS:-}

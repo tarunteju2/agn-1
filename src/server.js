@@ -58,6 +58,15 @@ function assertProductionDatabaseUrl(databaseUrl, nodeEnv = process.env.NODE_ENV
   if (nodeEnv === 'production' && !databaseUrl) throw new Error('Local file store cannot be used in production');
 }
 
+export function rateLimitKey(request, trustProxy = process.env.TRUST_PROXY === '1') {
+  const remote = request.socket?.remoteAddress || 'unknown';
+  if (!trustProxy) return remote;
+  const forwarded = request.headers?.['x-forwarded-for'];
+  if (typeof forwarded !== 'string') return remote;
+  const first = forwarded.split(',')[0].trim();
+  return first || remote;
+}
+
 export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv = process.env.NODE_ENV) {
   const normalizedUrl = normalizeDatabaseUrl(databaseUrl);
   assertProductionDatabaseUrl(normalizedUrl, nodeEnv);
@@ -84,7 +93,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
   parseWorkerUrls(process.env.WORKER_URLS, process.env.WORKER_URL);
   const rateLimits = new Map();
   const allowRateLimited = (scope, request, limit) => {
-    const key = `${scope}:${request.socket.remoteAddress || 'unknown'}`;
+    const key = `${scope}:${rateLimitKey(request)}`;
     const timestamp = now();
     for (const [entry, bucket] of rateLimits) if (timestamp - bucket.startedAt >= rateLimitWindowMs) rateLimits.delete(entry);
     let bucket = rateLimits.get(key);
@@ -266,7 +275,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     response.setHeader('x-request-id', requestId);
     const requestStarted = Date.now();
     response.once('finish', () => {
-      logger.info?.('request', { requestId, method: request.method, path: request.url, status: response.statusCode, durationMs: Date.now() - requestStarted });
+      logger.info?.('request', { requestId, method: request.method, path: request.url.split('?')[0], status: response.statusCode, durationMs: Date.now() - requestStarted });
     });
     try {
       const url = new URL(request.url, 'http://localhost');
@@ -298,9 +307,15 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         try {
           const runId = randomUUID();
           if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: { trigger: 'github', repository, pullNumber } }, response)) return;
+          const seen = typeof store.seenDeliveryId === 'function' ? await store.seenDeliveryId(delivery) : true;
+          if (seen === false) {
+            const replay = await findByDelivery(delivery);
+            return replay ? respond(response, 202, publicRun(replay)) : respond(response, 202, { status: 'accepted' });
+          }
           run = await createRun({ id: runId, trigger: 'github', delivery, event: 'pull_request', action: payload.action, installationId, repository, pullNumber, headSha });
         }
         catch (error) {
+          if (typeof store.removeDeliveryId === 'function') await store.removeDeliveryId(delivery).catch(() => {});
           if (error.status === 503) throw error;
           const replay = await findByDelivery(delivery).catch(() => null);
           if (!replay) throw error;
@@ -731,10 +746,40 @@ export function createFileStore(stateFile) {
       await mkdir(dirname(stateFile), { recursive: true, mode: 0o700 });
       await appendFile(stateFile, `${JSON.stringify(run)}\n`, { mode: 0o600 });
     },
+    async seenDeliveryId(delivery) {
+      if (typeof delivery !== 'string' || !delivery) throw new Error('Delivery ID is required');
+      if (delivery.length > 100) throw new Error('Delivery ID must be at most 100 characters');
+      const deliveriesFile = `${stateFile}.deliveries`;
+      let seen = [];
+      try {
+        seen = (await readFile(deliveriesFile, 'utf8')).trim().split('\n').filter(Boolean);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (seen.includes(delivery)) return false;
+      await mkdir(dirname(stateFile), { recursive: true, mode: 0o700 });
+      await appendFile(deliveriesFile, `${delivery}\n`, { mode: 0o600 });
+      return true;
+    },
   };
 }
 
-export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100') {
+function workerHttpsRequired(nodeEnv, override) {
+  if (override === undefined || override === '') return nodeEnv === 'production';
+  if (override === true || override === '1') return true;
+  if (override === false || override === '0') return false;
+  throw new Error('WORKER_REQUIRE_HTTPS must be 0 or 1');
+}
+
+export function assertWorkerTransportSecure(workerUrl, nodeEnv = process.env.NODE_ENV, requireHttps = process.env.WORKER_REQUIRE_HTTPS) {
+  if (!workerHttpsRequired(nodeEnv, requireHttps)) return;
+  let url;
+  try { url = new URL(String(workerUrl)); }
+  catch { return; }
+  if (url.protocol === 'http:') throw new Error('WORKER_URLS must use HTTPS in production unless WORKER_REQUIRE_HTTPS=0 is explicitly set for a trusted network');
+}
+
+export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100', nodeEnv = process.env.NODE_ENV, requireHttps = process.env.WORKER_REQUIRE_HTTPS) {
   const values = String(raw ?? '').split(',').map((value) => value.trim()).filter(Boolean);
   const candidates = values.length ? values : [fallback];
   const normalized = candidates.map((value) => {
@@ -742,12 +787,14 @@ export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100') {
     try { url = new URL(value); }
     catch { throw new Error('WORKER_URLS must contain valid HTTP endpoints'); }
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('WORKER_URLS must contain valid HTTP endpoints without credentials, query, or fragment');
+    assertWorkerTransportSecure(value, nodeEnv, requireHttps);
     return url.href.replace(/\/+$/, '');
   });
   return [...new Set(normalized)];
 }
 
 export async function executeOnWorker(run, workerToken, signal = null, workerUrl = process.env.WORKER_URL || 'http://127.0.0.1:4100', timeoutMs = 120_000) {
+  assertWorkerTransportSecure(workerUrl);
   const timeout = AbortSignal.timeout(timeoutMs);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response;

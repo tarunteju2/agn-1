@@ -1,0 +1,56 @@
+# Progress
+
+## Current Session
+
+**Date:** 2026-11-17
+**Status:** Full 148-test matrix passed with PostgreSQL, Temporal, and Chromium. Docker Desktop later became unavailable; final CI rerun blocked by filesystem resource-deadlock errors. Dependency audit flags Tailwind 3 transitive Picomatch advisory; scoped audit exception added, uncommitted.
+
+## Completed
+
+### 2026-11-13
+- Created `CLAUDE.md` with project rules and folder map.
+- Created `docs/progress.md`, `docs/decisions.md`, and `docs/known-issues.md`.
+- Created `.claude/agents/builder.md` and `.claude/agents/reviewer.md`.
+- Created `.claude/skills/reflect/SKILL.md`.
+
+### 2026-11-15
+- Imported the verified API rate-limiting patch (fixed-window per remote address: 10 run creations/min, 60 webhook deliveries/min, 10k key cap, `retry-after` on 429) from isolated worktree `agent-ab1b0fb3ab40847e3`.
+- Imported the finite artifact-retention patch (age-based pruning default 30 days, `WORKER_BROWSER` unaffected) from isolated worktree `agent-a832d64f81ad3a478`.
+- Fixed trailing whitespace in `public/index.html` and `public/login.html`; `git diff --check` is clean.
+- Fail-closed audit: PostgreSQL store now exposes `cancelRunWithAudit` and `retryStatusReportWithAudit`, writing the accepted audit event in the same transaction as the mutation (rollback on audit failure). The API feature-detects these methods and returns 503 instead of a silent success when the fallback post-mutation audit fails.
+- Documented the Phase 0 boundary: single-tenant `TENANT_ID` plus shared bearer auth are intentional; multi-tenant caller identity and RBAC are Phase 1 (not started).
+- Test matrix (2026-11-15): default 142 tests / 124 pass / 18 skipped; + `TEST_DATABASE_URL` 130 pass / 12 skipped; + `TEMPORAL_ADDRESS` 135 pass / 7 skipped; full matrix with `WORKER_BROWSER_TEST=1` and both services executing at session end.
+
+### 2026-11-15 — Landing evidence-journey UI
+
+- Added one-time CSS reveal choreography to three run steps and three evidence cards, guarded by landing-page JS and disabled for reduced-motion users. Uses vanilla HTML/CSS/JS, informed by 21st.dev timeline/reveal references; no framework or hosted generation.
+- Corrected homepage artifact copy: trace archive is retained locally but withheld from downloads until scrubbing. Replaced simulated queue identity/status with static illustrative slots. Updated CTA/footer/boundary copy; recorded visual direction in `.21st/design.json`.
+- Focused checks pass: `node --check public/app.js`, `git diff --check`, assertions for evidence claims, trace filtering, queue labeling, three-step/cards, animation start and reduced-motion.
+- Browser spot check at `http://127.0.0.1:4000/`: target loads; reveal active; responsive captures at 375, 768, 1280 px. Initial pass found six CSP violations from inline `style` attributes used for stagger order; replaced them with CSS classes and fixed delays. Follow-up focused assertion confirms no inline style attributes remain. Screenshot display was unavailable.
+- Historical `npm test` rerun: 146 tests total, 128 pass, 0 fail, 18 skipped (optional PostgreSQL, Temporal, and browser-worker integrations not enabled). `npx html-validate public/index.html` invocation was blocked by auto-mode permission classifier. HTMLParser reports balanced tags; `node --check public/app.js`, `git diff --check`, and eight focused content/motion/security assertions pass.
+- Final browser check on the existing local server confirms zero inline style attributes, `data-journey-reveal=ready`, `journey-rise` on loop/evidence, and static-queue note. Browser's error log still shows six historical CSP violations timestamped `2026-11-15T22:11:53Z` from the earlier inline-style build; no fresh navigation validation available because browser console cache was retained. Responsive screenshots captured at 375, 768, 1280 px; screenshot display unavailable. Reduced-motion source rule exists but no browser-emulated reduced-motion run completed.
+
+### 2026-11-15 — Security audit (Agnos vibecoding skill)
+
+- Ran the 5-plane audit: 8 Haiku finders, 2 adversarial skeptics per CRITICAL/HIGH/MEDIUM finding, completeness critic; 40 agents, 13 confirmed findings (3 HIGH, 6 MEDIUM, 4 LOW). Report: `docs/security-audit-2026-11-15.md`.
+- Remediated all HIGH and MEDIUM findings except the user-action key rotation: dispatcher aborts execution on lease loss; `trace.zip` withheld from artifacts until an artifact scrubber exists; `.vscode/` + key/service-account patterns gitignored; worker response capped at 1 MiB and artifacts at 200; `maxQueuedRuns` admission cap; `ARTIFACT_MAX_BYTES` 2 GiB default with periodic prune; HSTS behind `TRUST_TLS_PROXY`/https `PUBLIC_BASE_URL`; production guard requires `DATABASE_URL`; full security headers on `/metrics` and artifact downloads; error echo allowlist.
+- Final full matrix: `WORKER_BROWSER_TEST=1` + `TEST_DATABASE_URL` + `TEMPORAL_ADDRESS` → **146 tests, 146 pass, 0 fail, 0 skipped**.
+- Open (user action): rotate the third-party API key in `.vscode/mcp.json` and move it to an environment variable.
+
+## Current Session — 2026-11-17
+
+- Ran full matrix: `TEST_DATABASE_URL` + `TEMPORAL_ADDRESS` + `WORKER_BROWSER_TEST=1 npm test` → 148 pass, 0 skipped, 0 failures.
+- `npm run ci:local` initially passed all sections using broad `ALLOW_KNOWN_DEV_AUDIT_FINDINGS=1`; that fallback was too permissive. Replaced with `scripts/audit-dependencies.js`, which accepts only the current 10-package Tailwind 3 / Picomatch advisory graph, requires production audit to pass, and rejects unexpected packages, severities, dependency edges, or advisory IDs.
+- Audit helper tests: 4 pass. Audit-helper command passes against current audit report; production-only audit reports 0 vulnerabilities.
+- Default and Temporal Docker Compose smoke tests passed earlier in this session. Backup-profile boot attempt timed out; Docker Desktop later became unavailable, so cleanup/state could not be verified.
+- Final full CI rerun after audit-helper changes was blocked by filesystem `Resource deadlock avoided` errors and unavailable PostgreSQL/Temporal services; do not claim it passed.
+- `git diff --check` and repository status could not be completed reliably because local Git returned `mmap failed: Resource deadlock avoided`.
+- Third-party key rotation remains user action. No commit created; tree remains heavily staged/modified/untracked.
+
+## Next Steps
+
+- Once Docker Desktop recovers, inspect and remove only Agnos verification containers/volumes; rerun full `npm run ci:local` matrix.
+- Review the audit exception and wait for upstream dependency fix; avoid broad `npm audit` bypass.
+- Review staged and unstaged changes separately; establish clean Phase 0 commit.
+- Rotate the exposed local third-party key.
+- Keep Phase 1 boundary until explicitly approved.

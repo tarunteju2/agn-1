@@ -1,4 +1,5 @@
 import { Context } from '@temporalio/activity';
+import { markCanceled } from '../run-state.js';
 
 const TERMINAL = new Set(['passed', 'failed', 'interrupted', 'canceled']);
 
@@ -25,13 +26,6 @@ export function createActivities({
   const notifyFinished = async (run) => {
     if (!onFinished) return;
     try { await onFinished(run); } catch (error) { logger.error?.(error); }
-  };
-
-  const markCanceled = (run) => {
-    run.status = 'canceled';
-    run.error = 'Canceled';
-    run.result = undefined;
-    run.finishedAt ||= new Date().toISOString();
   };
 
   const refresh = async (run) => {

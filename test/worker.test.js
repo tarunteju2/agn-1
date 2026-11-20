@@ -73,7 +73,7 @@ test('worker reports capacity on an authenticated health route', async (t) => {
 });
 
 test('worker rejects invalid concurrency and artifact quota configuration', async () => {
-  for (const env of [{ WORKER_MAX_CONCURRENCY: '0' }, { WORKER_MAX_CONCURRENCY: '65' }, { WORKER_MAX_QUEUE: '-1' }, { WORKER_MAX_LOCK_WAITERS: '-1' }, { WORKER_MAX_LOCK_WAITERS: '1025' }, { WORKER_MAX_LOCK_WAITERS: '1.5' }, { ARTIFACT_MAX_BYTES: '-1' }, { ARTIFACT_MAX_BYTES: '1.5' }, { ARTIFACT_RETENTION_RUNS: '0' }, { ARTIFACT_RETENTION_RUNS: '1.5' }, { ARTIFACT_RETENTION_RUNS: 'abc' }, { BROWSER_LAUNCH_TIMEOUT_MS: '999' }, { BROWSER_LAUNCH_TIMEOUT_MS: '300001' }]) {
+  for (const env of [{ WORKER_MAX_CONCURRENCY: '0' }, { WORKER_MAX_CONCURRENCY: '65' }, { WORKER_MAX_QUEUE: '-1' }, { WORKER_MAX_LOCK_WAITERS: '-1' }, { WORKER_MAX_LOCK_WAITERS: '1025' }, { WORKER_MAX_LOCK_WAITERS: '1.5' }, { ARTIFACT_MAX_BYTES: '-1' }, { ARTIFACT_MAX_BYTES: '1.5' }, { ARTIFACT_RETENTION_RUNS: '0' }, { ARTIFACT_RETENTION_RUNS: '1.5' }, { ARTIFACT_RETENTION_RUNS: 'abc' }, { ARTIFACT_RETENTION_DAYS: '-1' }, { BROWSER_LAUNCH_TIMEOUT_MS: '999' }, { BROWSER_LAUNCH_TIMEOUT_MS: '300001' }]) {
     const child = spawn(process.execPath, ['src/worker.js'], {
       cwd: new URL('..', import.meta.url),
       env: { ...process.env, WORKER_TOKEN: 'w'.repeat(64), WORKER_PORT: '0', SUT_BASE_URL: 'http://127.0.0.1:4173', ...env },

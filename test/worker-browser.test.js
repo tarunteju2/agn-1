@@ -19,7 +19,7 @@ test('browser launch passes only minimal platform environment', async () => {
     API_TOKEN: 'sentinel-api-token',
     GITHUB_WEBHOOK_SECRET: 'sentinel-github-secret',
     OPENAI_API_KEY: 'sentinel-provider-key',
-    WORKER_TOKEN: 'sentinel-worker-token',
+    WORKER_TOKEN: 'sentinel-worker-token-0123456789abcdef',
     SUT_BASE_URL: 'http://127.0.0.1:4173',
   };
   for (const [platform, runtime] of [

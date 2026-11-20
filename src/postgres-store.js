@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
+import { normalizeConversationContext } from './run-context.js';
 
 const { Pool } = pg;
 const TENANT = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -7,12 +8,16 @@ const COLUMNS = `id, tenant_id, suite, status, created_at, started_at, finished_
   repository, pull_number, head_sha, installation_id, error, result, artifacts, idempotency_key, workflow_id,
   environment_lease, cost_budget_cents, attempts, max_attempts, next_attempt_at, lease_expires_at, worker_id,
   cancel_requested_at, completion_attempt, status_reported_at, status_report_attempts,
-  status_report_dead_lettered_at, status_report_last_error`;
+  status_report_dead_lettered_at, status_report_last_error, conversation_context`;
 const TERMINAL = new Set(['passed', 'failed', 'interrupted', 'canceled']);
 const AUDIT_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
 const AUDIT_OUTCOMES = new Set(['accepted', 'denied', 'succeeded', 'failed']);
 const AUDIT_REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
-const RLS_TABLES = { runs: 'runs_tenant_isolation', audit_events: 'audit_events_tenant_isolation' };
+const RLS_TABLES = {
+  runs: 'runs_tenant_isolation',
+  audit_events: 'audit_events_tenant_isolation',
+  webhook_deliveries: 'webhook_deliveries_tenant_isolation',
+};
 
 export function createPostgresStore({ connectionString, tenantId = 'local', max = 5, leaseMs = 120_000, connectionTimeoutMs = 5_000, statementTimeoutMs = 15_000, idleTimeoutMs = 30_000, workerId = `api-${process.pid}-${randomUUID()}`, logger = console }) {
   const url = new URL(connectionString);
@@ -109,6 +114,21 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
     }
   }
 
+  async function insertAudit(client, { operation, resourceType, resourceId = null, outcome, requestId = null, detail = null } = {}) {
+    if (typeof operation !== 'string' || !AUDIT_NAME.test(operation)) throw new Error('Audit operation must be 1-64 lowercase characters starting with a letter');
+    if (typeof resourceType !== 'string' || !AUDIT_NAME.test(resourceType)) throw new Error('Audit resource type must be 1-64 lowercase characters starting with a letter');
+    if (resourceId !== null && (typeof resourceId !== 'string' || resourceId.length > 128)) throw new Error('Audit resource ID must be at most 128 characters');
+    if (!AUDIT_OUTCOMES.has(outcome)) throw new Error('Audit outcome must be accepted, denied, succeeded, or failed');
+    if (requestId !== null && (typeof requestId !== 'string' || !AUDIT_REQUEST_ID.test(requestId))) throw new Error('Audit request ID must match [A-Za-z0-9_-]{8,64}');
+    const payload = detail === null ? null : JSON.stringify(detail);
+    if (payload !== null && payload.length > 4096) throw new Error('Audit detail must be at most 4096 characters');
+    await client.query(
+      `INSERT INTO audit_events (id, tenant_id, operation, resource_type, resource_id, outcome, request_id, detail)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [randomUUID(), tenantId, operation, resourceType, resourceId, outcome, requestId, payload],
+    );
+  }
+
   return {
     async restore() {
       const { rows } = await withTenant((client) => client.query(
@@ -125,8 +145,8 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
              id, tenant_id, suite, status, created_at, started_at, finished_at, trigger_kind, delivery, event, action,
              repository, pull_number, head_sha, installation_id, error, result, artifacts, idempotency_key, workflow_id,
              environment_lease, cost_budget_cents, attempts, max_attempts, next_attempt_at, lease_expires_at, worker_id,
-             cancel_requested_at, completion_attempt
-           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+             cancel_requested_at, completion_attempt, conversation_context
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
            ON CONFLICT (id) DO UPDATE SET
              status = EXCLUDED.status,
              started_at = EXCLUDED.started_at,
@@ -143,7 +163,8 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
              lease_expires_at = EXCLUDED.lease_expires_at,
              worker_id = EXCLUDED.worker_id,
              cancel_requested_at = EXCLUDED.cancel_requested_at,
-             completion_attempt = EXCLUDED.completion_attempt
+             completion_attempt = EXCLUDED.completion_attempt,
+             conversation_context = EXCLUDED.conversation_context
            WHERE runs.tenant_id = EXCLUDED.tenant_id`,
           [
             run.id,
@@ -175,6 +196,7 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
             run.workerId ?? null,
             run.cancelRequestedAt ?? null,
             run.completionAttempt ?? null,
+            normalizeConversationContext(run.conversationContext) ?? null,
           ],
         );
         if (rowCount !== 1) throw new Error('Run not persisted');
@@ -264,6 +286,25 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
       return rows[0] ? toRun(rows[0]) : null;
     },
 
+    async seenDeliveryId(delivery) {
+      if (typeof delivery !== 'string' || !delivery) throw new Error('Delivery ID is required');
+      if (delivery.length > 100) throw new Error('Delivery ID must be at most 100 characters');
+      const { rows } = await withTenant((client) => client.query(
+        `INSERT INTO webhook_deliveries (id, tenant_id, delivery_id) VALUES ($1, $2, $3)
+         ON CONFLICT (tenant_id, delivery_id) DO NOTHING RETURNING id`,
+        [randomUUID(), tenantId, delivery],
+      ));
+      return rows.length > 0;
+    },
+
+    async removeDeliveryId(delivery) {
+      if (typeof delivery !== 'string' || !delivery) throw new Error('Delivery ID is required');
+      await withTenant((client) => client.query(
+        'DELETE FROM webhook_deliveries WHERE tenant_id = $1 AND delivery_id = $2',
+        [tenantId, delivery],
+      ));
+    },
+
     async listRuns(limit = 100) {
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new Error('Run list limit must be an integer from 1 to 1000');
       const { rows } = await withTenant((client) => client.query(
@@ -317,6 +358,7 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
             SET lease_expires_at = now() + ($3::integer * interval '1 millisecond')
           WHERE id = $1 AND tenant_id = $2 AND status = 'running' AND worker_id = $4
             AND attempts = $5
+            AND lease_expires_at > now()
           RETURNING *`,
         [runId, tenantId, leaseMs, fence.workerId, fence.attempts],
       ));
@@ -570,19 +612,52 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
       return rowCount === 1;
     },
 
-    async recordAudit({ operation, resourceType, resourceId = null, outcome, requestId = null, detail = null } = {}) {
-      if (typeof operation !== 'string' || !AUDIT_NAME.test(operation)) throw new Error('Audit operation must be 1-64 lowercase characters starting with a letter');
-      if (typeof resourceType !== 'string' || !AUDIT_NAME.test(resourceType)) throw new Error('Audit resource type must be 1-64 lowercase characters starting with a letter');
-      if (resourceId !== null && (typeof resourceId !== 'string' || resourceId.length > 128)) throw new Error('Audit resource ID must be at most 128 characters');
-      if (!AUDIT_OUTCOMES.has(outcome)) throw new Error('Audit outcome must be accepted, denied, succeeded, or failed');
-      if (requestId !== null && (typeof requestId !== 'string' || !AUDIT_REQUEST_ID.test(requestId))) throw new Error('Audit request ID must match [A-Za-z0-9_-]{8,64}');
-      const payload = detail === null ? null : JSON.stringify(detail);
-      if (payload !== null && payload.length > 4096) throw new Error('Audit detail must be at most 4096 characters');
-      await withTenant((client) => client.query(
-        `INSERT INTO audit_events (id, tenant_id, operation, resource_type, resource_id, outcome, request_id, detail)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
-        [randomUUID(), tenantId, operation, resourceType, resourceId, outcome, requestId, payload],
-      ));
+    async recordAudit(event = {}) {
+      await withTenant((client) => insertAudit(client, event));
+    },
+
+    // Cancellation and status-report retry are state mutations whose accepted audit event is
+    // written in the same transaction: if the audit insert fails, the mutation rolls back.
+    async cancelRunWithAudit(runId, auditEvent) {
+      assertRunId(runId);
+      return withTenant(async (client) => {
+        const { rows } = await client.query(
+          `UPDATE runs
+              SET cancel_requested_at = COALESCE(cancel_requested_at, now()),
+                  status = CASE WHEN status = 'queued' THEN 'canceled' ELSE status END,
+                  error = CASE WHEN status = 'queued' THEN 'Canceled' ELSE error END,
+                  finished_at = CASE WHEN status = 'queued' THEN now() ELSE finished_at END,
+                  next_attempt_at = CASE WHEN status = 'queued' THEN NULL ELSE next_attempt_at END,
+                  lease_expires_at = CASE WHEN status = 'queued' THEN NULL ELSE lease_expires_at END,
+                  worker_id = CASE WHEN status = 'queued' THEN NULL ELSE worker_id END
+            WHERE id = $1 AND tenant_id = $2 AND status IN ('queued', 'running')
+            RETURNING *`,
+          [runId, tenantId],
+        );
+        if (!rows[0]) return null;
+        await insertAudit(client, auditEvent);
+        await client.query('SELECT pg_notify($1, $2)', [cancelChannel, runId]);
+        return toRun(rows[0]);
+      });
+    },
+
+    async retryStatusReportWithAudit(runId, auditEvent) {
+      assertRunId(runId);
+      return withTenant(async (client) => {
+        const { rowCount } = await client.query(
+          `UPDATE runs
+              SET status_report_attempts = 0,
+                  status_report_dead_lettered_at = NULL,
+                  status_report_last_error = NULL
+            WHERE id = $1 AND tenant_id = $2
+              AND status_reported_at IS NULL
+              AND status_report_dead_lettered_at IS NOT NULL`,
+          [runId, tenantId],
+        );
+        if (rowCount !== 1) return false;
+        await insertAudit(client, auditEvent);
+        return true;
+      });
     },
 
     async listAuditEvents(limit = 100) {
@@ -623,7 +698,7 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
                 EXISTS (
                   SELECT 1 FROM pg_class c
                   JOIN pg_namespace n ON n.oid = c.relnamespace
-                  WHERE n.nspname = 'public' AND c.relname IN ('runs', 'audit_events') AND c.relowner = r.oid
+                  WHERE n.nspname = 'public' AND c.relname IN ('runs', 'audit_events', 'webhook_deliveries') AND c.relowner = r.oid
                 ) AS owns_tables,
                 COALESCE((
                   SELECT json_agg(json_build_object(
@@ -637,7 +712,7 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
                   ))
                   FROM pg_class c
                   JOIN pg_namespace n ON n.oid = c.relnamespace
-                  WHERE n.nspname = 'public' AND c.relname IN ('runs', 'audit_events')
+                  WHERE n.nspname = 'public' AND c.relname IN ('runs', 'audit_events', 'webhook_deliveries')
                 ), '[]'::json) AS rls_checks
            FROM pg_roles r
           WHERE r.rolname = current_user`,
@@ -715,5 +790,6 @@ function toRun(row) {
   if (row.status_report_attempts) run.statusReportAttempts = Number(row.status_report_attempts);
   if (row.status_report_dead_lettered_at) run.statusReportDeadLetteredAt = toIso(row.status_report_dead_lettered_at);
   if (row.status_report_last_error) run.statusReportLastError = row.status_report_last_error;
+  if (row.conversation_context) run.conversationContext = normalizeConversationContext(row.conversation_context);
   return run;
 }

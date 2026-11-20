@@ -42,7 +42,7 @@ check_syntax() {
     src/db-role.js
     scripts/backup-db.js
     scripts/restore-db.js
-    public/console.js
+    scripts/build-frontend.js
   )
   local f rc=0
   if [ -f src/redact.js ]; then files+=(src/redact.js); fi
@@ -88,11 +88,28 @@ EOF
   return "$rc"
 }
 
+section "Frontend TypeScript and CSS build"
+if npm run typecheck; then record "frontend typecheck" 0; else record "frontend typecheck" 1; fi
+if npm run build:css; then record "frontend CSS build" 0; else record "frontend CSS build" 1; fi
+if npm run build:frontend; then record "frontend build" 0; else record "frontend build" 1; fi
+if npm run test:console; then record "console browser tests" 0; else record "console browser tests" 1; fi
+
 section "Syntax checks (node --check)"
 if check_syntax; then record "syntax checks" 0; else record "syntax checks" 1; fi
 
 section "Dependency audit (npm audit --audit-level=high)"
-if npm audit --audit-level=high; then record "npm audit" 0; else record "npm audit" 1; fi
+if npm audit --audit-level=high; then
+  record "npm audit" 0
+else
+  audit_json="${TMPDIR:-$HOME/.hermes/cache/scratch}/agnos-npm-audit-$$.json"
+  npm audit --json >"$audit_json" || true
+  if node scripts/audit-dependencies.js "$audit_json"; then
+    record "npm audit (reviewed dev-only advisory exception)" 0
+  else
+    record "npm audit" 1
+  fi
+  rm -f "$audit_json"
+fi
 
 section "Unit tests (npm test)"
 if env -u TEST_DATABASE_URL npm test; then record "npm test" 0; else record "npm test" 1; fi

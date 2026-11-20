@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApi, createConfiguredStore, executeOnWorker, parseWorkerUrls, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
+import { createApi, createConfiguredStore, executeOnWorker, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
 import { RetryableError } from '../src/dispatcher.js';
 
 const token = 'a'.repeat(64);
@@ -49,6 +49,41 @@ test('parses a worker fleet URL list and rejects unsafe entries', () => {
   assert.throws(() => parseWorkerUrls('http://user:pass@127.0.0.1:4100'));
   assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100/?x=1'));
   assert.throws(() => parseWorkerUrls('not a url'));
+});
+
+test('rejects plain HTTP worker URLs in production but allows HTTPS', () => {
+  assert.deepEqual(parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'production'), ['https://worker.internal:4100']);
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'production'), /HTTPS in production/);
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100,https://worker.internal:4100', 'http://ignored', 'production'), /HTTPS in production/);
+});
+
+test('allows plain HTTP worker URLs outside production', () => {
+  assert.deepEqual(parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'test'), ['http://127.0.0.1:4100']);
+  assert.deepEqual(parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', undefined), ['http://127.0.0.1:4100']);
+});
+
+test('explicitly allows HTTP worker URLs in a trusted local production stack', () => {
+  assert.deepEqual(parseWorkerUrls('http://worker:4100', 'http://ignored', 'production', false), ['http://worker:4100']);
+});
+
+test('WORKER_REQUIRE_HTTPS=1 enforces HTTPS and invalid overrides are rejected', () => {
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'test', '1'), /HTTPS in production/);
+  assert.deepEqual(parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'test', '1'), ['https://worker.internal:4100']);
+  assert.throws(() => parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'test', 'true'), /WORKER_REQUIRE_HTTPS/);
+});
+
+test('executeOnWorker refuses plain HTTP worker URLs in production', async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await assert.rejects(
+      executeOnWorker({ id: '44444444-4444-4444-8444-444444444444', suite }, 'w'.repeat(64), null, 'http://127.0.0.1:4100', 5_000),
+      /HTTPS in production/,
+    );
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
 });
 
 test('audits run creation, cancellation, and artifact access', async (t) => {
@@ -972,8 +1007,14 @@ test('fails closed when the webhook run creation audit fails and deduplicates af
   const persisted = [];
   const events = [];
   let auditFails = true;
+  const deliveryMarkers = new Set();
   const store = {
     persist: async (run) => { persisted.push(structuredClone(run)); },
+    seenDeliveryId: async (delivery) => {
+      if (deliveryMarkers.has(delivery)) return false;
+      deliveryMarkers.add(delivery);
+      return true;
+    },
     recordAudit: async (event) => {
       if (auditFails) throw new Error('audit store unavailable');
       events.push(structuredClone(event));
@@ -1234,4 +1275,76 @@ test('sets HSTS only when TLS termination is expected', async (t) => {
   const response = await fetch(`http://127.0.0.1:${port}/health`, { headers: auth });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+});
+
+test('artifact quota rejects oversized files and cumulative budget, and blocks traversal', async (t) => {
+  const { MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_RUN_BYTES, enforceArtifactQuota, safeRunDir } = await import('../src/artifact-quota.js');
+  const dir = await mkdtemp(join(tmpdir(), 'artifact-quota-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const runId = 'run-1';
+  await mkdir(join(dir, runId), { recursive: true });
+
+  // Traversal rejected in safeRunDir.
+  assert.throws(() => safeRunDir(dir, join('..', 'escape')));
+  assert.throws(() => safeRunDir(dir, '/etc'));
+  assert.equal(safeRunDir(dir, runId), join(dir, runId));
+
+  // File over per-file limit rejected and removed.
+  const bigPath = join(dir, runId, 'big.bin');
+  await writeFile(bigPath, Buffer.alloc(MAX_ARTIFACT_FILE_BYTES + 1));
+  let result = await enforceArtifactQuota(dir, runId, 'big.bin');
+  assert.equal(result.kept, false);
+  assert.equal(result.reason, 'file_over_limit');
+  await assert.rejects(() => stat(bigPath));
+
+  // Under-limit file kept.
+  const okPath = join(dir, runId, 'ok.bin');
+  await writeFile(okPath, Buffer.alloc(10));
+  result = await enforceArtifactQuota(dir, runId, 'ok.bin');
+  assert.equal(result.kept, true);
+
+  // Cumulative budget exceeded: trim oldest/smallest until under budget.
+  const filler = Buffer.alloc(MAX_ARTIFACT_RUN_BYTES - 10 + 1);
+  await writeFile(join(dir, runId, 'filler.bin'), filler);
+  result = await enforceArtifactQuota(dir, runId, 'ok.bin');
+  assert.equal(result.kept, false);
+  assert.equal(result.reason, 'run_over_budget');
+  const remaining = (await readdir(join(dir, runId))).reduce(async (sum, name) => {
+    const info = await stat(join(dir, runId, name));
+    return (await sum) + info.size;
+  }, Promise.resolve(0));
+  assert.ok((await remaining) <= MAX_ARTIFACT_RUN_BYTES, 'run dir back under budget');
+});
+
+test('rateLimitKey ignores X-Forwarded-For when proxy not trusted', () => {
+  const request = { socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '203.0.113.5, 70.41.3.18' } };
+  assert.equal(rateLimitKey(request, false), '10.0.0.1');
+  assert.equal(rateLimitKey(request, undefined), '10.0.0.1');
+});
+
+test('rateLimitKey uses first X-Forwarded-For hop when TRUST_PROXY=1', () => {
+  const request = { socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '203.0.113.5, 70.41.3.18' } };
+  assert.equal(rateLimitKey(request, true), '203.0.113.5');
+});
+
+test('rateLimitKey falls back to remoteAddress on malformed or missing XFF', () => {
+  const remote = { socket: { remoteAddress: '10.0.0.1' } };
+  assert.equal(rateLimitKey(remote, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '   ' } }, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': ', 70.41.3.18' } }, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': 42 } }, true), '10.0.0.1');
+});
+
+test('request log omits query string', async (t) => {
+  const entries = [];
+  const { base } = await withApi(t, { logger: { error() {}, info: (message, fields) => entries.push({ message, ...fields }) } });
+  const response = await fetch(`${base}/health?token=secret-value`);
+  await response.arrayBuffer();
+  const logged = entries.filter((entry) => entry.message === 'request');
+  assert.ok(logged.length > 0, 'request log entry emitted');
+  for (const entry of logged) {
+    assert.ok(!entry.path.includes('?'), 'path logged without query string');
+    assert.ok(!entry.path.includes('secret-value'), 'token absent from log');
+    assert.ok(entry.requestId, 'request id present');
+  }
 });

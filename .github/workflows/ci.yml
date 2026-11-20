@@ -23,7 +23,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build:css
+      - run: npm run build:frontend
+      - run: npm run test:footer
+      - name: Audit dependencies
+        run: |
+          set -euo pipefail
+          if npm audit --audit-level=high; then
+            exit 0
+          fi
+          audit_json="$(mktemp)"
+          trap 'rm -f "$audit_json"' EXIT
+          npm audit --json > "$audit_json" || true
+          node scripts/audit-dependencies.js "$audit_json"
       - run: npm test
       - run: npm sbom --sbom-format=cyclonedx > agnos-sbom.json
       - uses: actions/upload-artifact@v4
@@ -107,13 +120,72 @@ jobs:
           API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
           POSTGRES_PASSWORD=ci-postgres-password
-          APP_DATABASE_PASSWORD=ci-app-database-password
+          APP_DATABASE_PASSWORD=ci-app-database-password-aaaaaaaaaaaaaaaa
           EOF
           docker compose config --quiet
       - name: Validate Compose configuration with the temporal profile
         run: docker compose --profile temporal config --quiet
       - name: Validate Compose configuration with the backup profile
         run: docker compose --profile backup config --quiet
+
+  compose-runtime-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start default Compose stack and run smoke check
+        run: |
+          set -euo pipefail
+          project="agnos-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            docker compose --project-name "$project" --env-file .env down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+          cat > .env <<'EOF'
+          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          POSTGRES_PASSWORD=ci-postgres-password
+          APP_DATABASE_PASSWORD=ci-app-database-password-aaaaaaaaaaaaaaaa
+          EOF
+          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          export API_TOKEN
+          auth_header="Authorization: Bearer ${API_TOKEN}"
+          docker compose --project-name "$project" --env-file .env up --detach --build
+          for _ in $(seq 1 90); do
+            if curl --fail --silent --show-error \
+              -H "$auth_header" \
+              http://127.0.0.1:4000/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error \
+            -H "$auth_header" \
+            http://127.0.0.1:4000/health
+          run_id="$(curl --fail --silent --show-error \
+            -H "$auth_header" \
+            -H 'Content-Type: application/json' \
+            --data '{"suite":"smoke"}' \
+            http://127.0.0.1:4000/runs | jq -r '.id')"
+          test -n "$run_id" -a "$run_id" != null
+          status=""
+          for _ in $(seq 1 90); do
+            status_json="$(curl --fail --silent --show-error \
+              -H "$auth_header" \
+              "http://127.0.0.1:4000/runs/$run_id")"
+            status="$(jq -r '.status' <<<"$status_json")"
+            case "$status" in
+              passed|failed|interrupted|canceled) break ;;
+            esac
+            sleep 2
+          done
+          test "$status" = passed
+          jq -e '.artifacts | index("result.json")' <<<"$status_json" >/dev/null
+          curl --fail --silent --show-error \
+            -H "$auth_header" \
+            -o result.json \
+            "http://127.0.0.1:4000/runs/$run_id/artifacts/result.json"
+          jq -e '.status == "passed" and .suite == "smoke"' result.json >/dev/null
 
   temporal:
     runs-on: ubuntu-24.04

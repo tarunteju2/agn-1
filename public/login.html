@@ -10,9 +10,11 @@
   <meta name="description" content="Sign in to the Agnos developer preview with the API token configured by your local operator.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/theme.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/tailwind.generated.css">
+  <script type="module" src="/client.js"></script>
 </head>
 <body data-page="login">
+  <div id="app-root">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
@@ -142,24 +144,18 @@
   <footer class="site-footer">
     <div class="shell">
       <div class="footer-plate">
-        <span class="footer-screw footer-screw--tl" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--tr" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--bl" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--br" aria-hidden="true"></span>
-        <span class="footer-vents" aria-hidden="true"></span>
+
 
         <div class="footer-top">
           <div>
-            <a class="footer-brand" href="/" aria-label="Agnos home">
+            <a class="brand" href="/" aria-label="Agnos home">
               <svg class="brand-mark" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true" focusable="false">
                 <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
                 <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
               </svg>
-              <span class="brand-type">
-                <span class="brand-name">Agnos</span>
-                <span class="brand-sub">Evidence control</span>
-              </span>
+              <span class="brand-name">Agnos</span>
             </a>
+            <p class="brand-sub">Evidence control</p>
             <p class="footer-tagline">The token stays in this tab. Verification, runs, and artifact downloads all use the same local origin.</p>
           </div>
 
@@ -192,7 +188,7 @@
           <a class="footer-status__link" href="/">Back to overview <span aria-hidden="true">→</span></a>
         </div>
 
-        <p class="footer-monogram" aria-hidden="true">Agnos</p>
+        <div class="footer-monogram footer-liquid-word footer-liquid-root" data-liquid-text="Agnos" aria-label="Agnos"><span class="footer-liquid-fallback" aria-hidden="true">Agnos</span></div>
 
         <div class="footer-base">
           <p class="footer-legal">Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly.</p>
@@ -201,5 +197,6 @@
       </div>
     </div>
   </footer>
+  </div>
 </body>
 </html>

@@ -24,6 +24,7 @@ async function clearTenant(pool, tenant) {
     await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
     await client.query('DELETE FROM runs WHERE tenant_id = $1', [tenant]);
     await client.query('DELETE FROM audit_events WHERE tenant_id = $1', [tenant]);
+    await client.query('DELETE FROM webhook_deliveries WHERE tenant_id = $1', [tenant]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
@@ -283,6 +284,28 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
     await admin.query("UPDATE runs SET lease_expires_at = now() - interval '1 second' WHERE id = $1", [expiredCancel.id]);
     const recoveredCancel = await storeA.recoverExpiredLeases();
     assert.ok(recoveredCancel.some((entry) => entry.id === expiredCancel.id && entry.status === 'canceled'));
+
+    const auditedCancel = { ...run, id: randomUUID(), delivery: `delivery-audited-cancel-${suffix}`, attempts: 0, maxAttempts: 2 };
+    await storeA.persist(auditedCancel);
+    const canceledAudited = await storeA.cancelRunWithAudit(auditedCancel.id, { operation: 'run.cancel', resourceType: 'run', resourceId: auditedCancel.id, outcome: 'accepted', requestId: 'audit_req_cancel', detail: { previousStatus: 'queued' } });
+    assert.equal(canceledAudited.status, 'canceled');
+    assert.ok((await storeA.listAuditEvents(10)).some((event) => event.resourceId === auditedCancel.id && event.operation === 'run.cancel' && event.requestId === 'audit_req_cancel'));
+
+    const rollbackCancel = { ...run, id: randomUUID(), delivery: `delivery-rollback-cancel-${suffix}`, attempts: 0, maxAttempts: 2 };
+    await storeA.persist(rollbackCancel);
+    await assert.rejects(storeA.cancelRunWithAudit(rollbackCancel.id, { operation: 'run.cancel', resourceType: 'run', outcome: 'bogus' }), /outcome/);
+    const rolledBack = await storeA.get(rollbackCancel.id);
+    assert.equal(rolledBack.status, 'queued');
+    assert.equal(rolledBack.cancelRequestedAt, undefined);
+
+    const auditedRetry = { ...run, id: randomUUID(), status: 'failed', delivery: `delivery-audited-retry-${suffix}`, finishedAt: new Date().toISOString(), error: 'smoke failed' };
+    await storeA.persist(auditedRetry);
+    for (let attempt = 1; attempt <= 5; attempt += 1) assert.equal(await storeA.recordStatusReportFailure(auditedRetry.id, `HTTP ${500 + attempt}`), true);
+    await assert.rejects(storeA.retryStatusReportWithAudit(auditedRetry.id, { operation: 'status_report.retry', resourceType: 'status_report', outcome: 'bogus' }), /outcome/);
+    assert.ok((await storeA.get(auditedRetry.id)).statusReportDeadLetteredAt);
+    assert.equal(await storeA.retryStatusReportWithAudit(auditedRetry.id, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: auditedRetry.id, outcome: 'accepted', requestId: 'audit_req_retry' }), true);
+    assert.equal((await storeA.get(auditedRetry.id)).statusReportDeadLetteredAt, undefined);
+    assert.ok((await storeA.listAuditEvents(10)).some((event) => event.resourceId === auditedRetry.id && event.operation === 'status_report.retry'));
   } finally {
     stopNotificationsA?.();
     stopNotificationsB?.();
@@ -296,11 +319,12 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
 
 test('postgres app role enforces tenant RLS without superuser bypass', { skip: databaseUrl ? false : 'TEST_DATABASE_URL not set' }, async () => {
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9]/g, '');
+  const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  await applyMigrations(admin, { logger: { log() {} } });
   const tenantA = `rls-a-${suffix}`;
   const tenantB = `rls-b-${suffix}`;
   const role = `agnos_rls_${suffix}`;
   const password = randomBytes(24).toString('base64url');
-  const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
   let appUrl;
   let appClient;
   let storeA;
@@ -335,6 +359,11 @@ test('postgres app role enforces tenant RLS without superuser bypass', { skip: d
       [role],
     );
     assert.deepEqual(auditGrants.rows, [{ privilege_type: 'INSERT' }, { privilege_type: 'SELECT' }]);
+    const deliveryGrants = await admin.query(
+      "SELECT privilege_type FROM information_schema.role_table_grants WHERE grantee = $1 AND table_schema = 'public' AND table_name = 'webhook_deliveries' ORDER BY privilege_type",
+      [role],
+    );
+    assert.deepEqual(deliveryGrants.rows, [{ privilege_type: 'DELETE' }, { privilege_type: 'INSERT' }, { privilege_type: 'SELECT' }]);
 
     appUrl = new URL(databaseUrl);
     appUrl.username = role;
@@ -343,11 +372,21 @@ test('postgres app role enforces tenant RLS without superuser bypass', { skip: d
     storeA = createPostgresStore({ connectionString, tenantId: tenantA, max: 2, workerId: 'rls-worker-a', logger: { error() {} } });
     storeB = createPostgresStore({ connectionString, tenantId: tenantB, max: 2, workerId: 'rls-worker-b', logger: { error() {} } });
     assert.deepEqual(await storeA.assertSafeRole(), { role });
+    const deliveryId = `webhook-delivery-${suffix}`;
+    assert.equal(await storeA.seenDeliveryId(deliveryId), true);
+    assert.equal(await storeA.seenDeliveryId(deliveryId), false);
+    assert.equal(await storeB.seenDeliveryId(deliveryId), true);
     await admin.query('ALTER TABLE runs NO FORCE ROW LEVEL SECURITY');
     try {
       await assert.rejects(storeA.assertSafeRole(), /runs is missing FORCE ROW LEVEL SECURITY/);
     } finally {
       await admin.query('ALTER TABLE runs FORCE ROW LEVEL SECURITY');
+    }
+    await admin.query('ALTER TABLE webhook_deliveries NO FORCE ROW LEVEL SECURITY');
+    try {
+      await assert.rejects(storeA.assertSafeRole(), /webhook_deliveries is missing FORCE ROW LEVEL SECURITY/);
+    } finally {
+      await admin.query('ALTER TABLE webhook_deliveries FORCE ROW LEVEL SECURITY');
     }
     const runA = { id: randomUUID(), suite: 'smoke', status: 'queued', createdAt: new Date().toISOString(), artifacts: [], attempts: 0, maxAttempts: 2 };
     await storeA.persist(runA);

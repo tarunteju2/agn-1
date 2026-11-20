@@ -2,10 +2,12 @@ import { createServer } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
+import { enforceArtifactQuota, safeRunDir } from './artifact-quota.js';
 import { createCapacityGate } from './capacity.js';
 import { createLogger } from './log.js';
 import { launchWithSafeEnvironment } from './browser-environment.js';
 import { redactText } from './redact.js';
+import { redactHeaders } from './header-redact.js';
 
 function envInt(name, fallback, minimum, maximum) {
   const raw = process.env[name];
@@ -210,8 +212,9 @@ async function execute(request, response) {
   catch (error) { response.writeHead(error.status || 400).end(JSON.stringify({ error: error.message })); return; }
   const runId = body?.runId === undefined ? randomUUID() : body.runId;
   if (typeof runId !== 'string' || !runIdPattern.test(runId)) { response.writeHead(400).end('{"error":"Invalid run ID"}'); return; }
-  const runDir = resolve(artifactDir, runId);
-  if (!runDir.startsWith(artifactDir + sep)) { response.writeHead(400).end('{"error":"Invalid run ID"}'); return; }
+  let runDir;
+  try { runDir = safeRunDir(artifactDir, runId); }
+  catch { response.writeHead(400).end('{"error":"Invalid run ID"}'); return; }
   const controller = new AbortController();
   const abortOnClose = () => {
     if (!response.writableEnded) controller.abort(new Error('Client disconnected'));
@@ -248,6 +251,7 @@ async function execute(request, response) {
   }
   activeRunIds.set(runId, (activeRunIds.get(runId) ?? 0) + 1);
   try {
+    let quotaReason = null;
     await rm(runDir, { recursive: true, force: true });
     await mkdir(runDir, { recursive: true, mode: 0o700 });
     let browser;
@@ -303,6 +307,8 @@ async function execute(request, response) {
         failedRequests.push({
           url: redactText(request.url()),
           method: redactText(request.method()),
+          // Headers are scrubbed before persistence; raw secrets never reach result.json.
+          headers: redactHeaders(request.headers()),
           failure: redactText(request.failure()?.errorText ?? 'unknown failure', { maxLength: 500 }),
         });
       });
@@ -353,10 +359,25 @@ async function execute(request, response) {
     }
     await writeFile(join(runDir, 'result.json'), `${JSON.stringify(result, null, 2)}\n`, { mode: 0o600 });
     metrics.completed.set(result.status, (metrics.completed.get(result.status) ?? 0) + 1);
+    for (const entry of await readdir(runDir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const quota = await enforceArtifactQuota(artifactDir, runId, entry.name).catch((error) => { logger.error('Artifact quota check failed', { error }); return { kept: true }; });
+      if (!quota.kept) {
+        quotaReason = quota.reason;
+        logger.warn('Artifact rejected by quota', { runId, name: entry.name, reason: quota.reason });
+      }
+    }
     const artifacts = (await readdir(runDir, { withFileTypes: true })).filter((entry) => entry.isFile()).map((entry) => entry.name).filter((name) => name !== 'trace.zip').sort();
     await pruneArtifacts().catch((error) => logger.error('Artifact pruning failed', { error }));
     response.off('close', abortOnClose);
-    if (!response.destroyed) response.writeHead(200).end(JSON.stringify({ ...result, artifacts }));
+    if (!response.destroyed) {
+      if (quotaReason) {
+        logger.warn('Run rejected by artifact quota', { runId, reason: quotaReason });
+        response.writeHead(413, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Artifact quota exceeded', reason: quotaReason }));
+      } else {
+        response.writeHead(200).end(JSON.stringify({ ...result, artifacts }));
+      }
+    }
   } finally {
     const remaining = (activeRunIds.get(runId) ?? 0) - 1;
     if (remaining > 0) activeRunIds.set(runId, remaining);
