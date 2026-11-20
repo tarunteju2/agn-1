@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-19T18:48:07.346Z",
+  "specification": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+    "sha256": "6a386445e4bc0ecbd4588c1dc03c0fa5b9fae1934d1e9844507624f8ec54d1c7",
+    "bytes": 12242
+  },
+  "artifact": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+    "sha256": "b03dfcacbf48a234afaaef39c712dd44f62046235776800ef4253de209880453",
+    "bytes": 865817
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "/opt/homebrew/Cellar/node/26.12.1_1/bin/node",
+        "/Users/tarun/.claude/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+        "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/tarun/Desktop/agn-1",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "44f1d5d4-203f-4188-b538-a1c4edace3e0",
+        "stage": "render",
+        "type": "architecture",
+        "input": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+        "output": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+        "error": "Architecture layout validation failed:\n- [composition/label-route-clearance] showcase architecture label \"Claim · heartbeat · complete\" on connections[4] id \"dispatcher-state\" \"dispatcher\" -> \"state\" label \"Claim · heartbeat · complete\" is 0px from connections[5] id \"dispatcher-pool\" \"dispatcher\" -> \"pool\" label \"Execute claimed run\" segment 0 [560.6, 220] -> [560.6, 196] (label rect [473, 200, 144, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+        "diagnostics": [
+          {
+            "code": "composition/label-route-clearance",
+            "severity": "error",
+            "message": "[composition/label-route-clearance] showcase architecture label \"Claim · heartbeat · complete\" on connections[4] id \"dispatcher-state\" \"dispatcher\" -> \"state\" label \"Claim · heartbeat · complete\" is 0px from connections[5] id \"dispatcher-pool\" \"dispatcher\" -> \"pool\" label \"Execute claimed run\" segment 0 [560.6, 220] -> [560.6, 196] (label rect [473, 200, 144, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+            "subject": {
+              "diagramType": "architecture",
+              "collection": "connections",
+              "index": 4,
+              "id": "dispatcher-state",
+              "from": "dispatcher",
+              "to": "state"
+            },
+            "evidence": {
+              "label": "Claim · heartbeat · complete",
+              "otherRelationship": {
+                "diagramType": "architecture",
+                "collection": "connections",
+                "index": 5,
+                "id": "dispatcher-pool",
+                "from": "dispatcher",
+                "to": "pool"
+              },
+              "segmentIndex": 0,
+              "clearancePx": 0,
+              "minimumPx": 4,
+              "labelRect": {
+                "relation": {
+                  "id": "dispatcher-state",
+                  "from": "dispatcher",
+                  "to": "state",
+                  "label": "Claim · heartbeat · complete",
+                  "variant": "default"
+                },
+                "relationIndex": 4,
+                "label": "Claim · heartbeat · complete",
+                "x": 473.3,
+                "y": 200,
+                "width": 144.4,
+                "height": 14,
+                "lx": 545.5,
+                "ly": 210
+              },
+              "from": [
+                560.55,
+                220
+              ],
+              "to": [
+                560.55,
+                196
+              ]
+            },
+            "supportedFixes": [
+              "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+            ]
+          }
+        ],
+        "provenance": "failed",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Claim · heartbeat · complete\" on connections[4] id \"dispatcher-state\" \"dispatcher\" -> \"state\" label \"Claim · heartbeat · complete\" is 0px from connections[5] id \"dispatcher-pool\" \"dispatcher\" -> \"pool\" label \"Execute claimed run\" segment 0 [560.6, 220] -> [560.6, 196] (label rect [473, 200, 144, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 4,
+        "id": "dispatcher-state",
+        "from": "dispatcher",
+        "to": "state"
+      },
+      "evidence": {
+        "label": "Claim · heartbeat · complete",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 5,
+          "id": "dispatcher-pool",
+          "from": "dispatcher",
+          "to": "pool"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "dispatcher-state",
+            "from": "dispatcher",
+            "to": "state",
+            "label": "Claim · heartbeat · complete",
+            "variant": "default"
+          },
+          "relationIndex": 4,
+          "label": "Claim · heartbeat · complete",
+          "x": 473.3,
+          "y": 200,
+          "width": 144.4,
+          "height": 14,
+          "lx": 545.5,
+          "ly": 210
+        },
+        "from": [
+          560.55,
+          220
+        ],
+        "to": [
+          560.55,
+          196
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    }
+  ],
+  "evidence": {
+    "receipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-4/current-architecture.finalize.json",
+    "summaryReceipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-4/current-architecture.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-19T18:48:07.934Z",
+  "durationMs": 588,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-19T17:54:34.068Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

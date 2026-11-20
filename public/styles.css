@@ -4077,6 +4077,11 @@ pre {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .ops-grid,
+  .ops-grid--even {
+    min-width: 0;
+  }
+
   .about-panel,
   .section-head,
   .boundary-grid,

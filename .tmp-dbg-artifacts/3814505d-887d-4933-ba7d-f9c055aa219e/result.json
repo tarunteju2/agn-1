@@ -1,0 +1,12 @@
+{
+  "status": "failed",
+  "suite": "smoke",
+  "error": "mock launch: options captured",
+  "finalUrl": null,
+  "httpStatus": null,
+  "readyState": null,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "durationMs": 13
+}

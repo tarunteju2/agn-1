@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+    "sha256": "e290e67a42de0939a2353c621336f4f02ce2855fb6083a8ccd6a47fdcfc04779",
+    "bytes": 12295
+  },
+  "artifact": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+    "sha256": "b03dfcacbf48a234afaaef39c712dd44f62046235776800ef4253de209880453",
+    "bytes": 865817
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Authenticated allowlisted download\" on connections[9] id \"api-artifacts\" \"api\" -> \"artifacts\" label \"Authenticated allowlisted download\" is 0px from connections[12] id \"tw-state\" \"temporalWorker\" -> \"state\" label \"Claim · heartbeat · fenced completion\" segment 2 [658, 331] -> [658, 170] (label rect [593, 300, 173, 14]; minimum 4px) — if the authored labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 9,
+        "id": "api-artifacts",
+        "from": "api",
+        "to": "artifacts"
+      },
+      "evidence": {
+        "label": "Authenticated allowlisted download",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 12,
+          "id": "tw-state",
+          "from": "temporalWorker",
+          "to": "state"
+        },
+        "segmentIndex": 2,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "api-artifacts",
+            "from": "api",
+            "to": "artifacts",
+            "label": "Authenticated allowlisted download",
+            "variant": "security",
+            "labelAt": [
+              680,
+              310
+            ]
+          },
+          "relationIndex": 9,
+          "label": "Authenticated allowlisted download",
+          "x": 593.4,
+          "y": 300,
+          "width": 173.2,
+          "height": 14,
+          "lx": 680,
+          "ly": 310
+        },
+        "from": [
+          658,
+          331
+        ],
+        "to": [
+          658,
+          170
+        ]
+      },
+      "supportedFixes": [
+        "if the authored labelAt are not required by the user, remove them so the renderer can re-plan; otherwise preserve that intent and adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Claim · heartbeat · complete\" overlaps component \"api\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [358, 210, 144, 14]\n  component \"api\" rect: [205, 185, 210, 76]\n  Suggested fix: set labelAt [430, 177] (above)",
+      "subject": {
+        "diagramType": "architecture"
+      }
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Claim · heartbeat · complete\" overlaps component \"dispatcher\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [358, 210, 144, 14]\n  component \"dispatcher\" rect: [450, 220, 205, 76]\n  Suggested fix: set labelAt [430, 310] (below)",
+      "subject": {
+        "diagramType": "architecture"
+      }
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 3,
+    "shown": 3,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-5/current-architecture.finalize.json",
+    "summaryReceipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-5/current-architecture.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-19T17:54:34.068Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 578,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

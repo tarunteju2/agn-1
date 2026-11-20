@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "command": "deliver",
+  "status": "pending",
+  "receiptId": "b4e24b86-c76d-47ff-a912-38e1ea837ad0",
+  "input": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/candidate.json",
+  "output": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/target-architecture.html"
+}

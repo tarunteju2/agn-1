@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "product": "Agnos",
+  "context": "Local-first Phase 0 QA control plane. React console from a same-origin esbuild bundle; static landing/login content and existing controllers. Dark warm-neutral editorial identity; evidence-led operator workflow.",
+  "decisions": [
+    {
+      "area": "homepage choreography",
+      "decision": "Tell one evidence journey: trigger, fixed smoke execution, published evidence, visible Phase 0 limits.",
+      "references": ["21st.dev Vertical How It Works Timeline (demo 26902)", "21st.dev Scroll Reveal (demo 18674)"],
+      "adaptation": "Use existing semantic HTML and CSS. References are React-oriented and are visual patterns only; do not expand the homepage implementation stack.",
+      "motion": "Brief one-time staggered reveal for run steps and evidence cards; preserve content visibility with reduced motion.",
+      "constraints": ["Do not imply live state from illustrative queue", "Trace archives are retained locally but withheld from artifact downloads until scrubbed", "No hosted AI generation", "Preserve existing identity and local-only assets"]
+    },
+    {
+      "area": "landing page direction",
+      "decision": "Direction 2 chosen: Evidence Journey Choreography (scroll-driven timeline).",
+      "rationale": "Makes the existing homepage choreography decision ('Tell one evidence journey: trigger, fixed smoke execution, published evidence, visible Phase 0 limits') the structural spine — sticky left rail, numbered stations, scroll-linked node advancement, Phase 0 limits land as the last station.",
+      "chosen_preview": ".21st/variants/2-evidence-journey-choreography-scroll-driven-timeline.html (self-contained static preview; 21st references used as visual patterns only: Vertical How It Works Timeline 26902, Scroll Reveal 18675, Stagger Reveal Grid 18357, Process Timeline 28381)",
+      "rejected_alternatives": [
+        "1 'Editorial Ledger (conservative evolution)' — kept as baseline/control, too little structural change",
+        "3 'Inspector Console' — strong for technical evaluators but adds tab a11y maintenance and can overwhelm first-time readers"
+      ],
+      "cleanup": "Abandoned preview files 1-editorial-ledger-conservative-evolution.html and 3-inspector-console.html are being removed.",
+      "date": "2026-11-16"
+    }
+  ]
+}
