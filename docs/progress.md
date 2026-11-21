@@ -47,6 +47,15 @@
 - `git diff --check` and repository status could not be completed reliably because local Git returned `mmap failed: Resource deadlock avoided`.
 - Third-party key rotation remains user action. No commit created; tree remains heavily staged/modified/untracked.
 
+## Current Session — 2026-11-21
+
+- Reviewed the current branch and recent Phase 0 history. The five-plane `architecture.md` remains a proposed target; `docs/current-stage.md` classifies the shipped system as a late Phase 0, single-tenant local-first prototype. Phase 1 was not started.
+- Set the API container runtime default to `NODE_ENV=production`, matching the documented decision and activating the existing fail-closed PostgreSQL requirement for standalone container runs. Added `test/dockerfile-api.test.js` to guard the image default.
+- Repaired the empty Tailwind config with explicit frontend/component content globs. This restores generated utility classes; it fixed a reproduced 320px console overflow caused by the footer canvas rendering at 332px.
+- Verification: `WORKER_BROWSER_TEST=1 npm test` → 185 tests, 174 passed, 11 skipped, 0 failed; `npm run test:console` → 12 passed; `npm run typecheck` and `git diff --check` passed. The CSS and frontend builds completed as part of the console suite.
+- Infrastructure checks remain partial: `docker compose --env-file .env.example config --quiet` passed with throwaway required secrets, but the Docker daemon is unavailable and PostgreSQL on 127.0.0.1:55432 and Temporal on 127.0.0.1:7233 were not running. Container execution, PostgreSQL integration, and Temporal integration were therefore not rerun.
+- Preserved the pre-existing Tailwind/test edits and nested worktree state. No project changes were staged or committed; generated root Graphify cache updates from inspection were restored. Moving the ignored Playwright `test-results/` directory to scratch failed with `Resource deadlock avoided`, so that ignored output remains.
+
 ## Next Steps
 
 - Once Docker Desktop recovers, inspect and remove only Agnos verification containers/volumes; rerun full `npm run ci:local` matrix.

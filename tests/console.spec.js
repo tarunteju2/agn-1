@@ -204,8 +204,8 @@ test('renders the console shell under strict CSP without inline style attributes
 });
 
 test('keeps the console within a narrow mobile viewport', async ({ page }) => {
-  await setupConsole(page, { runs: [run('passed')] });
   await page.setViewportSize({ width: 320, height: 900 });
+  await setupConsole(page, { runs: [run('passed')] });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
