@@ -9,7 +9,7 @@ test('console renders the torn Agnos footer under strict CSP without inline styl
   await expect(footer.getByRole('link', { name: 'The loop' })).toHaveAttribute('href', '/#station-1');
   await expect(footer.getByRole('link', { name: 'Agnos home' })).toHaveAttribute('href', '/');
   await expect(footer.getByText('Loopback-bound · development software')).toBeVisible();
-  await expect(footer.getByText('Built for operator-controlled systems')).toBeVisible();
+  await expect(footer.getByText('Phase 0 developer preview. Not production-ready.', { exact: false })).toBeVisible();
   expect(await page.locator('#app-root [style], #app-root style').count()).toBe(0);
 });
 

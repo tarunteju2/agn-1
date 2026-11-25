@@ -19,4 +19,5 @@ artifacts/
 .arena/
 graphify-out/
 playwright-report/
+.playwright-footer-results/
 test-results/

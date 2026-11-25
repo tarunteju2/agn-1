@@ -23889,32 +23889,33 @@ function AgnosMark({ className }) {
 function GitHubMark() {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 2.8a9.3 9.3 0 0 0-2.9 18.1c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.1-1.1-3.1-1.1-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6.9.1 1.4 1 1.4 1 .8 1.4 2.2 1 2.7.8.1-.6.3-1 .6-1.2-2.1-.2-4.2-1-4.2-4.6 0-1 .4-1.8 1-2.5-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a8.8 8.8 0 0 1 4.6 0c1.8-1.2 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.5 0 3.6-2.2 4.4-4.2 4.6.3.3.6.8.6 1.6v2.4c0 .3.2.6.7.5A9.3 9.3 0 0 0 12 2.8z" }) });
 }
-function Pushpin() {
+function Pushpin({ id }) {
   return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 100 190", "aria-hidden": "true", focusable: "false", children: [
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: "agnos-pin-metal", x1: "0", x2: "1", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: `${id}-metal`, x1: "0", x2: "1", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "0", stopColor: "#72777a" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".44", stopColor: "#f3f0e5" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".72", stopColor: "#929699" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "1", stopColor: "#53585b" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: "agnos-pin-head", x1: "0", x2: "1", y1: "0", y2: "1", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: `${id}-head`, x1: "0", x2: "1", y1: "0", y2: "1", children: [
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "0", stopColor: "#e1a476" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".5", stopColor: "#a75835" }),
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "1", stopColor: "#71371f" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M48 100h4l-1 77-1 5-1-5z", fill: "url(#agnos-pin-metal)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M48 100h4l-1 77-1 5-1-5z", fill: `url(#${id}-metal)` }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M29 84v13a21 8 0 0 0 42 0V84z", fill: "#71371f" }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "50", cy: "84", rx: "21", ry: "8", fill: "url(#agnos-pin-head)" }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M40 34c2 15 5 25 3 34-2 8-11 13-14 19h42c-3-6-12-11-14-19-2-9 1-19 3-34z", fill: "url(#agnos-pin-head)" }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M16 19v15a34 13 0 0 0 68 0V19z", fill: "url(#agnos-pin-head)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "50", cy: "84", rx: "21", ry: "8", fill: `url(#${id}-head)` }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M40 34c2 15 5 25 3 34-2 8-11 13-14 19h42c-3-6-12-11-14-19-2-9 1-19 3-34z", fill: `url(#${id}-head)` }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M16 19v15a34 13 0 0 0 68 0V19z", fill: `url(#${id}-head)` }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "50", cy: "19", rx: "34", ry: "13", fill: "#d68f5c" }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "39", cy: "15", rx: "12", ry: "4", fill: "#fff0d9", opacity: ".72" }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M23 35c4 4 9 6 15 7", fill: "none", stroke: "#fff0d9", strokeLinecap: "round", strokeOpacity: ".58", strokeWidth: "2" })
   ] });
 }
 function AgnosTearFooter() {
+  const pinId = `agnos-pin-${(0, import_react.useId)().replace(/:/g, "")}`;
   const [tear, setTear] = (0, import_react.useState)(0);
   function repin() {
     setTear((current) => current === 0 ? 1 : 0);
@@ -23966,7 +23967,7 @@ function AgnosTearFooter() {
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "agnos-tear-footer__pin", type: "button", onClick: repin, "aria-label": "Tear a new edge", "aria-pressed": tear === 1, title: "Pull the pin to re-tear the paper", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pushpin, {}) }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "agnos-tear-footer__pin", type: "button", onClick: repin, "aria-label": "Tear a new edge", "aria-pressed": tear === 1, title: "Pull the pin to re-tear the paper", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pushpin, { id: pinId }) }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__print", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__print-kicker", children: "Evidence control" }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__wordmark", href: "/", children: [
@@ -23990,7 +23991,7 @@ function AgnosTearFooter() {
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__base", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "\xA9 2026 Agnos \xB7 Rev 0.1" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__base-credit", children: "Built for operator-controlled systems" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__base-credit", children: "Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly." }),
       /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { href: "/login?next=/console", children: [
         "Sign in ",
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2197" })
