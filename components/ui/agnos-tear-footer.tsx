@@ -113,7 +113,7 @@ export default function AgnosTearFooter() {
 
       <div className="agnos-tear-footer__print">
         <span className="agnos-tear-footer__print-kicker">Evidence control</span>
-        <a className="agnos-tear-footer__wordmark" href="/" aria-label="Agnos home">Agnos<span aria-hidden="true">.</span></a>
+        <a className="agnos-tear-footer__wordmark" href="/">Agnos<span aria-hidden="true">.</span></a>
       </div>
 
       <a className="agnos-tear-footer__paper-link agnos-tear-footer__paper-link--left" href="/#station-4">

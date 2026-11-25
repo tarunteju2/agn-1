@@ -50,7 +50,7 @@ test('landing and login pages remain distinct and navigate back and forth', asyn
   await expect(page).toHaveURL(/\/console$/);
   await expect(page.getByRole('heading', { name: /Sign in to run the/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Back to overview' }).click();
+  await page.getByRole('link', { name: 'Overview', exact: true }).first().click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: /Agnos/ })).toBeVisible();
 

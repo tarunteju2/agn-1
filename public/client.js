@@ -23969,7 +23969,7 @@ function AgnosTearFooter() {
     /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "agnos-tear-footer__pin", type: "button", onClick: repin, "aria-label": "Tear a new edge", "aria-pressed": tear === 1, title: "Pull the pin to re-tear the paper", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pushpin, {}) }),
     /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__print", children: [
       /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__print-kicker", children: "Evidence control" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__wordmark", href: "/", "aria-label": "Agnos home", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__wordmark", href: "/", children: [
         "Agnos",
         /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "." })
       ] })
