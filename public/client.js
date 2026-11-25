@@ -1009,10 +1009,10 @@ var require_react_development = __commonJS({
       exports.useState = function(initialState) {
         return resolveDispatcher().useState(initialState);
       };
-      exports.useSyncExternalStore = function(subscribe2, getSnapshot2, getServerSnapshot) {
+      exports.useSyncExternalStore = function(subscribe, getSnapshot, getServerSnapshot) {
         return resolveDispatcher().useSyncExternalStore(
-          subscribe2,
-          getSnapshot2,
+          subscribe,
+          getSnapshot,
           getServerSnapshot
         );
       };
@@ -1653,16 +1653,16 @@ var require_react_dom_client_development = __commonJS({
       function createFiber(tag, pendingProps, key, mode) {
         return new FiberNode(tag, pendingProps, key, mode);
       }
-      function scheduleRoot(root3, element) {
-        root3.context === emptyContextObject && (updateContainerImpl(root3.current, 2, element, root3, null, null), flushSyncWork$1());
+      function scheduleRoot(root2, element) {
+        root2.context === emptyContextObject && (updateContainerImpl(root2.current, 2, element, root2, null, null), flushSyncWork$1());
       }
-      function scheduleRefresh(root3, update) {
+      function scheduleRefresh(root2, update) {
         if (null !== resolveFamily) {
           var staleFamilies = update.staleFamilies;
           update = update.updatedFamilies;
           flushPendingEffects();
           scheduleFibersWithFamiliesRecursively(
-            root3.current,
+            root2.current,
             update,
             staleFamilies
           );
@@ -2566,25 +2566,25 @@ var require_react_dom_client_development = __commonJS({
             ), lanes;
         }
       }
-      function getNextLanes(root3, wipLanes, rootHasPendingCommit) {
-        var pendingLanes = root3.pendingLanes;
+      function getNextLanes(root2, wipLanes, rootHasPendingCommit) {
+        var pendingLanes = root2.pendingLanes;
         if (0 === pendingLanes) return 0;
-        var nextLanes = 0, suspendedLanes = root3.suspendedLanes, pingedLanes = root3.pingedLanes;
-        root3 = root3.warmLanes;
+        var nextLanes = 0, suspendedLanes = root2.suspendedLanes, pingedLanes = root2.pingedLanes;
+        root2 = root2.warmLanes;
         var nonIdlePendingLanes = pendingLanes & 134217727;
-        0 !== nonIdlePendingLanes ? (pendingLanes = nonIdlePendingLanes & ~suspendedLanes, 0 !== pendingLanes ? nextLanes = getHighestPriorityLanes(pendingLanes) : (pingedLanes &= nonIdlePendingLanes, 0 !== pingedLanes ? nextLanes = getHighestPriorityLanes(pingedLanes) : rootHasPendingCommit || (rootHasPendingCommit = nonIdlePendingLanes & ~root3, 0 !== rootHasPendingCommit && (nextLanes = getHighestPriorityLanes(rootHasPendingCommit))))) : (nonIdlePendingLanes = pendingLanes & ~suspendedLanes, 0 !== nonIdlePendingLanes ? nextLanes = getHighestPriorityLanes(nonIdlePendingLanes) : 0 !== pingedLanes ? nextLanes = getHighestPriorityLanes(pingedLanes) : rootHasPendingCommit || (rootHasPendingCommit = pendingLanes & ~root3, 0 !== rootHasPendingCommit && (nextLanes = getHighestPriorityLanes(rootHasPendingCommit))));
+        0 !== nonIdlePendingLanes ? (pendingLanes = nonIdlePendingLanes & ~suspendedLanes, 0 !== pendingLanes ? nextLanes = getHighestPriorityLanes(pendingLanes) : (pingedLanes &= nonIdlePendingLanes, 0 !== pingedLanes ? nextLanes = getHighestPriorityLanes(pingedLanes) : rootHasPendingCommit || (rootHasPendingCommit = nonIdlePendingLanes & ~root2, 0 !== rootHasPendingCommit && (nextLanes = getHighestPriorityLanes(rootHasPendingCommit))))) : (nonIdlePendingLanes = pendingLanes & ~suspendedLanes, 0 !== nonIdlePendingLanes ? nextLanes = getHighestPriorityLanes(nonIdlePendingLanes) : 0 !== pingedLanes ? nextLanes = getHighestPriorityLanes(pingedLanes) : rootHasPendingCommit || (rootHasPendingCommit = pendingLanes & ~root2, 0 !== rootHasPendingCommit && (nextLanes = getHighestPriorityLanes(rootHasPendingCommit))));
         return 0 === nextLanes ? 0 : 0 !== wipLanes && wipLanes !== nextLanes && 0 === (wipLanes & suspendedLanes) && (suspendedLanes = nextLanes & -nextLanes, rootHasPendingCommit = wipLanes & -wipLanes, suspendedLanes >= rootHasPendingCommit || 32 === suspendedLanes && 0 !== (rootHasPendingCommit & 4194048)) ? wipLanes : nextLanes;
       }
-      function checkIfRootIsPrerendering(root3, renderLanes2) {
-        return 0 === (root3.pendingLanes & ~(root3.suspendedLanes & ~root3.pingedLanes) & renderLanes2);
+      function checkIfRootIsPrerendering(root2, renderLanes2) {
+        return 0 === (root2.pendingLanes & ~(root2.suspendedLanes & ~root2.pingedLanes) & renderLanes2);
       }
-      function getEntangledLanes(root3, renderLanes2) {
+      function getEntangledLanes(root2, renderLanes2) {
         0 !== (renderLanes2 & 8) && (renderLanes2 |= renderLanes2 & 32);
-        var allEntangledLanes = root3.entangledLanes;
+        var allEntangledLanes = root2.entangledLanes;
         if (0 !== allEntangledLanes)
-          for (root3 = root3.entanglements, allEntangledLanes &= renderLanes2; 0 < allEntangledLanes; ) {
+          for (root2 = root2.entanglements, allEntangledLanes &= renderLanes2; 0 < allEntangledLanes; ) {
             var index = 31 - clz32(allEntangledLanes), lane = 1 << index;
-            renderLanes2 |= root3[index];
+            renderLanes2 |= root2[index];
             allEntangledLanes &= ~lane;
           }
         return renderLanes2;
@@ -2642,21 +2642,21 @@ var require_react_dom_client_development = __commonJS({
         for (var laneMap = [], i = 0; 31 > i; i++) laneMap.push(initial);
         return laneMap;
       }
-      function markRootUpdated$1(root3, updateLane) {
-        root3.pendingLanes |= updateLane;
-        268435456 !== updateLane && (root3.suspendedLanes = 0, root3.pingedLanes = 0, root3.warmLanes = 0);
+      function markRootUpdated$1(root2, updateLane) {
+        root2.pendingLanes |= updateLane;
+        268435456 !== updateLane && (root2.suspendedLanes = 0, root2.pingedLanes = 0, root2.warmLanes = 0);
       }
-      function markRootFinished(root3, finishedLanes, remainingLanes, spawnedLane, updatedLanes, suspendedRetryLanes) {
-        var previouslyPendingLanes = root3.pendingLanes;
-        root3.pendingLanes = remainingLanes;
-        root3.suspendedLanes = 0;
-        root3.pingedLanes = 0;
-        root3.warmLanes = 0;
-        root3.expiredLanes &= remainingLanes;
-        root3.entangledLanes &= remainingLanes;
-        root3.errorRecoveryDisabledLanes &= remainingLanes;
-        root3.shellSuspendCounter = 0;
-        var entanglements = root3.entanglements, expirationTimes = root3.expirationTimes, hiddenUpdates = root3.hiddenUpdates;
+      function markRootFinished(root2, finishedLanes, remainingLanes, spawnedLane, updatedLanes, suspendedRetryLanes) {
+        var previouslyPendingLanes = root2.pendingLanes;
+        root2.pendingLanes = remainingLanes;
+        root2.suspendedLanes = 0;
+        root2.pingedLanes = 0;
+        root2.warmLanes = 0;
+        root2.expiredLanes &= remainingLanes;
+        root2.entangledLanes &= remainingLanes;
+        root2.errorRecoveryDisabledLanes &= remainingLanes;
+        root2.shellSuspendCounter = 0;
+        var entanglements = root2.entanglements, expirationTimes = root2.expirationTimes, hiddenUpdates = root2.hiddenUpdates;
         for (remainingLanes = previouslyPendingLanes & ~remainingLanes; 0 < remainingLanes; ) {
           var index = 31 - clz32(remainingLanes), lane = 1 << index;
           entanglements[index] = 0;
@@ -2669,28 +2669,28 @@ var require_react_dom_client_development = __commonJS({
             }
           remainingLanes &= ~lane;
         }
-        0 !== spawnedLane && markSpawnedDeferredLane(root3, spawnedLane, 0);
-        0 !== suspendedRetryLanes && 0 === updatedLanes && 0 !== root3.tag && (root3.suspendedLanes |= suspendedRetryLanes & ~(previouslyPendingLanes & ~finishedLanes));
+        0 !== spawnedLane && markSpawnedDeferredLane(root2, spawnedLane, 0);
+        0 !== suspendedRetryLanes && 0 === updatedLanes && 0 !== root2.tag && (root2.suspendedLanes |= suspendedRetryLanes & ~(previouslyPendingLanes & ~finishedLanes));
       }
-      function markSpawnedDeferredLane(root3, spawnedLane, entangledLanes) {
-        root3.pendingLanes |= spawnedLane;
-        root3.suspendedLanes &= ~spawnedLane;
+      function markSpawnedDeferredLane(root2, spawnedLane, entangledLanes) {
+        root2.pendingLanes |= spawnedLane;
+        root2.suspendedLanes &= ~spawnedLane;
         var spawnedLaneIndex = 31 - clz32(spawnedLane);
-        root3.entangledLanes |= spawnedLane;
-        root3.entanglements[spawnedLaneIndex] = root3.entanglements[spawnedLaneIndex] | 1073741824 | entangledLanes & 261930;
+        root2.entangledLanes |= spawnedLane;
+        root2.entanglements[spawnedLaneIndex] = root2.entanglements[spawnedLaneIndex] | 1073741824 | entangledLanes & 261930;
       }
-      function markRootEntangled(root3, entangledLanes) {
-        var rootEntangledLanes = root3.entangledLanes |= entangledLanes;
-        for (root3 = root3.entanglements; rootEntangledLanes; ) {
+      function markRootEntangled(root2, entangledLanes) {
+        var rootEntangledLanes = root2.entangledLanes |= entangledLanes;
+        for (root2 = root2.entanglements; rootEntangledLanes; ) {
           var index = 31 - clz32(rootEntangledLanes), lane = 1 << index;
-          lane & entangledLanes | root3[index] & entangledLanes && (root3[index] |= entangledLanes);
+          lane & entangledLanes | root2[index] & entangledLanes && (root2[index] |= entangledLanes);
           rootEntangledLanes &= ~lane;
         }
       }
-      function getBumpedLaneForHydration(root3, renderLanes2) {
+      function getBumpedLaneForHydration(root2, renderLanes2) {
         var renderLane = renderLanes2 & -renderLanes2;
         renderLane = 0 !== (renderLane & 42) ? 1 : getBumpedLaneForHydrationByLane(renderLane);
-        return 0 !== (renderLane & (root3.suspendedLanes | renderLanes2)) ? 0 : renderLane;
+        return 0 !== (renderLane & (root2.suspendedLanes | renderLanes2)) ? 0 : renderLane;
       }
       function getBumpedLaneForHydrationByLane(lane) {
         switch (lane) {
@@ -2731,25 +2731,25 @@ var require_react_dom_client_development = __commonJS({
         }
         return lane;
       }
-      function addFiberToLanesMap(root3, fiber, lanes) {
+      function addFiberToLanesMap(root2, fiber, lanes) {
         if (isDevToolsPresent)
-          for (root3 = root3.pendingUpdatersLaneMap; 0 < lanes; ) {
+          for (root2 = root2.pendingUpdatersLaneMap; 0 < lanes; ) {
             var index = 31 - clz32(lanes), lane = 1 << index;
-            root3[index].add(fiber);
+            root2[index].add(fiber);
             lanes &= ~lane;
           }
       }
-      function movePendingFibersToMemoized(root3, lanes) {
+      function movePendingFibersToMemoized(root2, lanes) {
         if (isDevToolsPresent)
-          for (var pendingUpdatersLaneMap = root3.pendingUpdatersLaneMap, memoizedUpdaters = root3.memoizedUpdaters; 0 < lanes; ) {
+          for (var pendingUpdatersLaneMap = root2.pendingUpdatersLaneMap, memoizedUpdaters = root2.memoizedUpdaters; 0 < lanes; ) {
             var index = 31 - clz32(lanes);
-            root3 = 1 << index;
+            root2 = 1 << index;
             index = pendingUpdatersLaneMap[index];
             0 < index.size && (index.forEach(function(fiber) {
               var alternate = fiber.alternate;
               null !== alternate && memoizedUpdaters.has(alternate) || memoizedUpdaters.add(fiber);
             }), index.clear());
-            lanes &= ~root3;
+            lanes &= ~root2;
           }
       }
       function lanesToEventPriority(lanes) {
@@ -2809,9 +2809,9 @@ var require_react_dom_client_development = __commonJS({
           return inst.stateNode;
         throw Error("getNodeFromInstance: Invalid argument.");
       }
-      function getResourcesFromRoot(root3) {
-        var resources = root3[internalRootNodeResourcesKey];
-        resources || (resources = root3[internalRootNodeResourcesKey] = { hoistableStyles: /* @__PURE__ */ new Map(), hoistableScripts: /* @__PURE__ */ new Map() });
+      function getResourcesFromRoot(root2) {
+        var resources = root2[internalRootNodeResourcesKey];
+        resources || (resources = root2[internalRootNodeResourcesKey] = { hoistableStyles: /* @__PURE__ */ new Map(), hoistableScripts: /* @__PURE__ */ new Map() });
         return resources;
       }
       function markNodeAsHoistable(node) {
@@ -4105,7 +4105,7 @@ var require_react_dom_client_development = __commonJS({
       }
       function getData() {
         if (fallbackText) return fallbackText;
-        var start, startValue = startText, startLength = startValue.length, end, endValue = "value" in root2 ? root2.value : root2.textContent, endLength = endValue.length;
+        var start, startValue = startText, startLength = startValue.length, end, endValue = "value" in root ? root.value : root.textContent, endLength = endValue.length;
         for (start = 0; start < startLength && startValue[start] === endValue[start]; start++) ;
         var minEnd = startLength - start;
         for (end = 1; end <= minEnd && startValue[startLength - end] === endValue[endLength - end]; end++) ;
@@ -4194,7 +4194,7 @@ var require_react_dom_client_development = __commonJS({
       }
       function getFallbackBeforeInputChars(domEventName, nativeEvent) {
         if (isComposing)
-          return "compositionend" === domEventName || !canUseCompositionEvent && isFallbackCompositionEnd(domEventName, nativeEvent) ? (domEventName = getData(), fallbackText = startText = root2 = null, isComposing = false, domEventName) : null;
+          return "compositionend" === domEventName || !canUseCompositionEvent && isFallbackCompositionEnd(domEventName, nativeEvent) ? (domEventName = getData(), fallbackText = startText = root = null, isComposing = false, domEventName) : null;
         switch (domEventName) {
           case "paste":
             return null;
@@ -4302,15 +4302,15 @@ var require_react_dom_client_development = __commonJS({
         for (; node && node.firstChild; ) node = node.firstChild;
         return node;
       }
-      function getNodeForCharacterOffset(root3, offset) {
-        var node = getLeafNode(root3);
-        root3 = 0;
+      function getNodeForCharacterOffset(root2, offset) {
+        var node = getLeafNode(root2);
+        root2 = 0;
         for (var nodeEnd; node; ) {
           if (3 === node.nodeType) {
-            nodeEnd = root3 + node.textContent.length;
-            if (root3 <= offset && nodeEnd >= offset)
-              return { node, offset: offset - root3 };
-            root3 = nodeEnd;
+            nodeEnd = root2 + node.textContent.length;
+            if (root2 <= offset && nodeEnd >= offset)
+              return { node, offset: offset - root2 };
+            root2 = nodeEnd;
           }
           a: {
             for (; node; ) {
@@ -5792,19 +5792,19 @@ var require_react_dom_client_development = __commonJS({
           cache.controller.abort();
         });
       }
-      function queueTransitionTypes(root3, transitionTypes) {
-        if (0 !== (root3.pendingLanes & 4194048)) {
-          var queued = root3.transitionTypes;
-          null === queued && (queued = root3.transitionTypes = []);
-          for (root3 = 0; root3 < transitionTypes.length; root3++) {
-            var transitionType = transitionTypes[root3];
+      function queueTransitionTypes(root2, transitionTypes) {
+        if (0 !== (root2.pendingLanes & 4194048)) {
+          var queued = root2.transitionTypes;
+          null === queued && (queued = root2.transitionTypes = []);
+          for (root2 = 0; root2 < transitionTypes.length; root2++) {
+            var transitionType = transitionTypes[root2];
             -1 === queued.indexOf(transitionType) && queued.push(transitionType);
           }
         }
       }
-      function claimQueuedTransitionTypes(root3) {
-        var claimed = root3.transitionTypes;
-        root3.transitionTypes = null;
+      function claimQueuedTransitionTypes(root2) {
+        var claimed = root2.transitionTypes;
+        root2.transitionTypes = null;
         return claimed;
       }
       function startUpdateTimerByLane(lane, method, fiber) {
@@ -6867,14 +6867,14 @@ var require_react_dom_client_development = __commonJS({
         enqueueUpdate$1(fiber, updateQueue, update, lane);
         return getRootForUpdatedFiber(fiber);
       }
-      function entangleTransitions(root3, fiber, lane) {
+      function entangleTransitions(root2, fiber, lane) {
         fiber = fiber.updateQueue;
         if (null !== fiber && (fiber = fiber.shared, 0 !== (lane & 4194048))) {
           var queueLanes = fiber.lanes;
-          queueLanes &= root3.pendingLanes;
+          queueLanes &= root2.pendingLanes;
           lane |= queueLanes;
           fiber.lanes = lane;
-          markRootEntangled(root3, lane);
+          markRootEntangled(root2, lane);
         }
       }
       function enqueueCapturedUpdate(workInProgress2, capturedUpdate) {
@@ -7555,7 +7555,7 @@ var require_react_dom_client_development = __commonJS({
         }
         return [newState, dispatch];
       }
-      function mountSyncExternalStore(subscribe2, getSnapshot2, getServerSnapshot) {
+      function mountSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) {
         var fiber = currentlyRenderingFiber, hook = mountWorkInProgressHook();
         if (isHydrating) {
           if (void 0 === getServerSnapshot)
@@ -7567,22 +7567,22 @@ var require_react_dom_client_development = __commonJS({
             "The result of getServerSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true);
         } else {
-          nextSnapshot = getSnapshot2();
-          didWarnUncachedGetSnapshot || (getServerSnapshot = getSnapshot2(), objectIs(nextSnapshot, getServerSnapshot) || (console.error(
+          nextSnapshot = getSnapshot();
+          didWarnUncachedGetSnapshot || (getServerSnapshot = getSnapshot(), objectIs(nextSnapshot, getServerSnapshot) || (console.error(
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true));
           if (null === workInProgressRoot)
             throw Error(
               "Expected a work-in-progress root. This is a bug in React. Please file an issue."
             );
-          0 !== (workInProgressRootRenderLanes & 127) || pushStoreConsistencyCheck(fiber, getSnapshot2, nextSnapshot);
+          0 !== (workInProgressRootRenderLanes & 127) || pushStoreConsistencyCheck(fiber, getSnapshot, nextSnapshot);
         }
         hook.memoizedState = nextSnapshot;
-        getServerSnapshot = { value: nextSnapshot, getSnapshot: getSnapshot2 };
+        getServerSnapshot = { value: nextSnapshot, getSnapshot };
         hook.queue = getServerSnapshot;
         mountEffect(
-          subscribeToStore.bind(null, fiber, getServerSnapshot, subscribe2),
-          [subscribe2]
+          subscribeToStore.bind(null, fiber, getServerSnapshot, subscribe),
+          [subscribe]
         );
         fiber.flags |= 2048;
         pushSimpleEffect(
@@ -7593,13 +7593,13 @@ var require_react_dom_client_development = __commonJS({
             fiber,
             getServerSnapshot,
             nextSnapshot,
-            getSnapshot2
+            getSnapshot
           ),
           null
         );
         return nextSnapshot;
       }
-      function updateSyncExternalStore(subscribe2, getSnapshot2, getServerSnapshot) {
+      function updateSyncExternalStore(subscribe, getSnapshot, getServerSnapshot) {
         var fiber = currentlyRenderingFiber, hook = updateWorkInProgressHook(), isHydrating$jscomp$0 = isHydrating;
         if (isHydrating$jscomp$0) {
           if (void 0 === getServerSnapshot)
@@ -7607,8 +7607,8 @@ var require_react_dom_client_development = __commonJS({
               "Missing getServerSnapshot, which is required for server-rendered content. Will revert to client rendering."
             );
           getServerSnapshot = getServerSnapshot();
-        } else if (getServerSnapshot = getSnapshot2(), !didWarnUncachedGetSnapshot) {
-          var cachedSnapshot = getSnapshot2();
+        } else if (getServerSnapshot = getSnapshot(), !didWarnUncachedGetSnapshot) {
+          var cachedSnapshot = getSnapshot();
           objectIs(getServerSnapshot, cachedSnapshot) || (console.error(
             "The result of getSnapshot should be cached to avoid an infinite loop"
           ), didWarnUncachedGetSnapshot = true);
@@ -7619,44 +7619,44 @@ var require_react_dom_client_development = __commonJS({
         ))
           hook.memoizedState = getServerSnapshot, didReceiveUpdate = true;
         hook = hook.queue;
-        var create = subscribeToStore.bind(null, fiber, hook, subscribe2);
-        updateEffectImpl(2048, Passive, create, [subscribe2]);
-        subscribe2 = hook.getSnapshot !== getSnapshot2 || cachedSnapshot || null !== workInProgressHook && (workInProgressHook.memoizedState.tag & HasEffect) !== NoFlags;
+        var create = subscribeToStore.bind(null, fiber, hook, subscribe);
+        updateEffectImpl(2048, Passive, create, [subscribe]);
+        subscribe = hook.getSnapshot !== getSnapshot || cachedSnapshot || null !== workInProgressHook && (workInProgressHook.memoizedState.tag & HasEffect) !== NoFlags;
         pushSimpleEffect(
-          subscribe2 ? HasEffect | Passive : Passive,
+          subscribe ? HasEffect | Passive : Passive,
           { destroy: void 0 },
           updateStoreInstance.bind(
             null,
             fiber,
             hook,
             getServerSnapshot,
-            getSnapshot2
+            getSnapshot
           ),
           null
         );
-        if (subscribe2) {
+        if (subscribe) {
           fiber.flags |= 2048;
           if (null === workInProgressRoot)
             throw Error(
               "Expected a work-in-progress root. This is a bug in React. Please file an issue."
             );
-          isHydrating$jscomp$0 || 0 !== (renderLanes & 127) || pushStoreConsistencyCheck(fiber, getSnapshot2, getServerSnapshot);
+          isHydrating$jscomp$0 || 0 !== (renderLanes & 127) || pushStoreConsistencyCheck(fiber, getSnapshot, getServerSnapshot);
         }
         return getServerSnapshot;
       }
-      function pushStoreConsistencyCheck(fiber, getSnapshot2, renderedSnapshot) {
+      function pushStoreConsistencyCheck(fiber, getSnapshot, renderedSnapshot) {
         fiber.flags |= 16384;
-        fiber = { getSnapshot: getSnapshot2, value: renderedSnapshot };
-        getSnapshot2 = currentlyRenderingFiber.updateQueue;
-        null === getSnapshot2 ? (getSnapshot2 = createFunctionComponentUpdateQueue(), currentlyRenderingFiber.updateQueue = getSnapshot2, getSnapshot2.stores = [fiber]) : (renderedSnapshot = getSnapshot2.stores, null === renderedSnapshot ? getSnapshot2.stores = [fiber] : renderedSnapshot.push(fiber));
+        fiber = { getSnapshot, value: renderedSnapshot };
+        getSnapshot = currentlyRenderingFiber.updateQueue;
+        null === getSnapshot ? (getSnapshot = createFunctionComponentUpdateQueue(), currentlyRenderingFiber.updateQueue = getSnapshot, getSnapshot.stores = [fiber]) : (renderedSnapshot = getSnapshot.stores, null === renderedSnapshot ? getSnapshot.stores = [fiber] : renderedSnapshot.push(fiber));
       }
-      function updateStoreInstance(fiber, inst, nextSnapshot, getSnapshot2) {
+      function updateStoreInstance(fiber, inst, nextSnapshot, getSnapshot) {
         inst.value = nextSnapshot;
-        inst.getSnapshot = getSnapshot2;
+        inst.getSnapshot = getSnapshot;
         checkIfSnapshotChanged(inst) && forceStoreRerender(fiber);
       }
-      function subscribeToStore(fiber, inst, subscribe2) {
-        return subscribe2(function() {
+      function subscribeToStore(fiber, inst, subscribe) {
+        return subscribe(function() {
           checkIfSnapshotChanged(inst) && (startUpdateTimerByLane(2, "updateSyncExternalStore()", fiber), forceStoreRerender(fiber));
         });
       }
@@ -7671,8 +7671,8 @@ var require_react_dom_client_development = __commonJS({
         }
       }
       function forceStoreRerender(fiber) {
-        var root3 = enqueueConcurrentRenderForLane(fiber, 2);
-        null !== root3 && scheduleUpdateOnFiber(root3, fiber, 2);
+        var root2 = enqueueConcurrentRenderForLane(fiber, 2);
+        null !== root2 && scheduleUpdateOnFiber(root2, fiber, 2);
       }
       function mountStateImpl(initialState) {
         var hook = mountWorkInProgressHook();
@@ -8337,10 +8337,10 @@ var require_react_dom_client_development = __commonJS({
           switch (provider.tag) {
             case 24:
             case 3:
-              var lane = requestUpdateLane(provider), refreshUpdate = createUpdate(lane), root3 = enqueueUpdate(provider, refreshUpdate, lane);
-              null !== root3 && (startUpdateTimerByLane(lane, "refresh()", fiber), scheduleUpdateOnFiber(root3, provider, lane), entangleTransitions(root3, provider, lane));
+              var lane = requestUpdateLane(provider), refreshUpdate = createUpdate(lane), root2 = enqueueUpdate(provider, refreshUpdate, lane);
+              null !== root2 && (startUpdateTimerByLane(lane, "refresh()", fiber), scheduleUpdateOnFiber(root2, provider, lane), entangleTransitions(root2, provider, lane));
               fiber = createCache();
-              null !== seedKey && void 0 !== seedKey && null !== root3 && console.error(
+              null !== seedKey && void 0 !== seedKey && null !== root2 && console.error(
                 "The seed argument is not enabled outside experimental channels."
               );
               refreshUpdate.payload = { cache: fiber };
@@ -8442,13 +8442,13 @@ var require_react_dom_client_development = __commonJS({
         null === pending ? update.next = update : (update.next = pending.next, pending.next = update);
         queue.pending = update;
       }
-      function entangleTransitionUpdate(root3, queue, lane) {
+      function entangleTransitionUpdate(root2, queue, lane) {
         if (0 !== (lane & 4194048)) {
           var queueLanes = queue.lanes;
-          queueLanes &= root3.pendingLanes;
+          queueLanes &= root2.pendingLanes;
           lane |= queueLanes;
           queue.lanes = lane;
-          markRootEntangled(root3, lane);
+          markRootEntangled(root2, lane);
         }
       }
       function warnOnInvalidCallback(callback) {
@@ -8580,7 +8580,7 @@ var require_react_dom_client_development = __commonJS({
       function defaultOnRecoverableError(error) {
         reportGlobalError(error);
       }
-      function logUncaughtError(root3, errorInfo) {
+      function logUncaughtError(root2, errorInfo) {
         try {
           componentName = errorInfo.source ? getComponentNameFromFiber(errorInfo.source) : null;
           errorBoundaryName = null;
@@ -8588,7 +8588,7 @@ var require_react_dom_client_development = __commonJS({
           if (null !== ReactSharedInternals.actQueue)
             ReactSharedInternals.thrownErrors.push(error);
           else {
-            var onUncaughtError = root3.onUncaughtError;
+            var onUncaughtError = root2.onUncaughtError;
             onUncaughtError(error, { componentStack: errorInfo.stack });
           }
         } catch (e$6) {
@@ -8597,11 +8597,11 @@ var require_react_dom_client_development = __commonJS({
           });
         }
       }
-      function logCaughtError(root3, boundary, errorInfo) {
+      function logCaughtError(root2, boundary, errorInfo) {
         try {
           componentName = errorInfo.source ? getComponentNameFromFiber(errorInfo.source) : null;
           errorBoundaryName = getComponentNameFromFiber(boundary);
-          var onCaughtError = root3.onCaughtError;
+          var onCaughtError = root2.onCaughtError;
           onCaughtError(errorInfo.value, {
             componentStack: errorInfo.stack,
             errorBoundary: 1 === boundary.tag ? boundary.stateNode : null
@@ -8612,12 +8612,12 @@ var require_react_dom_client_development = __commonJS({
           });
         }
       }
-      function createRootErrorUpdate(root3, errorInfo, lane) {
+      function createRootErrorUpdate(root2, errorInfo, lane) {
         lane = createUpdate(lane);
         lane.tag = CaptureUpdate;
         lane.payload = { element: null };
         lane.callback = function() {
-          runWithFiberInDEV(errorInfo.source, logUncaughtError, root3, errorInfo);
+          runWithFiberInDEV(errorInfo.source, logUncaughtError, root2, errorInfo);
         };
         return lane;
       }
@@ -8626,7 +8626,7 @@ var require_react_dom_client_development = __commonJS({
         lane.tag = CaptureUpdate;
         return lane;
       }
-      function initializeClassErrorUpdate(update, root3, fiber, errorInfo) {
+      function initializeClassErrorUpdate(update, root2, fiber, errorInfo) {
         var getDerivedStateFromError = fiber.type.getDerivedStateFromError;
         if ("function" === typeof getDerivedStateFromError) {
           var error = errorInfo.value;
@@ -8638,7 +8638,7 @@ var require_react_dom_client_development = __commonJS({
             runWithFiberInDEV(
               errorInfo.source,
               logCaughtError,
-              root3,
+              root2,
               fiber,
               errorInfo
             );
@@ -8650,7 +8650,7 @@ var require_react_dom_client_development = __commonJS({
           runWithFiberInDEV(
             errorInfo.source,
             logCaughtError,
-            root3,
+            root2,
             fiber,
             errorInfo
           );
@@ -8662,9 +8662,9 @@ var require_react_dom_client_development = __commonJS({
           );
         });
       }
-      function throwException(root3, returnFiber, sourceFiber, value, rootRenderLanes) {
+      function throwException(root2, returnFiber, sourceFiber, value, rootRenderLanes) {
         sourceFiber.flags |= 32768;
-        isDevToolsPresent && restorePendingUpdaters(root3, rootRenderLanes);
+        isDevToolsPresent && restorePendingUpdaters(root2, rootRenderLanes);
         if (null !== value && "object" === typeof value && "function" === typeof value.then) {
           returnFiber = sourceFiber.alternate;
           null !== returnFiber && propagateParentContextChanges(
@@ -8680,19 +8680,19 @@ var require_react_dom_client_development = __commonJS({
               case 31:
               case 13:
               case 19:
-                return null === shellBoundary ? renderDidSuspendDelayIfPossible() : null === sourceFiber.alternate && workInProgressRootExitStatus === RootInProgress && (workInProgressRootExitStatus = RootSuspended), sourceFiber.flags &= -257, sourceFiber.flags |= 65536, sourceFiber.lanes = rootRenderLanes, value === noopSuspenseyCommitThenable ? sourceFiber.flags |= 16384 : (returnFiber = sourceFiber.updateQueue, null === returnFiber ? sourceFiber.updateQueue = /* @__PURE__ */ new Set([value]) : returnFiber.add(value), attachPingListener(root3, value, rootRenderLanes)), false;
+                return null === shellBoundary ? renderDidSuspendDelayIfPossible() : null === sourceFiber.alternate && workInProgressRootExitStatus === RootInProgress && (workInProgressRootExitStatus = RootSuspended), sourceFiber.flags &= -257, sourceFiber.flags |= 65536, sourceFiber.lanes = rootRenderLanes, value === noopSuspenseyCommitThenable ? sourceFiber.flags |= 16384 : (returnFiber = sourceFiber.updateQueue, null === returnFiber ? sourceFiber.updateQueue = /* @__PURE__ */ new Set([value]) : returnFiber.add(value), attachPingListener(root2, value, rootRenderLanes)), false;
               case 22:
                 return sourceFiber.flags |= 65536, value === noopSuspenseyCommitThenable ? sourceFiber.flags |= 16384 : (returnFiber = sourceFiber.updateQueue, null === returnFiber ? (returnFiber = {
                   transitions: null,
                   markerInstances: null,
                   retryQueue: /* @__PURE__ */ new Set([value])
-                }, sourceFiber.updateQueue = returnFiber) : (sourceFiber = returnFiber.retryQueue, null === sourceFiber ? returnFiber.retryQueue = /* @__PURE__ */ new Set([value]) : sourceFiber.add(value)), attachPingListener(root3, value, rootRenderLanes)), false;
+                }, sourceFiber.updateQueue = returnFiber) : (sourceFiber = returnFiber.retryQueue, null === sourceFiber ? returnFiber.retryQueue = /* @__PURE__ */ new Set([value]) : sourceFiber.add(value)), attachPingListener(root2, value, rootRenderLanes)), false;
             }
             throw Error(
               "Unexpected Suspense handler tag (" + sourceFiber.tag + "). This is a bug in React."
             );
           }
-          attachPingListener(root3, value, rootRenderLanes);
+          attachPingListener(root2, value, rootRenderLanes);
           renderDidSuspendDelayIfPossible();
           return false;
         }
@@ -8715,11 +8715,11 @@ var require_react_dom_client_development = __commonJS({
               ),
               sourceFiber
             )
-          ), root3 = root3.current.alternate, root3.flags |= 65536, rootRenderLanes &= -rootRenderLanes, root3.lanes |= rootRenderLanes, value = createCapturedValueAtFiber(value, sourceFiber), rootRenderLanes = createRootErrorUpdate(
-            root3.stateNode,
+          ), root2 = root2.current.alternate, root2.flags |= 65536, rootRenderLanes &= -rootRenderLanes, root2.lanes |= rootRenderLanes, value = createCapturedValueAtFiber(value, sourceFiber), rootRenderLanes = createRootErrorUpdate(
+            root2.stateNode,
             value,
             rootRenderLanes
-          ), enqueueCapturedUpdate(root3, rootRenderLanes), workInProgressRootExitStatus !== RootSuspendedWithDelay && (workInProgressRootExitStatus = RootErrored)), false;
+          ), enqueueCapturedUpdate(root2, rootRenderLanes), workInProgressRootExitStatus !== RootSuspendedWithDelay && (workInProgressRootExitStatus = RootErrored)), false;
         var error = createCapturedValueAtFiber(
           Error(
             "There was an error during concurrent rendering but React was able to recover by instead synchronously rendering the entire root.",
@@ -8735,18 +8735,18 @@ var require_react_dom_client_development = __commonJS({
         do {
           switch (sourceFiber.tag) {
             case 3:
-              return sourceFiber.flags |= 65536, root3 = rootRenderLanes & -rootRenderLanes, sourceFiber.lanes |= root3, root3 = createRootErrorUpdate(
+              return sourceFiber.flags |= 65536, root2 = rootRenderLanes & -rootRenderLanes, sourceFiber.lanes |= root2, root2 = createRootErrorUpdate(
                 sourceFiber.stateNode,
                 value,
-                root3
-              ), enqueueCapturedUpdate(sourceFiber, root3), false;
+                root2
+              ), enqueueCapturedUpdate(sourceFiber, root2), false;
             case 1:
               returnFiber = sourceFiber.type;
               error = sourceFiber.stateNode;
               if (0 === (sourceFiber.flags & 128) && ("function" === typeof returnFiber.getDerivedStateFromError || null !== error && "function" === typeof error.componentDidCatch && (null === legacyErrorBoundariesThatAlreadyFailed || !legacyErrorBoundariesThatAlreadyFailed.has(error))))
                 return sourceFiber.flags |= 65536, rootRenderLanes &= -rootRenderLanes, sourceFiber.lanes |= rootRenderLanes, rootRenderLanes = createClassErrorUpdate(rootRenderLanes), initializeClassErrorUpdate(
                   rootRenderLanes,
-                  root3,
+                  root2,
                   sourceFiber,
                   value
                 ), enqueueCapturedUpdate(sourceFiber, rootRenderLanes), false;
@@ -11821,19 +11821,19 @@ var require_react_dom_client_development = __commonJS({
       function isHydratingParent(current2, finishedWork) {
         return 31 === finishedWork.tag ? (finishedWork = finishedWork.memoizedState, null !== current2.memoizedState && null === finishedWork) : 13 === finishedWork.tag ? (current2 = current2.memoizedState, finishedWork = finishedWork.memoizedState, null !== current2 && null !== current2.dehydrated && (null === finishedWork || null === finishedWork.dehydrated)) : 3 === finishedWork.tag ? current2.memoizedState.isDehydrated && 0 === (finishedWork.flags & 256) : false;
       }
-      function commitBeforeMutationEffects(root3, firstChild, committedLanes) {
-        root3 = root3.containerInfo;
+      function commitBeforeMutationEffects(root2, firstChild, committedLanes) {
+        root2 = root2.containerInfo;
         eventsEnabled = _enabled;
-        root3 = getActiveElementDeep(root3);
-        if (hasSelectionCapabilities(root3)) {
-          if ("selectionStart" in root3)
+        root2 = getActiveElementDeep(root2);
+        if (hasSelectionCapabilities(root2)) {
+          if ("selectionStart" in root2)
             var JSCompiler_temp = {
-              start: root3.selectionStart,
-              end: root3.selectionEnd
+              start: root2.selectionStart,
+              end: root2.selectionEnd
             };
           else
             a: {
-              JSCompiler_temp = (JSCompiler_temp = root3.ownerDocument) && JSCompiler_temp.defaultView || window;
+              JSCompiler_temp = (JSCompiler_temp = root2.ownerDocument) && JSCompiler_temp.defaultView || window;
               var selection = JSCompiler_temp.getSelection && JSCompiler_temp.getSelection();
               if (selection && 0 !== selection.rangeCount) {
                 JSCompiler_temp = selection.anchorNode;
@@ -11845,7 +11845,7 @@ var require_react_dom_client_development = __commonJS({
                   JSCompiler_temp = null;
                   break a;
                 }
-                var length = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root3, parentNode = null;
+                var length = 0, start = -1, end = -1, indexWithinAnchor = 0, indexWithinFocus = 0, node = root2, parentNode = null;
                 b: for (; ; ) {
                   for (var next; ; ) {
                     node !== JSCompiler_temp || 0 !== anchorOffset && 3 !== node.nodeType || (start = length + anchorOffset);
@@ -11856,7 +11856,7 @@ var require_react_dom_client_development = __commonJS({
                     node = next;
                   }
                   for (; ; ) {
-                    if (node === root3) break b;
+                    if (node === root2) break b;
                     parentNode === JSCompiler_temp && ++indexWithinAnchor === anchorOffset && (start = length);
                     parentNode === focusNode && ++indexWithinFocus === selection && (end = length);
                     if (null !== (next = node.nextSibling)) break;
@@ -11871,33 +11871,33 @@ var require_react_dom_client_development = __commonJS({
           JSCompiler_temp = JSCompiler_temp || { start: 0, end: 0 };
         } else JSCompiler_temp = null;
         selectionInformation = {
-          focusedElem: root3,
+          focusedElem: root2,
           selectionRange: JSCompiler_temp
         };
         _enabled = false;
         committedLanes = (committedLanes & 335544064) === committedLanes;
         nextEffect = firstChild;
         for (firstChild = committedLanes ? 9270 : 1024; null !== nextEffect; ) {
-          root3 = nextEffect;
-          if (committedLanes && (JSCompiler_temp = root3.deletions, null !== JSCompiler_temp))
+          root2 = nextEffect;
+          if (committedLanes && (JSCompiler_temp = root2.deletions, null !== JSCompiler_temp))
             for (anchorOffset = 0; anchorOffset < JSCompiler_temp.length; anchorOffset++)
               committedLanes && commitExitViewTransitions(JSCompiler_temp[anchorOffset]);
-          if (null === root3.alternate && 0 !== (root3.flags & 2))
-            committedLanes && trackEnterViewTransitions(root3), commitBeforeMutationEffects_complete(committedLanes);
+          if (null === root2.alternate && 0 !== (root2.flags & 2))
+            committedLanes && trackEnterViewTransitions(root2), commitBeforeMutationEffects_complete(committedLanes);
           else {
-            if (22 === root3.tag) {
-              if (JSCompiler_temp = root3.alternate, null !== root3.memoizedState) {
+            if (22 === root2.tag) {
+              if (JSCompiler_temp = root2.alternate, null !== root2.memoizedState) {
                 null !== JSCompiler_temp && null === JSCompiler_temp.memoizedState && committedLanes && commitExitViewTransitions(JSCompiler_temp);
                 commitBeforeMutationEffects_complete(committedLanes);
                 continue;
               } else if (null !== JSCompiler_temp && null !== JSCompiler_temp.memoizedState) {
-                committedLanes && trackEnterViewTransitions(root3);
+                committedLanes && trackEnterViewTransitions(root2);
                 commitBeforeMutationEffects_complete(committedLanes);
                 continue;
               }
             }
-            JSCompiler_temp = root3.child;
-            0 !== (root3.subtreeFlags & firstChild) && null !== JSCompiler_temp ? (JSCompiler_temp.return = root3, nextEffect = JSCompiler_temp) : (committedLanes && commitNestedViewTransitions(root3), commitBeforeMutationEffects_complete(committedLanes));
+            JSCompiler_temp = root2.child;
+            0 !== (root2.subtreeFlags & firstChild) && null !== JSCompiler_temp ? (JSCompiler_temp.return = root2, nextEffect = JSCompiler_temp) : (committedLanes && commitNestedViewTransitions(root2), commitBeforeMutationEffects_complete(committedLanes));
           }
         }
         appearingViewTransitions = null;
@@ -12526,7 +12526,7 @@ var require_react_dom_client_development = __commonJS({
         var deletions = parentFiber.deletions;
         if (null !== deletions)
           for (var i = 0; i < deletions.length; i++) {
-            var root3 = root$jscomp$0, returnFiber = parentFiber, deletedFiber = deletions[i], prevEffectStart = pushComponentEffectStart(), parent = returnFiber;
+            var root2 = root$jscomp$0, returnFiber = parentFiber, deletedFiber = deletions[i], prevEffectStart = pushComponentEffectStart(), parent = returnFiber;
             a: for (; null !== parent; ) {
               switch (parent.tag) {
                 case 27:
@@ -12552,7 +12552,7 @@ var require_react_dom_client_development = __commonJS({
               throw Error(
                 "Expected to find a host parent. This error is likely caused by a bug in React. Please file an issue."
               );
-            commitDeletionEffectsOnFiber(root3, returnFiber, deletedFiber);
+            commitDeletionEffectsOnFiber(root2, returnFiber, deletedFiber);
             hostParent = null;
             hostParentIsContainer = false;
             (deletedFiber.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(
@@ -12562,16 +12562,16 @@ var require_react_dom_client_development = __commonJS({
               "Unmount"
             );
             popComponentEffectStart(prevEffectStart);
-            root3 = deletedFiber;
-            returnFiber = root3.alternate;
+            root2 = deletedFiber;
+            returnFiber = root2.alternate;
             null !== returnFiber && (returnFiber.return = null);
-            root3.return = null;
+            root2.return = null;
           }
         if (parentFiber.subtreeFlags & 13886)
           for (parentFiber = parentFiber.child; null !== parentFiber; )
             commitMutationEffectsOnFiber(parentFiber, root$jscomp$0, lanes), parentFiber = parentFiber.sibling;
       }
-      function commitMutationEffectsOnFiber(finishedWork, root3, lanes) {
+      function commitMutationEffectsOnFiber(finishedWork, root2, lanes) {
         var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate(), current2 = finishedWork.alternate, flags = finishedWork.flags;
         switch (finishedWork.tag) {
           case 0:
@@ -12583,7 +12583,7 @@ var require_react_dom_client_development = __commonJS({
                 var _eventPayloads$ii2 = current2[ii];
                 _eventPayloads$ii2.ref.impl = _eventPayloads$ii2.nextImpl;
               }
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             flags & 4 && (commitHookEffectListUnmount(
               Insertion | HasEffect,
@@ -12596,14 +12596,14 @@ var require_react_dom_client_development = __commonJS({
             ));
             break;
           case 1:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
-            flags & 64 && offscreenSubtreeIsHidden && (root3 = finishedWork.updateQueue, null !== root3 && (lanes = root3.callbacks, null !== lanes && (flags = root3.shared.hiddenCallbacks, root3.shared.hiddenCallbacks = null === flags ? lanes : flags.concat(lanes))));
+            flags & 64 && offscreenSubtreeIsHidden && (root2 = finishedWork.updateQueue, null !== root2 && (lanes = root2.callbacks, null !== lanes && (flags = root2.shared.hiddenCallbacks, root2.shared.hiddenCallbacks = null === flags ? lanes : flags.concat(lanes))));
             break;
           case 26:
             ii = currentHoistableRoot;
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
             if (flags & 4)
@@ -12614,41 +12614,41 @@ var require_react_dom_client_development = __commonJS({
                       finishedWork.stateNode = createHoistableInstance(
                         finishedWork.type,
                         finishedWork.memoizedProps,
-                        root3.containerInfo,
+                        root2.containerInfo,
                         finishedWork
                       );
                     else {
                       a: {
-                        root3 = finishedWork.type;
+                        root2 = finishedWork.type;
                         lanes = finishedWork.memoizedProps;
                         flags = ii.ownerDocument || ii;
-                        b: switch (root3) {
+                        b: switch (root2) {
                           case "title":
                             current2 = flags.getElementsByTagName("title")[0];
                             if (!current2 || current2[internalHoistableMarker] || current2[internalInstanceKey] || current2.namespaceURI === SVG_NAMESPACE || current2.hasAttribute("itemprop"))
-                              current2 = flags.createElement(root3), flags.head.insertBefore(
+                              current2 = flags.createElement(root2), flags.head.insertBefore(
                                 current2,
                                 flags.querySelector("head > title")
                               );
-                            setInitialProperties(current2, root3, lanes);
+                            setInitialProperties(current2, root2, lanes);
                             current2[internalInstanceKey] = finishedWork;
                             markNodeAsHoistable(current2);
-                            root3 = current2;
+                            root2 = current2;
                             break a;
                           case "link":
                             if (ii = getHydratableHoistableCache(
                               "link",
                               "href",
                               flags
-                            ).get(root3 + (lanes.href || ""))) {
+                            ).get(root2 + (lanes.href || ""))) {
                               for (_eventPayloads$ii2 = 0; _eventPayloads$ii2 < ii.length; _eventPayloads$ii2++)
                                 if (current2 = ii[_eventPayloads$ii2], current2.getAttribute("href") === (null == lanes.href || "" === lanes.href ? null : lanes.href) && current2.getAttribute("rel") === (null == lanes.rel ? null : lanes.rel) && current2.getAttribute("title") === (null == lanes.title ? null : lanes.title) && current2.getAttribute("crossorigin") === (null == lanes.crossOrigin ? null : lanes.crossOrigin)) {
                                   ii.splice(_eventPayloads$ii2, 1);
                                   break b;
                                 }
                             }
-                            current2 = flags.createElement(root3);
-                            setInitialProperties(current2, root3, lanes);
+                            current2 = flags.createElement(root2);
+                            setInitialProperties(current2, root2, lanes);
                             flags.head.appendChild(current2);
                             break;
                           case "meta":
@@ -12656,7 +12656,7 @@ var require_react_dom_client_development = __commonJS({
                               "meta",
                               "content",
                               flags
-                            ).get(root3 + (lanes.content || ""))) {
+                            ).get(root2 + (lanes.content || ""))) {
                               for (_eventPayloads$ii2 = 0; _eventPayloads$ii2 < ii.length; _eventPayloads$ii2++)
                                 if (current2 = ii[_eventPayloads$ii2], checkAttributeStringCoercion(
                                   lanes.content,
@@ -12666,20 +12666,20 @@ var require_react_dom_client_development = __commonJS({
                                   break b;
                                 }
                             }
-                            current2 = flags.createElement(root3);
-                            setInitialProperties(current2, root3, lanes);
+                            current2 = flags.createElement(root2);
+                            setInitialProperties(current2, root2, lanes);
                             flags.head.appendChild(current2);
                             break;
                           default:
                             throw Error(
-                              'getNodesForType encountered a type it did not expect: "' + root3 + '". This is a bug in React.'
+                              'getNodesForType encountered a type it did not expect: "' + root2 + '". This is a bug in React.'
                             );
                         }
                         current2[internalInstanceKey] = finishedWork;
                         markNodeAsHoistable(current2);
-                        root3 = current2;
+                        root2 = current2;
                       }
-                      finishedWork.stateNode = root3;
+                      finishedWork.stateNode = root2;
                     }
                   else
                     offscreenSubtreeIsHidden || mountHoistable(
@@ -12694,7 +12694,7 @@ var require_react_dom_client_development = __commonJS({
                     finishedWork.memoizedProps
                   );
               else
-                flags !== lanes ? (null === flags ? (root3 = current2.stateNode, null === root3 || offscreenSubtreeWasHidden || root3.parentNode.removeChild(root3)) : flags.count--, null === lanes ? offscreenSubtreeIsHidden || mountHoistable(
+                flags !== lanes ? (null === flags ? (root2 = current2.stateNode, null === root2 || offscreenSubtreeWasHidden || root2.parentNode.removeChild(root2)) : flags.count--, null === lanes ? offscreenSubtreeIsHidden || mountHoistable(
                   ii,
                   finishedWork.type,
                   finishedWork.stateNode
@@ -12705,7 +12705,7 @@ var require_react_dom_client_development = __commonJS({
                 );
             break;
           case 27:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
             null !== current2 && flags & 4 && commitHostUpdate(
@@ -12717,37 +12717,37 @@ var require_react_dom_client_development = __commonJS({
           case 5:
             ii = offscreenDirectParentIsHidden;
             offscreenDirectParentIsHidden = false;
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             offscreenDirectParentIsHidden = ii;
             commitReconciliationEffects(finishedWork);
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
             if (finishedWork.flags & 32) {
-              root3 = finishedWork.stateNode;
+              root2 = finishedWork.stateNode;
               try {
-                runWithFiberInDEV(finishedWork, resetTextContent, root3), viewTransitionMutationContext = true;
+                runWithFiberInDEV(finishedWork, resetTextContent, root2), viewTransitionMutationContext = true;
               } catch (error) {
                 captureCommitPhaseError(finishedWork, finishedWork.return, error);
               }
             }
-            flags & 4 && null != finishedWork.stateNode && (root3 = finishedWork.memoizedProps, commitHostUpdate(
+            flags & 4 && null != finishedWork.stateNode && (root2 = finishedWork.memoizedProps, commitHostUpdate(
               finishedWork,
-              root3,
-              null !== current2 ? current2.memoizedProps : root3
+              root2,
+              null !== current2 ? current2.memoizedProps : root2
             ));
             flags & 1024 && (needsFormReset = true, "form" !== finishedWork.type && console.error(
               "Unexpected host component type. Expected a form. This is a bug in React."
             ));
             break;
           case 6:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             if (flags & 4) {
               if (null === finishedWork.stateNode)
                 throw Error(
                   "This should have a text node initialized. This error is likely caused by a bug in React. Please file an issue."
                 );
-              root3 = finishedWork.memoizedProps;
-              lanes = null !== current2 ? current2.memoizedProps : root3;
+              root2 = finishedWork.memoizedProps;
+              lanes = null !== current2 ? current2.memoizedProps : root2;
               flags = finishedWork.stateNode;
               try {
                 runWithFiberInDEV(
@@ -12755,7 +12755,7 @@ var require_react_dom_client_development = __commonJS({
                   commitTextUpdate,
                   flags,
                   lanes,
-                  root3
+                  root2
                 ), viewTransitionMutationContext = true;
               } catch (error) {
                 captureCommitPhaseError(finishedWork, finishedWork.return, error);
@@ -12767,8 +12767,8 @@ var require_react_dom_client_development = __commonJS({
             viewTransitionMutationContext = false;
             tagCaches = null;
             _eventPayloads$ii2 = currentHoistableRoot;
-            currentHoistableRoot = getHoistableRoot(root3.containerInfo);
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            currentHoistableRoot = getHoistableRoot(root2.containerInfo);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             currentHoistableRoot = _eventPayloads$ii2;
             commitReconciliationEffects(finishedWork);
             if (flags & 4 && null !== current2 && current2.memoizedState.isDehydrated)
@@ -12776,13 +12776,13 @@ var require_react_dom_client_development = __commonJS({
                 runWithFiberInDEV(
                   finishedWork,
                   commitHydratedContainer,
-                  root3.containerInfo
+                  root2.containerInfo
                 );
               } catch (error) {
                 captureCommitPhaseError(finishedWork, finishedWork.return, error);
               }
             needsFormReset && (needsFormReset = false, recursivelyResetForms(finishedWork));
-            root3.effectDuration += popNestedEffectDurations(ii);
+            root2.effectDuration += popNestedEffectDurations(ii);
             viewTransitionMutationContext = false;
             break;
           case 4:
@@ -12793,7 +12793,7 @@ var require_react_dom_client_development = __commonJS({
             currentHoistableRoot = getHoistableRoot(
               finishedWork.stateNode.containerInfo
             );
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             currentHoistableRoot = ii;
             viewTransitionMutationContext && inUpdateViewTransition && (rootViewTransitionAffected = true);
@@ -12802,20 +12802,20 @@ var require_react_dom_client_development = __commonJS({
             break;
           case 12:
             flags = pushNestedEffectDurations();
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             finishedWork.stateNode.effectDuration += bubbleNestedEffectDurations(flags);
             break;
           case 31:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
-            flags & 4 && (root3 = finishedWork.updateQueue, null !== root3 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root3)));
+            flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root2)));
             break;
           case 13:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             finishedWork.child.flags & 8192 && null !== finishedWork.memoizedState !== (null !== current2 && null !== current2.memoizedState) && (globalMostRecentFallbackTime = now$1());
-            flags & 4 && (root3 = finishedWork.updateQueue, null !== root3 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root3)));
+            flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root2)));
             break;
           case 22:
             ii = null !== finishedWork.memoizedState;
@@ -12824,7 +12824,7 @@ var require_react_dom_client_development = __commonJS({
             offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden || ii;
             offscreenDirectParentIsHidden = _prevOffscreenDirectParentIsHidden2 || ii;
             offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden || _eventPayloads$ii2;
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             offscreenSubtreeWasHidden = prevOffscreenSubtreeWasHidden;
             offscreenDirectParentIsHidden = _prevOffscreenDirectParentIsHidden2;
             offscreenSubtreeIsHidden = prevOffscreenSubtreeIsHidden;
@@ -12834,18 +12834,18 @@ var require_react_dom_client_development = __commonJS({
               componentEffectEndTime
             );
             commitReconciliationEffects(finishedWork);
-            flags & 8192 && (root3 = finishedWork.stateNode, root3._visibility = ii ? root3._visibility & ~OffscreenVisible : root3._visibility | OffscreenVisible, !ii || null === current2 || _eventPayloads$ii2 || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root3 = IncludeHostSingletons, lanes = _eventPayloads$ii2 || offscreenSubtreeWasHidden, current2 = offscreenSubtreeIsHidden, _eventPayloads$ii2 = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root3), (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(
+            flags & 8192 && (root2 = finishedWork.stateNode, root2._visibility = ii ? root2._visibility & ~OffscreenVisible : root2._visibility | OffscreenVisible, !ii || null === current2 || _eventPayloads$ii2 || offscreenSubtreeIsHidden || offscreenSubtreeWasHidden || (root2 = IncludeHostSingletons, lanes = _eventPayloads$ii2 || offscreenSubtreeWasHidden, current2 = offscreenSubtreeIsHidden, _eventPayloads$ii2 = offscreenSubtreeWasHidden, offscreenSubtreeIsHidden = ii || offscreenSubtreeIsHidden, offscreenSubtreeWasHidden = lanes, recursivelyTraverseDisappearLayoutEffects(finishedWork, root2), (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && 0.05 < componentEffectEndTime - componentEffectStartTime && logComponentTrigger(
               finishedWork,
               componentEffectStartTime,
               componentEffectEndTime,
               "Disconnect"
             ), offscreenSubtreeIsHidden = current2, offscreenSubtreeWasHidden = _eventPayloads$ii2), !ii && offscreenDirectParentIsHidden || hideOrUnhideAllChildren(finishedWork, ii));
-            flags & 4 && (root3 = finishedWork.updateQueue, null !== root3 && (lanes = root3.retryQueue, null !== lanes && (root3.retryQueue = null, attachSuspenseRetryListeners(finishedWork, lanes))));
+            flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (lanes = root2.retryQueue, null !== lanes && (root2.retryQueue = null, attachSuspenseRetryListeners(finishedWork, lanes))));
             break;
           case 19:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
-            flags & 4 && (root3 = finishedWork.updateQueue, null !== root3 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root3)));
+            flags & 4 && (root2 = finishedWork.updateQueue, null !== root2 && (finishedWork.updateQueue = null, attachSuspenseRetryListeners(finishedWork, root2)));
             break;
           case 30:
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return));
@@ -12857,7 +12857,7 @@ var require_react_dom_client_development = __commonJS({
               prevOffscreenSubtreeIsHidden.default,
               prevOffscreenSubtreeIsHidden.update
             );
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes);
             commitReconciliationEffects(finishedWork);
             _eventPayloads$ii2 && null !== current2 && viewTransitionMutationContext && (finishedWork.flags |= 4);
             inUpdateViewTransition = ii;
@@ -12868,7 +12868,7 @@ var require_react_dom_client_development = __commonJS({
           case 7:
             flags & 512 && (offscreenSubtreeWasHidden || null === current2 || safelyDetachRef(current2, current2.return)), current2 && null !== current2.stateNode && (current2.stateNode._fragmentFiber = finishedWork);
           default:
-            recursivelyTraverseMutationEffects(root3, finishedWork, lanes), commitReconciliationEffects(finishedWork);
+            recursivelyTraverseMutationEffects(root2, finishedWork, lanes), commitReconciliationEffects(finishedWork);
         }
         (finishedWork.mode & ProfileMode) !== NoMode && 0 <= componentEffectStartTime && 0 <= componentEffectEndTime && ((componentEffectSpawnedUpdate || 0.05 < componentEffectDuration) && logComponentEffect(
           finishedWork,
@@ -12911,13 +12911,13 @@ var require_react_dom_client_development = __commonJS({
             parentFiber = parentFiber.sibling;
           }
       }
-      function recursivelyTraverseAfterMutationEffects(root3, parentFiber) {
+      function recursivelyTraverseAfterMutationEffects(root2, parentFiber) {
         if (parentFiber.subtreeFlags & 9270)
           for (parentFiber = parentFiber.child; null !== parentFiber; )
-            commitAfterMutationEffectsOnFiber(parentFiber, root3), parentFiber = parentFiber.sibling;
+            commitAfterMutationEffectsOnFiber(parentFiber, root2), parentFiber = parentFiber.sibling;
         else measureNestedViewTransitions(parentFiber, false);
       }
-      function commitAfterMutationEffectsOnFiber(finishedWork, root3) {
+      function commitAfterMutationEffectsOnFiber(finishedWork, root2) {
         var current2 = finishedWork.alternate;
         if (null === current2) commitEnterViewTransitions(finishedWork, false);
         else
@@ -12925,7 +12925,7 @@ var require_react_dom_client_development = __commonJS({
             case 3:
               rootViewTransitionNameCanceled = viewTransitionContextChanged = false;
               pushViewTransitionCancelableScope();
-              recursivelyTraverseAfterMutationEffects(root3, finishedWork);
+              recursivelyTraverseAfterMutationEffects(root2, finishedWork);
               if (!viewTransitionContextChanged && !rootViewTransitionAffected) {
                 finishedWork = viewTransitionCancelableChildren;
                 if (null !== finishedWork)
@@ -12943,7 +12943,7 @@ var require_react_dom_client_development = __commonJS({
                       }
                     );
                   }
-                finishedWork = root3.containerInfo;
+                finishedWork = root2.containerInfo;
                 finishedWork = 9 === finishedWork.nodeType ? finishedWork.documentElement : finishedWork.ownerDocument.documentElement;
                 null !== finishedWork && "" === finishedWork.style.viewTransitionName && (finishedWork.style.viewTransitionName = "none", finishedWork.animate(
                   { opacity: [0, 0], pointerEvents: ["none", "none"] },
@@ -12965,54 +12965,54 @@ var require_react_dom_client_development = __commonJS({
               viewTransitionCancelableChildren = null;
               break;
             case 5:
-              recursivelyTraverseAfterMutationEffects(root3, finishedWork);
+              recursivelyTraverseAfterMutationEffects(root2, finishedWork);
               break;
             case 4:
               i = viewTransitionContextChanged;
               viewTransitionContextChanged = false;
-              recursivelyTraverseAfterMutationEffects(root3, finishedWork);
+              recursivelyTraverseAfterMutationEffects(root2, finishedWork);
               viewTransitionContextChanged && (rootViewTransitionAffected = true);
               viewTransitionContextChanged = i;
               break;
             case 22:
-              null === finishedWork.memoizedState && (null !== current2.memoizedState ? commitEnterViewTransitions(finishedWork, false) : recursivelyTraverseAfterMutationEffects(root3, finishedWork));
+              null === finishedWork.memoizedState && (null !== current2.memoizedState ? commitEnterViewTransitions(finishedWork, false) : recursivelyTraverseAfterMutationEffects(root2, finishedWork));
               break;
             case 30:
               i = viewTransitionContextChanged;
               oldName = pushViewTransitionCancelableScope();
               viewTransitionContextChanged = false;
-              recursivelyTraverseAfterMutationEffects(root3, finishedWork);
+              recursivelyTraverseAfterMutationEffects(root2, finishedWork);
               viewTransitionContextChanged && (finishedWork.flags |= 4);
               var props = finishedWork.memoizedProps, state = finishedWork.stateNode;
-              root3 = getViewTransitionName(props, state);
+              root2 = getViewTransitionName(props, state);
               state = getViewTransitionName(current2.memoizedProps, state);
               var className = getViewTransitionClassName(
                 props.default,
                 props.update
               );
-              "none" === className ? root3 = false : (props = current2.memoizedState, current2.memoizedState = null, current2 = finishedWork.child, viewTransitionHostInstanceIdx = 0, root3 = measureViewTransitionHostInstancesRecursive(
+              "none" === className ? root2 = false : (props = current2.memoizedState, current2.memoizedState = null, current2 = finishedWork.child, viewTransitionHostInstanceIdx = 0, root2 = measureViewTransitionHostInstancesRecursive(
                 finishedWork,
                 current2,
-                root3,
+                root2,
                 state,
                 className,
                 props,
                 true
               ), viewTransitionHostInstanceIdx !== (null === props ? 0 : props.length) && (finishedWork.flags |= 32));
-              0 !== (finishedWork.flags & 4) && root3 ? (scheduleViewTransitionEvent(
+              0 !== (finishedWork.flags & 4) && root2 ? (scheduleViewTransitionEvent(
                 finishedWork,
                 finishedWork.memoizedProps.onUpdate
               ), viewTransitionCancelableChildren = oldName) : null !== oldName && (oldName.push.apply(oldName, viewTransitionCancelableChildren), viewTransitionCancelableChildren = oldName);
               viewTransitionContextChanged = 0 !== (finishedWork.flags & 32) ? true : i;
               break;
             default:
-              recursivelyTraverseAfterMutationEffects(root3, finishedWork);
+              recursivelyTraverseAfterMutationEffects(root2, finishedWork);
           }
       }
-      function recursivelyTraverseLayoutEffects(root3, parentFiber) {
+      function recursivelyTraverseLayoutEffects(root2, parentFiber) {
         if (parentFiber.subtreeFlags & 8772)
           for (parentFiber = parentFiber.child; null !== parentFiber; )
-            commitLayoutEffectOnFiber(root3, parentFiber.alternate, parentFiber), parentFiber = parentFiber.sibling;
+            commitLayoutEffectOnFiber(root2, parentFiber.alternate, parentFiber), parentFiber = parentFiber.sibling;
       }
       function disappearLayoutEffects(finishedWork, layoutEffectTraversalFlags) {
         var prevEffectStart = pushComponentEffectStart(), prevEffectDuration = pushComponentEffectDuration(), prevEffectErrors = pushComponentEffectErrors(), prevEffectDidSpawnUpdate = pushComponentEffectDidSpawnUpdate();
@@ -13289,12 +13289,12 @@ var require_react_dom_client_development = __commonJS({
         finishedWork = finishedWork.memoizedState.cache;
         finishedWork !== current2 && (retainCache(finishedWork), null != current2 && releaseCache(current2));
       }
-      function recursivelyTraversePassiveMountEffects(root3, parentFiber, committedLanes, committedTransitions, endTime) {
+      function recursivelyTraversePassiveMountEffects(root2, parentFiber, committedLanes, committedTransitions, endTime) {
         var isViewTransitionEligible = (committedLanes & 335544064) === committedLanes;
         if (parentFiber.subtreeFlags & (isViewTransitionEligible ? 10262 : 10256) || 0 !== parentFiber.actualDuration && (null === parentFiber.alternate || parentFiber.alternate.child !== parentFiber.child))
           for (parentFiber = parentFiber.child; null !== parentFiber; )
             isViewTransitionEligible = parentFiber.sibling, commitPassiveMountOnFiber(
-              root3,
+              root2,
               parentFiber,
               committedLanes,
               committedTransitions,
@@ -13996,29 +13996,29 @@ var require_react_dom_client_development = __commonJS({
           pendingViewTransitionEvents.push(callback.bind(null, instance));
         }
       }
-      function scheduleUpdateOnFiber(root3, fiber, lane) {
+      function scheduleUpdateOnFiber(root2, fiber, lane) {
         isRunningInsertionEffect && console.error("useInsertionEffect must not schedule updates.");
         isFlushingPassiveEffects && (didScheduleUpdateDuringPassiveEffects = true);
-        if (root3 === workInProgressRoot && (workInProgressSuspendedReason === SuspendedOnData || workInProgressSuspendedReason === SuspendedOnAction) || null !== root3.cancelPendingCommit)
-          prepareFreshStack(root3, 0), markRootSuspended(
-            root3,
+        if (root2 === workInProgressRoot && (workInProgressSuspendedReason === SuspendedOnData || workInProgressSuspendedReason === SuspendedOnAction) || null !== root2.cancelPendingCommit)
+          prepareFreshStack(root2, 0), markRootSuspended(
+            root2,
             workInProgressRootRenderLanes,
             workInProgressDeferredLane,
             false
           );
-        markRootUpdated$1(root3, lane);
-        if ((executionContext & RenderContext) !== NoContext && root3 === workInProgressRoot) {
+        markRootUpdated$1(root2, lane);
+        if ((executionContext & RenderContext) !== NoContext && root2 === workInProgressRoot) {
           if (isRendering)
             switch (fiber.tag) {
               case 0:
               case 11:
               case 15:
-                root3 = workInProgress && getComponentNameFromFiber(workInProgress) || "Unknown";
-                didWarnAboutUpdateInRenderForAnotherComponent.has(root3) || (didWarnAboutUpdateInRenderForAnotherComponent.add(root3), fiber = getComponentNameFromFiber(fiber) || "Unknown", console.error(
+                root2 = workInProgress && getComponentNameFromFiber(workInProgress) || "Unknown";
+                didWarnAboutUpdateInRenderForAnotherComponent.has(root2) || (didWarnAboutUpdateInRenderForAnotherComponent.add(root2), fiber = getComponentNameFromFiber(fiber) || "Unknown", console.error(
                   "Cannot update a component (`%s`) while rendering a different component (`%s`). To locate the bad setState() call inside `%s`, follow the stack trace as described in https://react.dev/link/setstate-in-render",
                   fiber,
-                  root3,
-                  root3
+                  root2,
+                  root2
                 ));
                 break;
               case 1:
@@ -14027,14 +14027,14 @@ var require_react_dom_client_development = __commonJS({
                 ), didWarnAboutUpdateInRender = true);
             }
         } else
-          isDevToolsPresent && addFiberToLanesMap(root3, fiber, lane), warnIfUpdatesNotWrappedWithActDEV(fiber), root3 === workInProgressRoot && ((executionContext & RenderContext) === NoContext && (workInProgressRootInterleavedUpdatedLanes |= lane), workInProgressRootExitStatus === RootSuspendedWithDelay && markRootSuspended(
-            root3,
+          isDevToolsPresent && addFiberToLanesMap(root2, fiber, lane), warnIfUpdatesNotWrappedWithActDEV(fiber), root2 === workInProgressRoot && ((executionContext & RenderContext) === NoContext && (workInProgressRootInterleavedUpdatedLanes |= lane), workInProgressRootExitStatus === RootSuspendedWithDelay && markRootSuspended(
+            root2,
             workInProgressRootRenderLanes,
             workInProgressDeferredLane,
             false
-          )), ensureRootIsScheduled(root3);
+          )), ensureRootIsScheduled(root2);
       }
-      function performWorkOnRoot(root3, lanes, forceSync) {
+      function performWorkOnRoot(root2, lanes, forceSync) {
         if ((executionContext & (RenderContext | CommitContext)) !== NoContext)
           throw Error("Should not already be working.");
         if (0 !== workInProgressRootRenderLanes && null !== workInProgress) {
@@ -14094,18 +14094,18 @@ var require_react_dom_client_development = __commonJS({
               ));
           }
         }
-        startTime = (forceSync = !forceSync && 0 === (lanes & 127) && 0 === (lanes & root3.expiredLanes) || checkIfRootIsPrerendering(root3, lanes)) ? renderRootConcurrent(root3, lanes) : renderRootSync(root3, lanes, true);
+        startTime = (forceSync = !forceSync && 0 === (lanes & 127) && 0 === (lanes & root2.expiredLanes) || checkIfRootIsPrerendering(root2, lanes)) ? renderRootConcurrent(root2, lanes) : renderRootSync(root2, lanes, true);
         var renderWasConcurrent = forceSync;
         do {
           if (startTime === RootInProgress) {
-            workInProgressRootIsPrerendering && !forceSync && markRootSuspended(root3, lanes, 0, false);
+            workInProgressRootIsPrerendering && !forceSync && markRootSuspended(root2, lanes, 0, false);
             lanes = workInProgressSuspendedReason;
             yieldStartTime = now();
             yieldReason = lanes;
             break;
           } else {
             yieldedFiber = now$1();
-            yieldEndTime = root3.current.alternate;
+            yieldEndTime = root2.current.alternate;
             if (renderWasConcurrent && !isRenderConsistentWithExternalStores(yieldEndTime)) {
               setCurrentTrackFromLanes(lanes);
               yieldEndTime = renderStartTime;
@@ -14129,16 +14129,16 @@ var require_react_dom_client_development = __commonJS({
                 "error"
               ));
               finalizeRender(lanes, yieldedFiber);
-              startTime = renderRootSync(root3, lanes, false);
+              startTime = renderRootSync(root2, lanes, false);
               renderWasConcurrent = false;
               continue;
             }
             if (startTime === RootErrored) {
               renderWasConcurrent = lanes;
-              if (root3.errorRecoveryDisabledLanes & renderWasConcurrent)
+              if (root2.errorRecoveryDisabledLanes & renderWasConcurrent)
                 var errorRetryLanes = 0;
               else
-                errorRetryLanes = root3.pendingLanes & -536870913, errorRetryLanes = 0 !== errorRetryLanes ? errorRetryLanes : errorRetryLanes & 536870912 ? 536870912 : 0;
+                errorRetryLanes = root2.pendingLanes & -536870913, errorRetryLanes = 0 !== errorRetryLanes ? errorRetryLanes : errorRetryLanes & 536870912 ? 536870912 : 0;
               if (0 !== errorRetryLanes) {
                 setCurrentTrackFromLanes(lanes);
                 logErroredRenderPhase(
@@ -14150,7 +14150,7 @@ var require_react_dom_client_development = __commonJS({
                 finalizeRender(lanes, yieldedFiber);
                 lanes = errorRetryLanes;
                 a: {
-                  yieldedFiber = root3;
+                  yieldedFiber = root2;
                   startTime = renderWasConcurrent;
                   renderWasConcurrent = workInProgressRootConcurrentErrors;
                   var wasRootDehydrated = yieldedFiber.current.memoizedState.isDehydrated;
@@ -14190,12 +14190,12 @@ var require_react_dom_client_development = __commonJS({
                 workInProgressUpdateTask
               );
               finalizeRender(lanes, yieldedFiber);
-              prepareFreshStack(root3, 0);
-              markRootSuspended(root3, lanes, 0, true);
+              prepareFreshStack(root2, 0);
+              markRootSuspended(root2, lanes, 0, true);
               break;
             }
             a: {
-              forceSync = root3;
+              forceSync = root2;
               switch (startTime) {
                 case RootInProgress:
                 case RootFatalErrored:
@@ -14301,10 +14301,10 @@ var require_react_dom_client_development = __commonJS({
           }
           break;
         } while (1);
-        ensureRootIsScheduled(root3);
+        ensureRootIsScheduled(root2);
       }
-      function completeRootWhenReady(root3, finishedWork, recoverableErrors, transitions, didIncludeRenderPhaseUpdate, lanes, spawnedLane, updatedLanes, suspendedRetryLanes, didSkipSuspendedSiblings, exitStatus, suspendedCommitReason, completedRenderStartTime, completedRenderEndTime) {
-        root3.timeoutHandle = noTimeout;
+      function completeRootWhenReady(root2, finishedWork, recoverableErrors, transitions, didIncludeRenderPhaseUpdate, lanes, spawnedLane, updatedLanes, suspendedRetryLanes, didSkipSuspendedSiblings, exitStatus, suspendedCommitReason, completedRenderStartTime, completedRenderEndTime) {
+        root2.timeoutHandle = noTimeout;
         var subtreeFlags = finishedWork.subtreeFlags, isViewTransitionEligible = (lanes & 335544064) === lanes, suspendedState = null;
         if (isViewTransitionEligible || subtreeFlags & 8192 || 16785408 === (subtreeFlags & 16785408)) {
           if (suspendedState = {
@@ -14316,15 +14316,15 @@ var require_react_dom_client_development = __commonJS({
             waitingForImages: true,
             waitingForViewTransition: false,
             unsuspend: noop$1
-          }, appearingViewTransitions = null, accumulateSuspenseyCommitOnFiber(finishedWork, lanes, suspendedState), isViewTransitionEligible && (subtreeFlags = suspendedState, isViewTransitionEligible = root3.containerInfo, isViewTransitionEligible = (9 === isViewTransitionEligible.nodeType ? isViewTransitionEligible : isViewTransitionEligible.ownerDocument).__reactViewTransition, null != isViewTransitionEligible && (subtreeFlags.count++, subtreeFlags.waitingForViewTransition = true, subtreeFlags = onUnsuspend.bind(subtreeFlags), isViewTransitionEligible.finished.then(
+          }, appearingViewTransitions = null, accumulateSuspenseyCommitOnFiber(finishedWork, lanes, suspendedState), isViewTransitionEligible && (subtreeFlags = suspendedState, isViewTransitionEligible = root2.containerInfo, isViewTransitionEligible = (9 === isViewTransitionEligible.nodeType ? isViewTransitionEligible : isViewTransitionEligible.ownerDocument).__reactViewTransition, null != isViewTransitionEligible && (subtreeFlags.count++, subtreeFlags.waitingForViewTransition = true, subtreeFlags = onUnsuspend.bind(subtreeFlags), isViewTransitionEligible.finished.then(
             subtreeFlags,
             subtreeFlags
           ))), subtreeFlags = (lanes & 62914560) === lanes ? globalMostRecentFallbackTime - now$1() : (lanes & 4194048) === lanes ? globalMostRecentTransitionTime - now$1() : 0, subtreeFlags = waitForCommitToBeReady(suspendedState, subtreeFlags), null !== subtreeFlags) {
             pendingEffectsLanes = lanes;
-            root3.cancelPendingCommit = subtreeFlags(
+            root2.cancelPendingCommit = subtreeFlags(
               completeRoot.bind(
                 null,
-                root3,
+                root2,
                 finishedWork,
                 lanes,
                 recoverableErrors,
@@ -14342,7 +14342,7 @@ var require_react_dom_client_development = __commonJS({
               )
             );
             markRootSuspended(
-              root3,
+              root2,
               lanes,
               spawnedLane,
               !didSkipSuspendedSiblings
@@ -14351,7 +14351,7 @@ var require_react_dom_client_development = __commonJS({
           }
         }
         completeRoot(
-          root3,
+          root2,
           finishedWork,
           lanes,
           recoverableErrors,
@@ -14373,10 +14373,10 @@ var require_react_dom_client_development = __commonJS({
           var tag = node.tag;
           if ((0 === tag || 11 === tag || 15 === tag) && node.flags & 16384 && (tag = node.updateQueue, null !== tag && (tag = tag.stores, null !== tag)))
             for (var i = 0; i < tag.length; i++) {
-              var check = tag[i], getSnapshot2 = check.getSnapshot;
+              var check = tag[i], getSnapshot = check.getSnapshot;
               check = check.value;
               try {
-                if (!objectIs(getSnapshot2(), check)) return false;
+                if (!objectIs(getSnapshot(), check)) return false;
               } catch (error) {
                 return false;
               }
@@ -14396,20 +14396,20 @@ var require_react_dom_client_development = __commonJS({
         }
         return true;
       }
-      function markRootSuspended(root3, suspendedLanes, spawnedLane, didAttemptEntireTree) {
-        suspendedLanes = getEntangledLanes(root3, suspendedLanes);
+      function markRootSuspended(root2, suspendedLanes, spawnedLane, didAttemptEntireTree) {
+        suspendedLanes = getEntangledLanes(root2, suspendedLanes);
         suspendedLanes &= ~workInProgressRootPingedLanes;
         suspendedLanes &= ~workInProgressRootInterleavedUpdatedLanes;
-        root3.suspendedLanes |= suspendedLanes;
-        root3.pingedLanes &= ~suspendedLanes;
-        didAttemptEntireTree && (root3.warmLanes |= suspendedLanes);
-        didAttemptEntireTree = root3.expirationTimes;
+        root2.suspendedLanes |= suspendedLanes;
+        root2.pingedLanes &= ~suspendedLanes;
+        didAttemptEntireTree && (root2.warmLanes |= suspendedLanes);
+        didAttemptEntireTree = root2.expirationTimes;
         for (var lanes = suspendedLanes; 0 < lanes; ) {
           var index = 31 - clz32(lanes), lane = 1 << index;
           didAttemptEntireTree[index] = -1;
           lanes &= ~lane;
         }
-        0 !== spawnedLane && markSpawnedDeferredLane(root3, spawnedLane, suspendedLanes);
+        0 !== spawnedLane && markSpawnedDeferredLane(root2, spawnedLane, suspendedLanes);
       }
       function flushSyncWork$1() {
         return (executionContext & (RenderContext | CommitContext)) === NoContext ? (flushSyncWorkAcrossRoots_impl(0, false), false) : true;
@@ -14431,7 +14431,7 @@ var require_react_dom_client_development = __commonJS({
         0 !== (lanes & 62914560) && (retryClampTime = finalizationTime);
         0 !== (lanes & 2080374784) && (idleClampTime = finalizationTime);
       }
-      function prepareFreshStack(root3, lanes) {
+      function prepareFreshStack(root2, lanes) {
         supportsUserTiming && (console.timeStamp(
           "Blocking Track",
           3e-3,
@@ -14628,35 +14628,35 @@ var require_react_dom_client_development = __commonJS({
         ) : performance.measure(debugTask, previousRenderStartTime), performance.clearMeasures(debugTask))), transitionUpdateTime = transitionStartTime = -1.1, transitionUpdateType = 0, transitionSuspendedTime = -1.1, transitionEventRepeatTime = transitionEventTime, transitionEventTime = -1.1, transitionClampTime = now());
         0 !== (lanes & 62914560) && 0 !== (animatingLanes & 62914560) && (setCurrentTrackFromLanes(4194304), logAnimatingPhase(retryClampTime, renderStartTime, animatingTask));
         0 !== (lanes & 2080374784) && 0 !== (animatingLanes & 2080374784) && (setCurrentTrackFromLanes(268435456), logAnimatingPhase(idleClampTime, renderStartTime, animatingTask));
-        previousRenderStartTime = root3.timeoutHandle;
-        previousRenderStartTime !== noTimeout && (root3.timeoutHandle = noTimeout, cancelTimeout(previousRenderStartTime));
-        previousRenderStartTime = root3.cancelPendingCommit;
-        null !== previousRenderStartTime && (root3.cancelPendingCommit = null, previousRenderStartTime());
+        previousRenderStartTime = root2.timeoutHandle;
+        previousRenderStartTime !== noTimeout && (root2.timeoutHandle = noTimeout, cancelTimeout(previousRenderStartTime));
+        previousRenderStartTime = root2.cancelPendingCommit;
+        null !== previousRenderStartTime && (root2.cancelPendingCommit = null, previousRenderStartTime());
         pendingEffectsLanes = 0;
         resetWorkInProgressStack();
-        workInProgressRoot = root3;
+        workInProgressRoot = root2;
         workInProgress = previousRenderStartTime = createWorkInProgress(
-          root3.current,
+          root2.current,
           null
         );
         workInProgressRootRenderLanes = lanes;
         workInProgressSuspendedReason = NotSuspended;
         workInProgressThrownValue = null;
         workInProgressRootDidSkipSuspendedSiblings = false;
-        workInProgressRootIsPrerendering = checkIfRootIsPrerendering(root3, lanes);
+        workInProgressRootIsPrerendering = checkIfRootIsPrerendering(root2, lanes);
         workInProgressRootDidAttachPingListener = false;
         workInProgressRootExitStatus = RootInProgress;
         workInProgressSuspendedRetryLanes = workInProgressDeferredLane = workInProgressRootPingedLanes = workInProgressRootInterleavedUpdatedLanes = workInProgressRootSkippedLanes = 0;
         workInProgressRootRecoverableErrors = workInProgressRootConcurrentErrors = null;
         workInProgressRootDidIncludeRecursiveRenderUpdate = false;
-        entangledRenderLanes = getEntangledLanes(root3, lanes);
+        entangledRenderLanes = getEntangledLanes(root2, lanes);
         finishQueueingConcurrentUpdates();
-        root3 = getCurrentTime();
-        1e3 < root3 - lastResetTime && (ReactSharedInternals.recentlyCreatedOwnerStacks = 0, lastResetTime = root3);
+        root2 = getCurrentTime();
+        1e3 < root2 - lastResetTime && (ReactSharedInternals.recentlyCreatedOwnerStacks = 0, lastResetTime = root2);
         ReactStrictModeWarnings.discardPendingWarnings();
         return previousRenderStartTime;
       }
-      function handleThrow(root3, thrownValue) {
+      function handleThrow(root2, thrownValue) {
         currentlyRenderingFiber = null;
         ReactSharedInternals.H = ContextOnlyDispatcher;
         ReactSharedInternals.getCurrentStack = null;
@@ -14666,8 +14666,8 @@ var require_react_dom_client_development = __commonJS({
         workInProgressThrownValue = thrownValue;
         var erroredWork = workInProgress;
         null === erroredWork ? (workInProgressRootExitStatus = RootFatalErrored, logUncaughtError(
-          root3,
-          createCapturedValueAtFiber(thrownValue, root3.current)
+          root2,
+          createCapturedValueAtFiber(thrownValue, root2.current)
         )) : erroredWork.mode & ProfileMode && stopProfilerTimerIfRunningAndRecordDuration(erroredWork);
       }
       function shouldRemainOnPreviousScreen() {
@@ -14697,18 +14697,18 @@ var require_react_dom_client_development = __commonJS({
           false
         );
       }
-      function renderRootSync(root3, lanes, shouldYieldForPrerendering) {
+      function renderRootSync(root2, lanes, shouldYieldForPrerendering) {
         var prevExecutionContext = executionContext;
         executionContext |= RenderContext;
         var prevDispatcher = pushDispatcher(), prevAsyncDispatcher = pushAsyncDispatcher();
-        if (workInProgressRoot !== root3 || workInProgressRootRenderLanes !== lanes) {
+        if (workInProgressRoot !== root2 || workInProgressRootRenderLanes !== lanes) {
           if (isDevToolsPresent) {
-            var memoizedUpdaters = root3.memoizedUpdaters;
-            0 < memoizedUpdaters.size && (restorePendingUpdaters(root3, workInProgressRootRenderLanes), memoizedUpdaters.clear());
-            movePendingFibersToMemoized(root3, lanes);
+            var memoizedUpdaters = root2.memoizedUpdaters;
+            0 < memoizedUpdaters.size && (restorePendingUpdaters(root2, workInProgressRootRenderLanes), memoizedUpdaters.clear());
+            movePendingFibersToMemoized(root2, lanes);
           }
           workInProgressTransitions = null;
-          prepareFreshStack(root3, lanes);
+          prepareFreshStack(root2, lanes);
         }
         lanes = false;
         memoizedUpdaters = workInProgressRootExitStatus;
@@ -14729,24 +14729,24 @@ var require_react_dom_client_development = __commonJS({
                   var reason = workInProgressSuspendedReason;
                   workInProgressSuspendedReason = NotSuspended;
                   workInProgressThrownValue = null;
-                  throwAndUnwindWorkLoop(root3, unitOfWork, thrownValue, reason);
+                  throwAndUnwindWorkLoop(root2, unitOfWork, thrownValue, reason);
                   if (shouldYieldForPrerendering && workInProgressRootIsPrerendering) {
                     memoizedUpdaters = RootInProgress;
                     break a;
                   }
                   break;
                 default:
-                  reason = workInProgressSuspendedReason, workInProgressSuspendedReason = NotSuspended, workInProgressThrownValue = null, throwAndUnwindWorkLoop(root3, unitOfWork, thrownValue, reason);
+                  reason = workInProgressSuspendedReason, workInProgressSuspendedReason = NotSuspended, workInProgressThrownValue = null, throwAndUnwindWorkLoop(root2, unitOfWork, thrownValue, reason);
               }
             }
             workLoopSync();
             memoizedUpdaters = workInProgressRootExitStatus;
             break;
           } catch (thrownValue$9) {
-            handleThrow(root3, thrownValue$9);
+            handleThrow(root2, thrownValue$9);
           }
         while (1);
-        lanes && root3.shellSuspendCounter++;
+        lanes && root2.shellSuspendCounter++;
         resetContextDependencies();
         executionContext = prevExecutionContext;
         ReactSharedInternals.H = prevDispatcher;
@@ -14757,22 +14757,22 @@ var require_react_dom_client_development = __commonJS({
       function workLoopSync() {
         for (; null !== workInProgress; ) performUnitOfWork(workInProgress);
       }
-      function renderRootConcurrent(root3, lanes) {
+      function renderRootConcurrent(root2, lanes) {
         var prevExecutionContext = executionContext;
         executionContext |= RenderContext;
         var prevDispatcher = pushDispatcher(), prevAsyncDispatcher = pushAsyncDispatcher();
-        if (workInProgressRoot !== root3 || workInProgressRootRenderLanes !== lanes) {
+        if (workInProgressRoot !== root2 || workInProgressRootRenderLanes !== lanes) {
           if (isDevToolsPresent) {
-            var memoizedUpdaters = root3.memoizedUpdaters;
-            0 < memoizedUpdaters.size && (restorePendingUpdaters(root3, workInProgressRootRenderLanes), memoizedUpdaters.clear());
-            movePendingFibersToMemoized(root3, lanes);
+            var memoizedUpdaters = root2.memoizedUpdaters;
+            0 < memoizedUpdaters.size && (restorePendingUpdaters(root2, workInProgressRootRenderLanes), memoizedUpdaters.clear());
+            movePendingFibersToMemoized(root2, lanes);
           }
           workInProgressTransitions = null;
           workInProgressRootRenderTargetTime = now$1() + RENDER_TIMEOUT_MS;
-          prepareFreshStack(root3, lanes);
+          prepareFreshStack(root2, lanes);
         } else
           workInProgressRootIsPrerendering = checkIfRootIsPrerendering(
-            root3,
+            root2,
             lanes
           );
         a: do
@@ -14783,7 +14783,7 @@ var require_react_dom_client_development = __commonJS({
                   workInProgressSuspendedReason = NotSuspended;
                   workInProgressThrownValue = null;
                   throwAndUnwindWorkLoop(
-                    root3,
+                    root2,
                     lanes,
                     memoizedUpdaters,
                     SuspendedOnError
@@ -14798,8 +14798,8 @@ var require_react_dom_client_development = __commonJS({
                     break;
                   }
                   lanes = function() {
-                    workInProgressSuspendedReason !== SuspendedOnData && workInProgressSuspendedReason !== SuspendedOnAction || workInProgressRoot !== root3 || (workInProgressSuspendedReason = SuspendedAndReadyToContinue);
-                    ensureRootIsScheduled(root3);
+                    workInProgressSuspendedReason !== SuspendedOnData && workInProgressSuspendedReason !== SuspendedOnAction || workInProgressRoot !== root2 || (workInProgressSuspendedReason = SuspendedAndReadyToContinue);
+                    ensureRootIsScheduled(root2);
                   };
                   memoizedUpdaters.then(lanes, lanes);
                   break a;
@@ -14811,7 +14811,7 @@ var require_react_dom_client_development = __commonJS({
                   break a;
                 case SuspendedAndReadyToContinue:
                   isThenableResolved(memoizedUpdaters) ? (workInProgressSuspendedReason = NotSuspended, workInProgressThrownValue = null, replaySuspendedUnitOfWork(lanes)) : (workInProgressSuspendedReason = NotSuspended, workInProgressThrownValue = null, throwAndUnwindWorkLoop(
-                    root3,
+                    root2,
                     lanes,
                     memoizedUpdaters,
                     SuspendedAndReadyToContinue
@@ -14845,7 +14845,7 @@ var require_react_dom_client_development = __commonJS({
                   workInProgressSuspendedReason = NotSuspended;
                   workInProgressThrownValue = null;
                   throwAndUnwindWorkLoop(
-                    root3,
+                    root2,
                     lanes,
                     memoizedUpdaters,
                     SuspendedOnInstanceAndReadyToContinue
@@ -14855,7 +14855,7 @@ var require_react_dom_client_development = __commonJS({
                   workInProgressSuspendedReason = NotSuspended;
                   workInProgressThrownValue = null;
                   throwAndUnwindWorkLoop(
-                    root3,
+                    root2,
                     lanes,
                     memoizedUpdaters,
                     SuspendedOnDeprecatedThrowPromise
@@ -14873,7 +14873,7 @@ var require_react_dom_client_development = __commonJS({
             null !== ReactSharedInternals.actQueue ? workLoopSync() : workLoopConcurrentByScheduler();
             break;
           } catch (thrownValue$10) {
-            handleThrow(root3, thrownValue$10);
+            handleThrow(root2, thrownValue$10);
           }
         while (1);
         resetContextDependencies();
@@ -14948,7 +14948,7 @@ var require_react_dom_client_development = __commonJS({
         isProfilingMode && stopProfilerTimerIfRunningAndRecordDuration(unitOfWork);
         return current2;
       }
-      function throwAndUnwindWorkLoop(root3, unitOfWork, thrownValue, suspendedReason) {
+      function throwAndUnwindWorkLoop(root2, unitOfWork, thrownValue, suspendedReason) {
         resetContextDependencies();
         resetHooksOnUnwind(unitOfWork);
         thenableState$1 = null;
@@ -14956,7 +14956,7 @@ var require_react_dom_client_development = __commonJS({
         var returnFiber = unitOfWork.return;
         try {
           if (throwException(
-            root3,
+            root2,
             returnFiber,
             unitOfWork,
             thrownValue,
@@ -14964,8 +14964,8 @@ var require_react_dom_client_development = __commonJS({
           )) {
             workInProgressRootExitStatus = RootFatalErrored;
             logUncaughtError(
-              root3,
-              createCapturedValueAtFiber(thrownValue, root3.current)
+              root2,
+              createCapturedValueAtFiber(thrownValue, root2.current)
             );
             workInProgress = null;
             return;
@@ -14974,19 +14974,19 @@ var require_react_dom_client_development = __commonJS({
           if (null !== returnFiber) throw workInProgress = returnFiber, error;
           workInProgressRootExitStatus = RootFatalErrored;
           logUncaughtError(
-            root3,
-            createCapturedValueAtFiber(thrownValue, root3.current)
+            root2,
+            createCapturedValueAtFiber(thrownValue, root2.current)
           );
           workInProgress = null;
           return;
         }
         if (unitOfWork.flags & 32768) {
-          if (isHydrating || suspendedReason === SuspendedOnError) root3 = true;
+          if (isHydrating || suspendedReason === SuspendedOnError) root2 = true;
           else if (workInProgressRootIsPrerendering || 0 !== (workInProgressRootRenderLanes & 536870912))
-            root3 = false;
-          else if (workInProgressRootDidSkipSuspendedSiblings = root3 = true, suspendedReason === SuspendedOnData || suspendedReason === SuspendedOnAction || suspendedReason === SuspendedOnImmediate || suspendedReason === SuspendedOnDeprecatedThrowPromise)
+            root2 = false;
+          else if (workInProgressRootDidSkipSuspendedSiblings = root2 = true, suspendedReason === SuspendedOnData || suspendedReason === SuspendedOnAction || suspendedReason === SuspendedOnImmediate || suspendedReason === SuspendedOnDeprecatedThrowPromise)
             suspendedReason = suspenseHandlerStackCursor.current, null !== suspendedReason && 13 === suspendedReason.tag && (suspendedReason.flags |= 16384);
-          unwindUnitOfWork(unitOfWork, root3);
+          unwindUnitOfWork(unitOfWork, root2);
         } else completeUnitOfWork(unitOfWork);
       }
       function completeUnitOfWork(unitOfWork) {
@@ -15049,8 +15049,8 @@ var require_react_dom_client_development = __commonJS({
         workInProgressRootExitStatus = RootSuspendedAtTheShell;
         workInProgress = null;
       }
-      function completeRoot(root3, finishedWork, lanes, recoverableErrors, transitions, didIncludeRenderPhaseUpdate, spawnedLane, updatedLanes, suspendedRetryLanes, didSkipSuspendedSiblings, exitStatus, suspendedState, suspendedCommitReason, completedRenderStartTime, completedRenderEndTime) {
-        root3.cancelPendingCommit = null;
+      function completeRoot(root2, finishedWork, lanes, recoverableErrors, transitions, didIncludeRenderPhaseUpdate, spawnedLane, updatedLanes, suspendedRetryLanes, didSkipSuspendedSiblings, exitStatus, suspendedState, suspendedCommitReason, completedRenderStartTime, completedRenderEndTime) {
+        root2.cancelPendingCommit = null;
         do
           flushPendingEffects();
         while (pendingEffectsStatus !== NO_PENDING_EFFECTS);
@@ -15121,13 +15121,13 @@ var require_react_dom_client_development = __commonJS({
           0 === lanes && console.error(
             "finishedLanes should not be empty during a commit. This is a bug in React."
           );
-          if (finishedWork === root3.current)
+          if (finishedWork === root2.current)
             throw Error(
               "Cannot commit the same tree as before. This error is likely caused by a bug in React. Please file an issue."
             );
-          root3 === workInProgressRoot && (workInProgress = workInProgressRoot = null, workInProgressRootRenderLanes = 0);
+          root2 === workInProgressRoot && (workInProgress = workInProgressRoot = null, workInProgressRootRenderLanes = 0);
           pendingFinishedWork = finishedWork;
-          pendingEffectsRoot = root3;
+          pendingEffectsRoot = root2;
           pendingEffectsLanes = lanes;
           pendingPassiveTransitions = transitions;
           pendingRecoverableErrors = recoverableErrors;
@@ -15136,7 +15136,7 @@ var require_react_dom_client_development = __commonJS({
           pendingDelayedCommitReason = IMMEDIATE_COMMIT;
           pendingSuspendedViewTransitionReason = null;
           commitRoot(
-            root3,
+            root2,
             finishedWork,
             lanes,
             spawnedLane,
@@ -15148,12 +15148,12 @@ var require_react_dom_client_development = __commonJS({
           );
         }
       }
-      function commitRoot(root3, finishedWork, lanes, spawnedLane, updatedLanes, suspendedRetryLanes, suspendedState, suspendedCommitReason, completedRenderEndTime) {
+      function commitRoot(root2, finishedWork, lanes, spawnedLane, updatedLanes, suspendedRetryLanes, suspendedState, suspendedCommitReason, completedRenderEndTime) {
         var remainingLanes = finishedWork.lanes | finishedWork.childLanes;
         pendingEffectsRemainingLanes = remainingLanes;
         remainingLanes |= concurrentlyUpdatedLanes;
         markRootFinished(
-          root3,
+          root2,
           lanes,
           remainingLanes,
           spawnedLane,
@@ -15161,13 +15161,13 @@ var require_react_dom_client_development = __commonJS({
           suspendedRetryLanes
         );
         pendingViewTransitionEvents = null;
-        (lanes & 335544064) === lanes ? (pendingTransitionTypes = claimQueuedTransitionTypes(root3), spawnedLane = 10262) : (pendingTransitionTypes = null, spawnedLane = 10256);
-        0 !== finishedWork.actualDuration || 0 !== (finishedWork.subtreeFlags & spawnedLane) || 0 !== (finishedWork.flags & spawnedLane) ? (root3.callbackNode = null, root3.callbackPriority = 0, scheduleCallback$1(NormalPriority$1, function() {
+        (lanes & 335544064) === lanes ? (pendingTransitionTypes = claimQueuedTransitionTypes(root2), spawnedLane = 10262) : (pendingTransitionTypes = null, spawnedLane = 10256);
+        0 !== finishedWork.actualDuration || 0 !== (finishedWork.subtreeFlags & spawnedLane) || 0 !== (finishedWork.flags & spawnedLane) ? (root2.callbackNode = null, root2.callbackPriority = 0, scheduleCallback$1(NormalPriority$1, function() {
           schedulerEvent = window.event;
           pendingDelayedCommitReason === IMMEDIATE_COMMIT && (pendingDelayedCommitReason = DELAYED_PASSIVE_COMMIT);
           flushPassiveEffects();
           return null;
-        })) : (root3.callbackNode = null, root3.callbackPriority = 0);
+        })) : (root2.callbackNode = null, root2.callbackPriority = 0);
         commitErrors = null;
         commitStartTime = now();
         null !== suspendedCommitReason && logSuspendedCommitPhase(
@@ -15186,7 +15186,7 @@ var require_react_dom_client_development = __commonJS({
           spawnedLane = executionContext;
           executionContext |= CommitContext;
           try {
-            commitBeforeMutationEffects(root3, finishedWork, lanes);
+            commitBeforeMutationEffects(root2, finishedWork, lanes);
           } finally {
             executionContext = spawnedLane, ReactDOMSharedInternals.p = completedRenderEndTime, ReactSharedInternals.T = suspendedCommitReason;
           }
@@ -15194,7 +15194,7 @@ var require_react_dom_client_development = __commonJS({
         pendingEffectsStatus = PENDING_MUTATION_PHASE;
         shouldStartViewTransition ? (animatingLanes |= lanes, animatingTask = null, pendingViewTransition = startViewTransition(
           suspendedState,
-          root3.containerInfo,
+          root2.containerInfo,
           pendingTransitionTypes,
           flushMutationEffects,
           flushLayoutEffects,
@@ -15242,7 +15242,7 @@ var require_react_dom_client_development = __commonJS({
       function flushMutationEffects() {
         if (pendingEffectsStatus === PENDING_MUTATION_PHASE) {
           pendingEffectsStatus = NO_PENDING_EFFECTS;
-          var root3 = pendingEffectsRoot, finishedWork = pendingFinishedWork, lanes = pendingEffectsLanes, rootMutationHasEffect = 0 !== (finishedWork.flags & 13878);
+          var root2 = pendingEffectsRoot, finishedWork = pendingFinishedWork, lanes = pendingEffectsLanes, rootMutationHasEffect = 0 !== (finishedWork.flags & 13878);
           if (0 !== (finishedWork.subtreeFlags & 13878) || rootMutationHasEffect) {
             rootMutationHasEffect = ReactSharedInternals.T;
             ReactSharedInternals.T = null;
@@ -15252,13 +15252,13 @@ var require_react_dom_client_development = __commonJS({
             executionContext |= CommitContext;
             try {
               inProgressLanes = lanes;
-              inProgressRoot = root3;
+              inProgressRoot = root2;
               inUpdateViewTransition = rootViewTransitionAffected = false;
               resetComponentEffectTimers();
-              commitMutationEffectsOnFiber(finishedWork, root3, lanes);
+              commitMutationEffectsOnFiber(finishedWork, root2, lanes);
               inProgressRoot = inProgressLanes = null;
               lanes = selectionInformation;
-              var curFocusedElem = getActiveElementDeep(root3.containerInfo), priorFocusedElem = lanes.focusedElem, priorSelectionRange = lanes.selectionRange;
+              var curFocusedElem = getActiveElementDeep(root2.containerInfo), priorFocusedElem = lanes.focusedElem, priorSelectionRange = lanes.selectionRange;
               if (curFocusedElem !== priorFocusedElem && priorFocusedElem && priorFocusedElem.ownerDocument && containsNode(
                 priorFocusedElem.ownerDocument.documentElement,
                 priorFocusedElem
@@ -15315,7 +15315,7 @@ var require_react_dom_client_development = __commonJS({
               executionContext = prevExecutionContext, ReactDOMSharedInternals.p = previousPriority, ReactSharedInternals.T = rootMutationHasEffect;
             }
           }
-          root3.current = finishedWork;
+          root2.current = finishedWork;
           pendingEffectsStatus = PENDING_LAYOUT_PHASE;
         }
       }
@@ -15501,8 +15501,8 @@ var require_react_dom_client_development = __commonJS({
         });
         return componentStack;
       }
-      function releaseRootPooledCache(root3, remainingLanes) {
-        0 === (root3.pooledCacheLanes &= remainingLanes) && (remainingLanes = root3.pooledCache, null != remainingLanes && (root3.pooledCache = null, releaseCache(remainingLanes)));
+      function releaseRootPooledCache(root2, remainingLanes) {
+        0 === (root2.pooledCacheLanes &= remainingLanes) && (remainingLanes = root2.pooledCache, null != remainingLanes && (root2.pooledCache = null, releaseCache(remainingLanes)));
       }
       function flushPendingEffects() {
         null !== pendingViewTransition && (pendingViewTransition.skipTransition(), didWarnAboutInterruptedViewTransitions || (didWarnAboutInterruptedViewTransitions = true, console.warn(
@@ -15515,7 +15515,7 @@ var require_react_dom_client_development = __commonJS({
       }
       function flushPassiveEffects() {
         if (pendingEffectsStatus !== PENDING_PASSIVE_PHASE) return false;
-        var root3 = pendingEffectsRoot, remainingLanes = pendingEffectsRemainingLanes;
+        var root2 = pendingEffectsRoot, remainingLanes = pendingEffectsRemainingLanes;
         pendingEffectsRemainingLanes = 0;
         var renderPriority = lanesToEventPriority(pendingEffectsLanes), priority = 0 === DefaultEventPriority || DefaultEventPriority > renderPriority ? DefaultEventPriority : renderPriority;
         renderPriority = ReactSharedInternals.T;
@@ -15627,7 +15627,7 @@ var require_react_dom_client_development = __commonJS({
           stateNode.passiveEffectDuration = 0;
           return true;
         } finally {
-          ReactDOMSharedInternals.p = previousPriority, ReactSharedInternals.T = renderPriority, releaseRootPooledCache(root3, remainingLanes);
+          ReactDOMSharedInternals.p = previousPriority, ReactSharedInternals.T = renderPriority, releaseRootPooledCache(root2, remainingLanes);
         }
       }
       function captureCommitPhaseErrorOnRoot(rootFiber, sourceFiber, error) {
@@ -15675,27 +15675,27 @@ var require_react_dom_client_development = __commonJS({
           );
         }
       }
-      function attachPingListener(root3, wakeable, lanes) {
-        var pingCache = root3.pingCache;
+      function attachPingListener(root2, wakeable, lanes) {
+        var pingCache = root2.pingCache;
         if (null === pingCache) {
-          pingCache = root3.pingCache = new PossiblyWeakMap();
+          pingCache = root2.pingCache = new PossiblyWeakMap();
           var threadIDs = /* @__PURE__ */ new Set();
           pingCache.set(wakeable, threadIDs);
         } else
           threadIDs = pingCache.get(wakeable), void 0 === threadIDs && (threadIDs = /* @__PURE__ */ new Set(), pingCache.set(wakeable, threadIDs));
-        threadIDs.has(lanes) || (workInProgressRootDidAttachPingListener = true, threadIDs.add(lanes), pingCache = pingSuspendedRoot.bind(null, root3, wakeable, lanes), isDevToolsPresent && restorePendingUpdaters(root3, lanes), wakeable.then(pingCache, pingCache));
+        threadIDs.has(lanes) || (workInProgressRootDidAttachPingListener = true, threadIDs.add(lanes), pingCache = pingSuspendedRoot.bind(null, root2, wakeable, lanes), isDevToolsPresent && restorePendingUpdaters(root2, lanes), wakeable.then(pingCache, pingCache));
       }
-      function pingSuspendedRoot(root3, wakeable, pingedLanes) {
-        var pingCache = root3.pingCache;
+      function pingSuspendedRoot(root2, wakeable, pingedLanes) {
+        var pingCache = root2.pingCache;
         null !== pingCache && pingCache.delete(wakeable);
-        root3.pingedLanes |= root3.suspendedLanes & pingedLanes;
-        root3.warmLanes &= ~pingedLanes;
+        root2.pingedLanes |= root2.suspendedLanes & pingedLanes;
+        root2.warmLanes &= ~pingedLanes;
         0 !== (pingedLanes & 127) ? 0 > blockingUpdateTime && (blockingClampTime = blockingUpdateTime = now(), blockingUpdateTask = createTask("Promise Resolved"), blockingUpdateType = PINGED_UPDATE) : 0 !== (pingedLanes & 4194048) && 0 > transitionUpdateTime && (transitionClampTime = transitionUpdateTime = now(), transitionUpdateTask = createTask("Promise Resolved"), transitionUpdateType = PINGED_UPDATE);
         isConcurrentActEnvironment() && null === ReactSharedInternals.actQueue && console.error(
           "A suspended resource finished loading inside a test, but the event was not wrapped in act(...).\n\nWhen testing, code that resolves suspended data should be wrapped into act(...):\n\nact(() => {\n  /* finish loading suspended data */\n});\n/* assert on the output */\n\nThis ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act"
         );
-        workInProgressRoot === root3 && (workInProgressRootRenderLanes & pingedLanes) === pingedLanes && (workInProgressRootExitStatus === RootSuspendedWithDelay || workInProgressRootExitStatus === RootSuspended && (workInProgressRootRenderLanes & 62914560) === workInProgressRootRenderLanes && now$1() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS ? (executionContext & RenderContext) === NoContext ? prepareFreshStack(root3, 0) : workInProgressRootPingedLanes |= pingedLanes : workInProgressRootPingedLanes |= pingedLanes, workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes && (workInProgressSuspendedRetryLanes = 0));
-        ensureRootIsScheduled(root3);
+        workInProgressRoot === root2 && (workInProgressRootRenderLanes & pingedLanes) === pingedLanes && (workInProgressRootExitStatus === RootSuspendedWithDelay || workInProgressRootExitStatus === RootSuspended && (workInProgressRootRenderLanes & 62914560) === workInProgressRootRenderLanes && now$1() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS ? (executionContext & RenderContext) === NoContext ? prepareFreshStack(root2, 0) : workInProgressRootPingedLanes |= pingedLanes : workInProgressRootPingedLanes |= pingedLanes, workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes && (workInProgressSuspendedRetryLanes = 0));
+        ensureRootIsScheduled(root2);
       }
       function retryTimedOutBoundary(boundaryFiber, retryLane) {
         0 === retryLane && (retryLane = claimNextRetryLane());
@@ -15733,51 +15733,51 @@ var require_react_dom_client_development = __commonJS({
       function recursivelyTraverseAndDoubleInvokeEffectsInDEV(root$jscomp$0, parentFiber, isInStrictMode) {
         if (0 !== (parentFiber.subtreeFlags & 134225920))
           for (parentFiber = parentFiber.child; null !== parentFiber; ) {
-            var root3 = root$jscomp$0, fiber = parentFiber, isStrictModeFiber = fiber.type === REACT_STRICT_MODE_TYPE;
+            var root2 = root$jscomp$0, fiber = parentFiber, isStrictModeFiber = fiber.type === REACT_STRICT_MODE_TYPE;
             isStrictModeFiber = isInStrictMode || isStrictModeFiber;
             22 !== fiber.tag ? fiber.flags & 134217728 ? isStrictModeFiber && runWithFiberInDEV(
               fiber,
               doubleInvokeEffectsOnFiber,
-              root3,
+              root2,
               fiber
             ) : recursivelyTraverseAndDoubleInvokeEffectsInDEV(
-              root3,
+              root2,
               fiber,
               isStrictModeFiber
             ) : null === fiber.memoizedState && (isStrictModeFiber && fiber.flags & 134225920 ? runWithFiberInDEV(
               fiber,
               doubleInvokeEffectsOnFiber,
-              root3,
+              root2,
               fiber
             ) : fiber.subtreeFlags & 134217728 && runWithFiberInDEV(
               fiber,
               recursivelyTraverseAndDoubleInvokeEffectsInDEV,
-              root3,
+              root2,
               fiber,
               isStrictModeFiber
             ));
             parentFiber = parentFiber.sibling;
           }
       }
-      function doubleInvokeEffectsOnFiber(root3, fiber) {
+      function doubleInvokeEffectsOnFiber(root2, fiber) {
         setIsStrictModeForDevtools(true);
         try {
           disappearLayoutEffects(fiber, NoLayoutEffectTraversalFlags), disconnectPassiveEffect(fiber), reappearLayoutEffects(
-            root3,
+            root2,
             fiber.alternate,
             fiber,
             NoLayoutEffectTraversalFlags
-          ), reconnectPassiveEffects(root3, fiber, 0, null, false, 0);
+          ), reconnectPassiveEffects(root2, fiber, 0, null, false, 0);
         } finally {
           setIsStrictModeForDevtools(false);
         }
       }
-      function commitDoubleInvokeEffectsInDEV(root3) {
+      function commitDoubleInvokeEffectsInDEV(root2) {
         var doubleInvokeEffects = true;
-        root3.current.mode & (StrictLegacyMode | StrictEffectsMode) || (doubleInvokeEffects = false);
+        root2.current.mode & (StrictLegacyMode | StrictEffectsMode) || (doubleInvokeEffects = false);
         recursivelyTraverseAndDoubleInvokeEffectsInDEV(
-          root3,
-          root3.current,
+          root2,
+          root2.current,
           doubleInvokeEffects
         );
       }
@@ -15798,9 +15798,9 @@ var require_react_dom_client_development = __commonJS({
           }
         }
       }
-      function restorePendingUpdaters(root3, lanes) {
-        isDevToolsPresent && root3.memoizedUpdaters.forEach(function(schedulingFiber) {
-          addFiberToLanesMap(root3, schedulingFiber, lanes);
+      function restorePendingUpdaters(root2, lanes) {
+        isDevToolsPresent && root2.memoizedUpdaters.forEach(function(schedulingFiber) {
+          addFiberToLanesMap(root2, schedulingFiber, lanes);
         });
       }
       function scheduleCallback$1(priorityLevel, callback) {
@@ -15815,8 +15815,8 @@ var require_react_dom_client_development = __commonJS({
           );
         });
       }
-      function ensureRootIsScheduled(root3) {
-        root3 !== lastScheduledRoot && null === root3.next && (null === lastScheduledRoot ? firstScheduledRoot = lastScheduledRoot = root3 : lastScheduledRoot = lastScheduledRoot.next = root3);
+      function ensureRootIsScheduled(root2) {
+        root2 !== lastScheduledRoot && null === root2.next && (null === lastScheduledRoot ? firstScheduledRoot = lastScheduledRoot = root2 : lastScheduledRoot = lastScheduledRoot.next = root2);
         mightHavePendingSyncWork = true;
         null !== ReactSharedInternals.actQueue ? didScheduleMicrotask_act || (didScheduleMicrotask_act = true, scheduleImmediateRootScheduleTask()) : didScheduleMicrotask || (didScheduleMicrotask = true, scheduleImmediateRootScheduleTask());
       }
@@ -15825,25 +15825,25 @@ var require_react_dom_client_development = __commonJS({
           isFlushingWork = true;
           do {
             var didPerformSomeWork = false;
-            for (var root3 = firstScheduledRoot; null !== root3; ) {
+            for (var root2 = firstScheduledRoot; null !== root2; ) {
               if (!onlyLegacy)
                 if (0 !== syncTransitionLanes) {
-                  var pendingLanes = root3.pendingLanes;
+                  var pendingLanes = root2.pendingLanes;
                   if (0 === pendingLanes) var nextLanes = 0;
                   else {
-                    var suspendedLanes = root3.suspendedLanes, pingedLanes = root3.pingedLanes;
+                    var suspendedLanes = root2.suspendedLanes, pingedLanes = root2.pingedLanes;
                     nextLanes = (1 << 31 - clz32(42 | syncTransitionLanes) + 1) - 1;
                     nextLanes &= pendingLanes & ~(suspendedLanes & ~pingedLanes);
                     nextLanes = nextLanes & 201326741 ? nextLanes & 201326741 | 1 : nextLanes ? nextLanes | 2 : 0;
                   }
-                  0 !== nextLanes && (didPerformSomeWork = true, performSyncWorkOnRoot(root3, nextLanes));
+                  0 !== nextLanes && (didPerformSomeWork = true, performSyncWorkOnRoot(root2, nextLanes));
                 } else
                   nextLanes = workInProgressRootRenderLanes, nextLanes = getNextLanes(
-                    root3,
-                    root3 === workInProgressRoot ? nextLanes : 0,
-                    null !== root3.cancelPendingCommit || root3.timeoutHandle !== noTimeout
-                  ), 0 === (nextLanes & 3) || checkIfRootIsPrerendering(root3, nextLanes) || (didPerformSomeWork = true, performSyncWorkOnRoot(root3, nextLanes));
-              root3 = root3.next;
+                    root2,
+                    root2 === workInProgressRoot ? nextLanes : 0,
+                    null !== root2.cancelPendingCommit || root2.timeoutHandle !== noTimeout
+                  ), 0 === (nextLanes & 3) || checkIfRootIsPrerendering(root2, nextLanes) || (didPerformSomeWork = true, performSyncWorkOnRoot(root2, nextLanes));
+              root2 = root2.next;
             }
           } while (didPerformSomeWork);
           isFlushingWork = false;
@@ -15857,39 +15857,39 @@ var require_react_dom_client_development = __commonJS({
         mightHavePendingSyncWork = didScheduleMicrotask_act = didScheduleMicrotask = false;
         var syncTransitionLanes = 0;
         0 !== currentEventTransitionLane && shouldAttemptEagerTransition() && (syncTransitionLanes = currentEventTransitionLane);
-        for (var currentTime = now$1(), prev = null, root3 = firstScheduledRoot; null !== root3; ) {
-          var next = root3.next, nextLanes = scheduleTaskForRootDuringMicrotask(root3, currentTime);
+        for (var currentTime = now$1(), prev = null, root2 = firstScheduledRoot; null !== root2; ) {
+          var next = root2.next, nextLanes = scheduleTaskForRootDuringMicrotask(root2, currentTime);
           if (0 === nextLanes)
-            root3.next = null, null === prev ? firstScheduledRoot = next : prev.next = next, null === next && (lastScheduledRoot = prev);
-          else if (prev = root3, 0 !== syncTransitionLanes || 0 !== (nextLanes & 3))
+            root2.next = null, null === prev ? firstScheduledRoot = next : prev.next = next, null === next && (lastScheduledRoot = prev);
+          else if (prev = root2, 0 !== syncTransitionLanes || 0 !== (nextLanes & 3))
             mightHavePendingSyncWork = true;
-          root3 = next;
+          root2 = next;
         }
         pendingEffectsStatus !== NO_PENDING_EFFECTS && pendingEffectsStatus !== PENDING_PASSIVE_PHASE || flushSyncWorkAcrossRoots_impl(syncTransitionLanes, false);
         0 !== currentEventTransitionLane && (currentEventTransitionLane = 0);
       }
-      function scheduleTaskForRootDuringMicrotask(root3, currentTime) {
-        for (var suspendedLanes = root3.suspendedLanes, pingedLanes = root3.pingedLanes, expirationTimes = root3.expirationTimes, lanes = root3.pendingLanes & -62914561; 0 < lanes; ) {
+      function scheduleTaskForRootDuringMicrotask(root2, currentTime) {
+        for (var suspendedLanes = root2.suspendedLanes, pingedLanes = root2.pingedLanes, expirationTimes = root2.expirationTimes, lanes = root2.pendingLanes & -62914561; 0 < lanes; ) {
           var index = 31 - clz32(lanes), lane = 1 << index, expirationTime = expirationTimes[index];
           if (-1 === expirationTime) {
             if (0 === (lane & suspendedLanes) || 0 !== (lane & pingedLanes))
               expirationTimes[index] = computeExpirationTime(lane, currentTime);
-          } else expirationTime <= currentTime && (root3.expiredLanes |= lane);
+          } else expirationTime <= currentTime && (root2.expiredLanes |= lane);
           lanes &= ~lane;
         }
         currentTime = workInProgressRoot;
         suspendedLanes = workInProgressRootRenderLanes;
         suspendedLanes = getNextLanes(
-          root3,
-          root3 === currentTime ? suspendedLanes : 0,
-          null !== root3.cancelPendingCommit || root3.timeoutHandle !== noTimeout
+          root2,
+          root2 === currentTime ? suspendedLanes : 0,
+          null !== root2.cancelPendingCommit || root2.timeoutHandle !== noTimeout
         );
-        pingedLanes = root3.callbackNode;
-        if (0 === suspendedLanes || root3 === currentTime && (workInProgressSuspendedReason === SuspendedOnData || workInProgressSuspendedReason === SuspendedOnAction) || null !== root3.cancelPendingCommit)
-          return null !== pingedLanes && cancelCallback(pingedLanes), root3.callbackNode = null, root3.callbackPriority = 0;
-        if (0 === (suspendedLanes & 3) || checkIfRootIsPrerendering(root3, suspendedLanes)) {
+        pingedLanes = root2.callbackNode;
+        if (0 === suspendedLanes || root2 === currentTime && (workInProgressSuspendedReason === SuspendedOnData || workInProgressSuspendedReason === SuspendedOnAction) || null !== root2.cancelPendingCommit)
+          return null !== pingedLanes && cancelCallback(pingedLanes), root2.callbackNode = null, root2.callbackPriority = 0;
+        if (0 === (suspendedLanes & 3) || checkIfRootIsPrerendering(root2, suspendedLanes)) {
           currentTime = suspendedLanes & -suspendedLanes;
-          if (currentTime !== root3.callbackPriority || null !== ReactSharedInternals.actQueue && pingedLanes !== fakeActCallbackNode)
+          if (currentTime !== root2.callbackPriority || null !== ReactSharedInternals.actQueue && pingedLanes !== fakeActCallbackNode)
             cancelCallback(pingedLanes);
           else return currentTime;
           switch (lanesToEventPriority(suspendedLanes)) {
@@ -15906,46 +15906,46 @@ var require_react_dom_client_development = __commonJS({
             default:
               suspendedLanes = NormalPriority$1;
           }
-          pingedLanes = performWorkOnRootViaSchedulerTask.bind(null, root3);
+          pingedLanes = performWorkOnRootViaSchedulerTask.bind(null, root2);
           null !== ReactSharedInternals.actQueue ? (ReactSharedInternals.actQueue.push(pingedLanes), suspendedLanes = fakeActCallbackNode) : suspendedLanes = scheduleCallback$3(suspendedLanes, pingedLanes);
-          root3.callbackPriority = currentTime;
-          root3.callbackNode = suspendedLanes;
+          root2.callbackPriority = currentTime;
+          root2.callbackNode = suspendedLanes;
           return currentTime;
         }
         null !== pingedLanes && cancelCallback(pingedLanes);
-        root3.callbackPriority = 2;
-        root3.callbackNode = null;
+        root2.callbackPriority = 2;
+        root2.callbackNode = null;
         return 2;
       }
-      function performWorkOnRootViaSchedulerTask(root3, didTimeout) {
+      function performWorkOnRootViaSchedulerTask(root2, didTimeout) {
         nestedUpdateScheduled = currentUpdateIsNested = false;
         schedulerEvent = window.event;
         if (pendingEffectsStatus !== NO_PENDING_EFFECTS && pendingEffectsStatus !== PENDING_PASSIVE_PHASE)
-          return root3.callbackNode = null, root3.callbackPriority = 0, null;
-        var originalCallbackNode = root3.callbackNode;
+          return root2.callbackNode = null, root2.callbackPriority = 0, null;
+        var originalCallbackNode = root2.callbackNode;
         pendingDelayedCommitReason === IMMEDIATE_COMMIT && (pendingDelayedCommitReason = DELAYED_PASSIVE_COMMIT);
-        if (flushPendingEffects() && root3.callbackNode !== originalCallbackNode)
+        if (flushPendingEffects() && root2.callbackNode !== originalCallbackNode)
           return null;
         var workInProgressRootRenderLanes$jscomp$0 = workInProgressRootRenderLanes;
         workInProgressRootRenderLanes$jscomp$0 = getNextLanes(
-          root3,
-          root3 === workInProgressRoot ? workInProgressRootRenderLanes$jscomp$0 : 0,
-          null !== root3.cancelPendingCommit || root3.timeoutHandle !== noTimeout
+          root2,
+          root2 === workInProgressRoot ? workInProgressRootRenderLanes$jscomp$0 : 0,
+          null !== root2.cancelPendingCommit || root2.timeoutHandle !== noTimeout
         );
         if (0 === workInProgressRootRenderLanes$jscomp$0) return null;
         performWorkOnRoot(
-          root3,
+          root2,
           workInProgressRootRenderLanes$jscomp$0,
           didTimeout
         );
-        scheduleTaskForRootDuringMicrotask(root3, now$1());
-        return null != root3.callbackNode && root3.callbackNode === originalCallbackNode ? performWorkOnRootViaSchedulerTask.bind(null, root3) : null;
+        scheduleTaskForRootDuringMicrotask(root2, now$1());
+        return null != root2.callbackNode && root2.callbackNode === originalCallbackNode ? performWorkOnRootViaSchedulerTask.bind(null, root2) : null;
       }
-      function performSyncWorkOnRoot(root3, lanes) {
+      function performSyncWorkOnRoot(root2, lanes) {
         if (flushPendingEffects()) return null;
         currentUpdateIsNested = nestedUpdateScheduled;
         nestedUpdateScheduled = false;
-        performWorkOnRoot(root3, lanes, true);
+        performWorkOnRoot(root2, lanes, true);
       }
       function cancelCallback(callbackNode) {
         callbackNode !== fakeActCallbackNode && null !== callbackNode && cancelCallback$1(callbackNode);
@@ -16429,7 +16429,7 @@ var require_react_dom_client_development = __commonJS({
               }
             else
               isComposing ? isFallbackCompositionEnd(domEventName, nativeEvent) && (eventType = "onCompositionEnd") : "keydown" === domEventName && nativeEvent.keyCode === START_KEYCODE && (eventType = "onCompositionStart");
-            eventType && (useFallbackCompositionData && "ko" !== nativeEvent.locale && (isComposing || "onCompositionStart" !== eventType ? "onCompositionEnd" === eventType && isComposing && (fallbackData = getData()) : (root2 = nativeEventTarget, startText = "value" in root2 ? root2.value : root2.textContent, isComposing = true)), handleEventFunc = accumulateTwoPhaseListeners(
+            eventType && (useFallbackCompositionData && "ko" !== nativeEvent.locale && (isComposing || "onCompositionStart" !== eventType ? "onCompositionEnd" === eventType && isComposing && (fallbackData = getData()) : (root = nativeEventTarget, startText = "value" in root ? root.value : root.textContent, isComposing = true)), handleEventFunc = accumulateTwoPhaseListeners(
               targetInst,
               eventType
             ), 0 < handleEventFunc.length && (eventType = new SyntheticCompositionEvent(
@@ -19346,15 +19346,15 @@ var require_react_dom_client_development = __commonJS({
           "stylesheet" === resource.type && (resource.state.loading & Inserted) === NotLoaded && (instance = resource.instance, resource.state.loading |= Inserted, insertStylesheet(instance, props.precedence, hoistableRoot));
         return resource.instance;
       }
-      function insertStylesheet(instance, precedence, root3) {
-        for (var nodes = root3.querySelectorAll(
+      function insertStylesheet(instance, precedence, root2) {
+        for (var nodes = root2.querySelectorAll(
           'link[rel="stylesheet"][data-precedence],style[data-precedence]'
         ), last = nodes.length ? nodes[nodes.length - 1] : null, prior = last, i = 0; i < nodes.length; i++) {
           var node = nodes[i];
           if (node.dataset.precedence === precedence) prior = node;
           else if (prior !== last) break;
         }
-        prior ? prior.parentNode.insertBefore(instance, prior.nextSibling) : (precedence = 9 === root3.nodeType ? root3.head : root3, precedence.insertBefore(instance, precedence.firstChild));
+        prior ? prior.parentNode.insertBefore(instance, prior.nextSibling) : (precedence = 9 === root2.nodeType ? root2.head : root2, precedence.insertBefore(instance, precedence.firstChild));
       }
       function adoptPreloadPropsForStylesheet(stylesheetProps, preloadProps) {
         null == stylesheetProps.crossOrigin && (stylesheetProps.crossOrigin = preloadProps.crossOrigin);
@@ -19568,14 +19568,14 @@ var require_react_dom_client_development = __commonJS({
         state.stylesheets = null;
         null !== state.unsuspend && (state.count++, precedencesByRoot = /* @__PURE__ */ new Map(), resources.forEach(insertStylesheetIntoRoot, state), precedencesByRoot = null, onUnsuspend.call(state));
       }
-      function insertStylesheetIntoRoot(root3, resource) {
+      function insertStylesheetIntoRoot(root2, resource) {
         if (!(resource.state.loading & Inserted)) {
-          var precedences = precedencesByRoot.get(root3);
+          var precedences = precedencesByRoot.get(root2);
           if (precedences) var last = precedences.get(LAST_PRECEDENCE);
           else {
             precedences = /* @__PURE__ */ new Map();
-            precedencesByRoot.set(root3, precedences);
-            for (var nodes = root3.querySelectorAll(
+            precedencesByRoot.set(root2, precedences);
+            for (var nodes = root2.querySelectorAll(
               "link[data-precedence],style[data-precedence]"
             ), i = 0; i < nodes.length; i++) {
               var node = nodes[i];
@@ -19593,7 +19593,7 @@ var require_react_dom_client_development = __commonJS({
           last = onUnsuspend.bind(this);
           nodes.addEventListener("load", last);
           nodes.addEventListener("error", last);
-          i ? i.parentNode.insertBefore(nodes, i.nextSibling) : (root3 = 9 === root3.nodeType ? root3.head : root3, root3.insertBefore(nodes, root3.firstChild));
+          i ? i.parentNode.insertBefore(nodes, i.nextSibling) : (root2 = 9 === root2.nodeType ? root2.head : root2, root2.insertBefore(nodes, root2.firstChild));
           resource.state.loading |= Inserted;
         }
       }
@@ -19697,8 +19697,8 @@ var require_react_dom_client_development = __commonJS({
       }
       function attemptContinuousHydration(fiber) {
         if (13 === fiber.tag || 31 === fiber.tag) {
-          var root3 = enqueueConcurrentRenderForLane(fiber, 67108864);
-          null !== root3 && scheduleUpdateOnFiber(root3, fiber, 67108864);
+          var root2 = enqueueConcurrentRenderForLane(fiber, 67108864);
+          null !== root2 && scheduleUpdateOnFiber(root2, fiber, 67108864);
           markRetryLaneIfNotHydrated(fiber, 67108864);
         }
       }
@@ -19706,8 +19706,8 @@ var require_react_dom_client_development = __commonJS({
         if (13 === fiber.tag || 31 === fiber.tag) {
           var lane = requestUpdateLane(fiber);
           lane = getBumpedLaneForHydrationByLane(lane);
-          var root3 = enqueueConcurrentRenderForLane(fiber, lane);
-          null !== root3 && scheduleUpdateOnFiber(root3, fiber, lane);
+          var root2 = enqueueConcurrentRenderForLane(fiber, lane);
+          null !== root2 && scheduleUpdateOnFiber(root2, fiber, lane);
           markRetryLaneIfNotHydrated(fiber, lane);
         }
       }
@@ -19763,11 +19763,11 @@ var require_react_dom_client_development = __commonJS({
                     if (fiber.current.memoizedState.isDehydrated) {
                       var lanes = getHighestPriorityLanes(fiber.pendingLanes);
                       if (0 !== lanes) {
-                        var root3 = fiber;
-                        root3.pendingLanes |= 2;
-                        for (root3.entangledLanes |= 2; lanes; ) {
+                        var root2 = fiber;
+                        root2.pendingLanes |= 2;
+                        for (root2.entangledLanes |= 2; lanes; ) {
                           var lane = 1 << 31 - clz32(lanes);
-                          root3.entanglements[1] |= lane;
+                          root2.entanglements[1] |= lane;
                           lanes &= ~lane;
                         }
                         ensureRootIsScheduled(fiber);
@@ -19777,7 +19777,7 @@ var require_react_dom_client_development = __commonJS({
                     break;
                   case 31:
                   case 13:
-                    root3 = enqueueConcurrentRenderForLane(fiber, 2), null !== root3 && scheduleUpdateOnFiber(root3, fiber, 2), flushSyncWork$1(), markRetryLaneIfNotHydrated(fiber, 2);
+                    root2 = enqueueConcurrentRenderForLane(fiber, 2), null !== root2 && scheduleUpdateOnFiber(root2, fiber, 2), flushSyncWork$1(), markRetryLaneIfNotHydrated(fiber, 2);
                 }
               fiber = findInstanceBlockingEvent(nativeEvent);
               null === fiber && dispatchEventForPluginEventSystem(
@@ -21113,7 +21113,7 @@ var require_react_dom_client_development = __commonJS({
         } catch (e) {
           passiveBrowserEventsSupported = false;
         }
-      var root2 = null, startText = null, fallbackText = null, EventInterface = {
+      var root = null, startText = null, fallbackText = null, EventInterface = {
         eventPhase: 0,
         bubbles: 0,
         cancelable: 0,
@@ -21798,12 +21798,12 @@ var require_react_dom_client_development = __commonJS({
           mountHookTypesDev();
           return mountTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           mountHookTypesDev();
           return mountSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -21928,12 +21928,12 @@ var require_react_dom_client_development = __commonJS({
           updateHookTypesDev();
           return mountTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           updateHookTypesDev();
           return mountSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -22058,12 +22058,12 @@ var require_react_dom_client_development = __commonJS({
           updateHookTypesDev();
           return updateTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           updateHookTypesDev();
           return updateSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -22188,12 +22188,12 @@ var require_react_dom_client_development = __commonJS({
           updateHookTypesDev();
           return rerenderTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           updateHookTypesDev();
           return updateSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -22335,13 +22335,13 @@ var require_react_dom_client_development = __commonJS({
           mountHookTypesDev();
           return mountTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           warnInvalidHookAccess();
           mountHookTypesDev();
           return mountSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -22490,13 +22490,13 @@ var require_react_dom_client_development = __commonJS({
           updateHookTypesDev();
           return updateTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           warnInvalidHookAccess();
           updateHookTypesDev();
           return updateSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -22645,13 +22645,13 @@ var require_react_dom_client_development = __commonJS({
           updateHookTypesDev();
           return rerenderTransition();
         },
-        useSyncExternalStore: function(subscribe2, getSnapshot2, getServerSnapshot) {
+        useSyncExternalStore: function(subscribe, getSnapshot, getServerSnapshot) {
           currentHookNameInDev = "useSyncExternalStore";
           warnInvalidHookAccess();
           updateHookTypesDev();
           return updateSyncExternalStore(
-            subscribe2,
-            getSnapshot2,
+            subscribe,
+            getSnapshot,
             getServerSnapshot
           );
         },
@@ -23352,12 +23352,12 @@ var require_react_dom_client_development = __commonJS({
         null !== oldPath && scheduleUpdateOnFiber(oldPath, fiber, 2);
       };
       scheduleUpdate = function(fiber) {
-        var root3 = enqueueConcurrentRenderForLane(fiber, 2);
-        null !== root3 && scheduleUpdateOnFiber(root3, fiber, 2);
+        var root2 = enqueueConcurrentRenderForLane(fiber, 2);
+        null !== root2 && scheduleUpdateOnFiber(root2, fiber, 2);
       };
       scheduleRetry = function(fiber) {
-        var lane = claimNextRetryLane(), root3 = enqueueConcurrentRenderForLane(fiber, lane);
-        null !== root3 && scheduleUpdateOnFiber(root3, fiber, lane);
+        var lane = claimNextRetryLane(), root2 = enqueueConcurrentRenderForLane(fiber, lane);
+        null !== root2 && scheduleUpdateOnFiber(root2, fiber, lane);
       };
       setErrorHandler = function(newShouldErrorImpl) {
         shouldErrorImpl = newShouldErrorImpl;
@@ -23369,8 +23369,8 @@ var require_react_dom_client_development = __commonJS({
         " "
       ), lastScheduledReplayQueue = null;
       ReactDOMHydrationRoot.prototype.render = ReactDOMRoot.prototype.render = function(children) {
-        var root3 = this._internalRoot;
-        if (null === root3) throw Error("Cannot update an unmounted root.");
+        var root2 = this._internalRoot;
+        if (null === root2) throw Error("Cannot update an unmounted root.");
         var args = arguments;
         "function" === typeof args[1] ? console.error(
           "does not support the second callback argument. To execute a side effect after rendering, declare it in a component body with useEffect()."
@@ -23380,8 +23380,8 @@ var require_react_dom_client_development = __commonJS({
           "You passed a second argument to root.render(...) but it only accepts one argument."
         );
         args = children;
-        var current2 = root3.current, lane = requestUpdateLane(current2);
-        updateContainerImpl(current2, lane, args, root3, null, null);
+        var current2 = root2.current, lane = requestUpdateLane(current2);
+        updateContainerImpl(current2, lane, args, root2, null, null);
       };
       ReactDOMHydrationRoot.prototype.unmount = ReactDOMRoot.prototype.unmount = function() {
         var args = arguments;
@@ -23834,11 +23834,11 @@ var require_jsx_runtime = __commonJS({
 });
 
 // frontend/main.jsx
-var import_react7 = __toESM(require_react(), 1);
+var import_react2 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
 
 // frontend/console.jsx
-var import_react6 = __toESM(require_react(), 1);
+var import_react = __toESM(require_react(), 1);
 
 // public/session.js
 var STORAGE_KEY = "agnos.apiToken";
@@ -23847,6 +23847,14 @@ function readToken() {
     return window.sessionStorage.getItem(STORAGE_KEY);
   } catch (error) {
     return null;
+  }
+}
+function saveToken(token) {
+  try {
+    window.sessionStorage.setItem(STORAGE_KEY, token);
+    return true;
+  } catch (error) {
+    return false;
   }
 }
 function clearToken() {
@@ -23869,3899 +23877,8 @@ function apiFetch(path, token, options) {
   return fetch(path, settings);
 }
 
-// components/ui/liquid-text.tsx
-var import_react5 = __toESM(require_react(), 1);
-
-// node_modules/motion-utils/dist/es/format-error-message.mjs
-function formatErrorMessage(message, errorCode) {
-  return errorCode ? `${message}. For more information and steps for solving, visit https://motion.dev/troubleshooting/${errorCode}` : message;
-}
-
-// node_modules/motion-utils/dist/es/warn-once.mjs
-var warned = /* @__PURE__ */ new Set();
-function warnOnce(condition, message, errorCode) {
-  if (condition || warned.has(message))
-    return;
-  console.warn(formatErrorMessage(message, errorCode));
-  warned.add(message);
-}
-
-// node_modules/motion-dom/dist/es/render/utils/reduced-motion/state.mjs
-var prefersReducedMotion = { current: null };
-var hasReducedMotionListener = { current: false };
-
-// node_modules/motion-dom/dist/es/render/utils/reduced-motion/index.mjs
-var isBrowser = typeof window !== "undefined";
-function initPrefersReducedMotion() {
-  hasReducedMotionListener.current = true;
-  if (!isBrowser)
-    return;
-  if (window.matchMedia) {
-    const motionMediaQuery = window.matchMedia("(prefers-reduced-motion)");
-    const setReducedMotionPreferences = () => prefersReducedMotion.current = motionMediaQuery.matches;
-    motionMediaQuery.addEventListener("change", setReducedMotionPreferences);
-    setReducedMotionPreferences();
-  } else {
-    prefersReducedMotion.current = false;
-  }
-}
-
-// node_modules/framer-motion/dist/es/utils/reduced-motion/use-reduced-motion.mjs
-var import_react = __toESM(require_react(), 1);
-function useReducedMotion() {
-  !hasReducedMotionListener.current && initPrefersReducedMotion();
-  const [shouldReduceMotion] = (0, import_react.useState)(prefersReducedMotion.current);
-  if (true) {
-    warnOnce(shouldReduceMotion !== true, "You have Reduced Motion enabled on your device. Animations may not appear as expected.", "reduced-motion-disabled");
-  }
-  return shouldReduceMotion;
-}
-
-// node_modules/clsx/dist/clsx.mjs
-function r(e) {
-  var t, f, n = "";
-  if ("string" == typeof e || "number" == typeof e) n += e;
-  else if ("object" == typeof e) if (Array.isArray(e)) {
-    var o = e.length;
-    for (t = 0; t < o; t++) e[t] && (f = r(e[t])) && (n && (n += " "), n += f);
-  } else for (f in e) e[f] && (n && (n += " "), n += f);
-  return n;
-}
-function clsx() {
-  for (var e, t, f = 0, n = "", o = arguments.length; f < o; f++) (e = arguments[f]) && (t = r(e)) && (n && (n += " "), n += t);
-  return n;
-}
-
-// node_modules/tailwind-merge/dist/bundle-mjs.mjs
-var CLASS_PART_SEPARATOR = "-";
-var createClassGroupUtils = (config) => {
-  const classMap = createClassMap(config);
-  const {
-    conflictingClassGroups,
-    conflictingClassGroupModifiers
-  } = config;
-  const getClassGroupId = (className) => {
-    const classParts = className.split(CLASS_PART_SEPARATOR);
-    if (classParts[0] === "" && classParts.length !== 1) {
-      classParts.shift();
-    }
-    return getGroupRecursive(classParts, classMap) || getGroupIdForArbitraryProperty(className);
-  };
-  const getConflictingClassGroupIds = (classGroupId, hasPostfixModifier) => {
-    const conflicts = conflictingClassGroups[classGroupId] || [];
-    if (hasPostfixModifier && conflictingClassGroupModifiers[classGroupId]) {
-      return [...conflicts, ...conflictingClassGroupModifiers[classGroupId]];
-    }
-    return conflicts;
-  };
-  return {
-    getClassGroupId,
-    getConflictingClassGroupIds
-  };
-};
-var getGroupRecursive = (classParts, classPartObject) => {
-  if (classParts.length === 0) {
-    return classPartObject.classGroupId;
-  }
-  const currentClassPart = classParts[0];
-  const nextClassPartObject = classPartObject.nextPart.get(currentClassPart);
-  const classGroupFromNextClassPart = nextClassPartObject ? getGroupRecursive(classParts.slice(1), nextClassPartObject) : void 0;
-  if (classGroupFromNextClassPart) {
-    return classGroupFromNextClassPart;
-  }
-  if (classPartObject.validators.length === 0) {
-    return void 0;
-  }
-  const classRest = classParts.join(CLASS_PART_SEPARATOR);
-  return classPartObject.validators.find(({
-    validator
-  }) => validator(classRest))?.classGroupId;
-};
-var arbitraryPropertyRegex = /^\[(.+)\]$/;
-var getGroupIdForArbitraryProperty = (className) => {
-  if (arbitraryPropertyRegex.test(className)) {
-    const arbitraryPropertyClassName = arbitraryPropertyRegex.exec(className)[1];
-    const property = arbitraryPropertyClassName?.substring(0, arbitraryPropertyClassName.indexOf(":"));
-    if (property) {
-      return "arbitrary.." + property;
-    }
-  }
-};
-var createClassMap = (config) => {
-  const {
-    theme,
-    classGroups
-  } = config;
-  const classMap = {
-    nextPart: /* @__PURE__ */ new Map(),
-    validators: []
-  };
-  for (const classGroupId in classGroups) {
-    processClassesRecursively(classGroups[classGroupId], classMap, classGroupId, theme);
-  }
-  return classMap;
-};
-var processClassesRecursively = (classGroup, classPartObject, classGroupId, theme) => {
-  classGroup.forEach((classDefinition) => {
-    if (typeof classDefinition === "string") {
-      const classPartObjectToEdit = classDefinition === "" ? classPartObject : getPart(classPartObject, classDefinition);
-      classPartObjectToEdit.classGroupId = classGroupId;
-      return;
-    }
-    if (typeof classDefinition === "function") {
-      if (isThemeGetter(classDefinition)) {
-        processClassesRecursively(classDefinition(theme), classPartObject, classGroupId, theme);
-        return;
-      }
-      classPartObject.validators.push({
-        validator: classDefinition,
-        classGroupId
-      });
-      return;
-    }
-    Object.entries(classDefinition).forEach(([key, classGroup2]) => {
-      processClassesRecursively(classGroup2, getPart(classPartObject, key), classGroupId, theme);
-    });
-  });
-};
-var getPart = (classPartObject, path) => {
-  let currentClassPartObject = classPartObject;
-  path.split(CLASS_PART_SEPARATOR).forEach((pathPart) => {
-    if (!currentClassPartObject.nextPart.has(pathPart)) {
-      currentClassPartObject.nextPart.set(pathPart, {
-        nextPart: /* @__PURE__ */ new Map(),
-        validators: []
-      });
-    }
-    currentClassPartObject = currentClassPartObject.nextPart.get(pathPart);
-  });
-  return currentClassPartObject;
-};
-var isThemeGetter = (func) => func.isThemeGetter;
-var createLruCache = (maxCacheSize) => {
-  if (maxCacheSize < 1) {
-    return {
-      get: () => void 0,
-      set: () => {
-      }
-    };
-  }
-  let cacheSize = 0;
-  let cache = /* @__PURE__ */ new Map();
-  let previousCache = /* @__PURE__ */ new Map();
-  const update = (key, value) => {
-    cache.set(key, value);
-    cacheSize++;
-    if (cacheSize > maxCacheSize) {
-      cacheSize = 0;
-      previousCache = cache;
-      cache = /* @__PURE__ */ new Map();
-    }
-  };
-  return {
-    get(key) {
-      let value = cache.get(key);
-      if (value !== void 0) {
-        return value;
-      }
-      if ((value = previousCache.get(key)) !== void 0) {
-        update(key, value);
-        return value;
-      }
-    },
-    set(key, value) {
-      if (cache.has(key)) {
-        cache.set(key, value);
-      } else {
-        update(key, value);
-      }
-    }
-  };
-};
-var IMPORTANT_MODIFIER = "!";
-var MODIFIER_SEPARATOR = ":";
-var MODIFIER_SEPARATOR_LENGTH = MODIFIER_SEPARATOR.length;
-var createParseClassName = (config) => {
-  const {
-    prefix,
-    experimentalParseClassName
-  } = config;
-  let parseClassName = (className) => {
-    const modifiers = [];
-    let bracketDepth = 0;
-    let parenDepth = 0;
-    let modifierStart = 0;
-    let postfixModifierPosition;
-    for (let index = 0; index < className.length; index++) {
-      let currentCharacter = className[index];
-      if (bracketDepth === 0 && parenDepth === 0) {
-        if (currentCharacter === MODIFIER_SEPARATOR) {
-          modifiers.push(className.slice(modifierStart, index));
-          modifierStart = index + MODIFIER_SEPARATOR_LENGTH;
-          continue;
-        }
-        if (currentCharacter === "/") {
-          postfixModifierPosition = index;
-          continue;
-        }
-      }
-      if (currentCharacter === "[") {
-        bracketDepth++;
-      } else if (currentCharacter === "]") {
-        bracketDepth--;
-      } else if (currentCharacter === "(") {
-        parenDepth++;
-      } else if (currentCharacter === ")") {
-        parenDepth--;
-      }
-    }
-    const baseClassNameWithImportantModifier = modifiers.length === 0 ? className : className.substring(modifierStart);
-    const baseClassName = stripImportantModifier(baseClassNameWithImportantModifier);
-    const hasImportantModifier = baseClassName !== baseClassNameWithImportantModifier;
-    const maybePostfixModifierPosition = postfixModifierPosition && postfixModifierPosition > modifierStart ? postfixModifierPosition - modifierStart : void 0;
-    return {
-      modifiers,
-      hasImportantModifier,
-      baseClassName,
-      maybePostfixModifierPosition
-    };
-  };
-  if (prefix) {
-    const fullPrefix = prefix + MODIFIER_SEPARATOR;
-    const parseClassNameOriginal = parseClassName;
-    parseClassName = (className) => className.startsWith(fullPrefix) ? parseClassNameOriginal(className.substring(fullPrefix.length)) : {
-      isExternal: true,
-      modifiers: [],
-      hasImportantModifier: false,
-      baseClassName: className,
-      maybePostfixModifierPosition: void 0
-    };
-  }
-  if (experimentalParseClassName) {
-    const parseClassNameOriginal = parseClassName;
-    parseClassName = (className) => experimentalParseClassName({
-      className,
-      parseClassName: parseClassNameOriginal
-    });
-  }
-  return parseClassName;
-};
-var stripImportantModifier = (baseClassName) => {
-  if (baseClassName.endsWith(IMPORTANT_MODIFIER)) {
-    return baseClassName.substring(0, baseClassName.length - 1);
-  }
-  if (baseClassName.startsWith(IMPORTANT_MODIFIER)) {
-    return baseClassName.substring(1);
-  }
-  return baseClassName;
-};
-var createSortModifiers = (config) => {
-  const orderSensitiveModifiers = Object.fromEntries(config.orderSensitiveModifiers.map((modifier) => [modifier, true]));
-  const sortModifiers = (modifiers) => {
-    if (modifiers.length <= 1) {
-      return modifiers;
-    }
-    const sortedModifiers = [];
-    let unsortedModifiers = [];
-    modifiers.forEach((modifier) => {
-      const isPositionSensitive = modifier[0] === "[" || orderSensitiveModifiers[modifier];
-      if (isPositionSensitive) {
-        sortedModifiers.push(...unsortedModifiers.sort(), modifier);
-        unsortedModifiers = [];
-      } else {
-        unsortedModifiers.push(modifier);
-      }
-    });
-    sortedModifiers.push(...unsortedModifiers.sort());
-    return sortedModifiers;
-  };
-  return sortModifiers;
-};
-var createConfigUtils = (config) => ({
-  cache: createLruCache(config.cacheSize),
-  parseClassName: createParseClassName(config),
-  sortModifiers: createSortModifiers(config),
-  ...createClassGroupUtils(config)
-});
-var SPLIT_CLASSES_REGEX = /\s+/;
-var mergeClassList = (classList, configUtils) => {
-  const {
-    parseClassName,
-    getClassGroupId,
-    getConflictingClassGroupIds,
-    sortModifiers
-  } = configUtils;
-  const classGroupsInConflict = [];
-  const classNames = classList.trim().split(SPLIT_CLASSES_REGEX);
-  let result = "";
-  for (let index = classNames.length - 1; index >= 0; index -= 1) {
-    const originalClassName = classNames[index];
-    const {
-      isExternal,
-      modifiers,
-      hasImportantModifier,
-      baseClassName,
-      maybePostfixModifierPosition
-    } = parseClassName(originalClassName);
-    if (isExternal) {
-      result = originalClassName + (result.length > 0 ? " " + result : result);
-      continue;
-    }
-    let hasPostfixModifier = !!maybePostfixModifierPosition;
-    let classGroupId = getClassGroupId(hasPostfixModifier ? baseClassName.substring(0, maybePostfixModifierPosition) : baseClassName);
-    if (!classGroupId) {
-      if (!hasPostfixModifier) {
-        result = originalClassName + (result.length > 0 ? " " + result : result);
-        continue;
-      }
-      classGroupId = getClassGroupId(baseClassName);
-      if (!classGroupId) {
-        result = originalClassName + (result.length > 0 ? " " + result : result);
-        continue;
-      }
-      hasPostfixModifier = false;
-    }
-    const variantModifier = sortModifiers(modifiers).join(":");
-    const modifierId = hasImportantModifier ? variantModifier + IMPORTANT_MODIFIER : variantModifier;
-    const classId = modifierId + classGroupId;
-    if (classGroupsInConflict.includes(classId)) {
-      continue;
-    }
-    classGroupsInConflict.push(classId);
-    const conflictGroups = getConflictingClassGroupIds(classGroupId, hasPostfixModifier);
-    for (let i = 0; i < conflictGroups.length; ++i) {
-      const group = conflictGroups[i];
-      classGroupsInConflict.push(modifierId + group);
-    }
-    result = originalClassName + (result.length > 0 ? " " + result : result);
-  }
-  return result;
-};
-function twJoin() {
-  let index = 0;
-  let argument;
-  let resolvedValue;
-  let string = "";
-  while (index < arguments.length) {
-    if (argument = arguments[index++]) {
-      if (resolvedValue = toValue(argument)) {
-        string && (string += " ");
-        string += resolvedValue;
-      }
-    }
-  }
-  return string;
-}
-var toValue = (mix) => {
-  if (typeof mix === "string") {
-    return mix;
-  }
-  let resolvedValue;
-  let string = "";
-  for (let k = 0; k < mix.length; k++) {
-    if (mix[k]) {
-      if (resolvedValue = toValue(mix[k])) {
-        string && (string += " ");
-        string += resolvedValue;
-      }
-    }
-  }
-  return string;
-};
-function createTailwindMerge(createConfigFirst, ...createConfigRest) {
-  let configUtils;
-  let cacheGet;
-  let cacheSet;
-  let functionToCall = initTailwindMerge;
-  function initTailwindMerge(classList) {
-    const config = createConfigRest.reduce((previousConfig, createConfigCurrent) => createConfigCurrent(previousConfig), createConfigFirst());
-    configUtils = createConfigUtils(config);
-    cacheGet = configUtils.cache.get;
-    cacheSet = configUtils.cache.set;
-    functionToCall = tailwindMerge;
-    return tailwindMerge(classList);
-  }
-  function tailwindMerge(classList) {
-    const cachedResult = cacheGet(classList);
-    if (cachedResult) {
-      return cachedResult;
-    }
-    const result = mergeClassList(classList, configUtils);
-    cacheSet(classList, result);
-    return result;
-  }
-  return function callTailwindMerge() {
-    return functionToCall(twJoin.apply(null, arguments));
-  };
-}
-var fromTheme = (key) => {
-  const themeGetter = (theme) => theme[key] || [];
-  themeGetter.isThemeGetter = true;
-  return themeGetter;
-};
-var arbitraryValueRegex = /^\[(?:(\w[\w-]*):)?(.+)\]$/i;
-var arbitraryVariableRegex = /^\((?:(\w[\w-]*):)?(.+)\)$/i;
-var fractionRegex = /^\d+\/\d+$/;
-var tshirtUnitRegex = /^(\d+(\.\d+)?)?(xs|sm|md|lg|xl)$/;
-var lengthUnitRegex = /\d+(%|px|r?em|[sdl]?v([hwib]|min|max)|pt|pc|in|cm|mm|cap|ch|ex|r?lh|cq(w|h|i|b|min|max))|\b(calc|min|max|clamp)\(.+\)|^0$/;
-var colorFunctionRegex = /^(rgba?|hsla?|hwb|(ok)?(lab|lch))\(.+\)$/;
-var shadowRegex = /^(inset_)?-?((\d+)?\.?(\d+)[a-z]+|0)_-?((\d+)?\.?(\d+)[a-z]+|0)/;
-var imageRegex = /^(url|image|image-set|cross-fade|element|(repeating-)?(linear|radial|conic)-gradient)\(.+\)$/;
-var isFraction = (value) => fractionRegex.test(value);
-var isNumber = (value) => !!value && !Number.isNaN(Number(value));
-var isInteger = (value) => !!value && Number.isInteger(Number(value));
-var isPercent = (value) => value.endsWith("%") && isNumber(value.slice(0, -1));
-var isTshirtSize = (value) => tshirtUnitRegex.test(value);
-var isAny = () => true;
-var isLengthOnly = (value) => (
-  // `colorFunctionRegex` check is necessary because color functions can have percentages in them which which would be incorrectly classified as lengths.
-  // For example, `hsl(0 0% 0%)` would be classified as a length without this check.
-  // I could also use lookbehind assertion in `lengthUnitRegex` but that isn't supported widely enough.
-  lengthUnitRegex.test(value) && !colorFunctionRegex.test(value)
-);
-var isNever = () => false;
-var isShadow = (value) => shadowRegex.test(value);
-var isImage = (value) => imageRegex.test(value);
-var isAnyNonArbitrary = (value) => !isArbitraryValue(value) && !isArbitraryVariable(value);
-var isArbitrarySize = (value) => getIsArbitraryValue(value, isLabelSize, isNever);
-var isArbitraryValue = (value) => arbitraryValueRegex.test(value);
-var isArbitraryLength = (value) => getIsArbitraryValue(value, isLabelLength, isLengthOnly);
-var isArbitraryNumber = (value) => getIsArbitraryValue(value, isLabelNumber, isNumber);
-var isArbitraryPosition = (value) => getIsArbitraryValue(value, isLabelPosition, isNever);
-var isArbitraryImage = (value) => getIsArbitraryValue(value, isLabelImage, isImage);
-var isArbitraryShadow = (value) => getIsArbitraryValue(value, isLabelShadow, isShadow);
-var isArbitraryVariable = (value) => arbitraryVariableRegex.test(value);
-var isArbitraryVariableLength = (value) => getIsArbitraryVariable(value, isLabelLength);
-var isArbitraryVariableFamilyName = (value) => getIsArbitraryVariable(value, isLabelFamilyName);
-var isArbitraryVariablePosition = (value) => getIsArbitraryVariable(value, isLabelPosition);
-var isArbitraryVariableSize = (value) => getIsArbitraryVariable(value, isLabelSize);
-var isArbitraryVariableImage = (value) => getIsArbitraryVariable(value, isLabelImage);
-var isArbitraryVariableShadow = (value) => getIsArbitraryVariable(value, isLabelShadow, true);
-var getIsArbitraryValue = (value, testLabel, testValue) => {
-  const result = arbitraryValueRegex.exec(value);
-  if (result) {
-    if (result[1]) {
-      return testLabel(result[1]);
-    }
-    return testValue(result[2]);
-  }
-  return false;
-};
-var getIsArbitraryVariable = (value, testLabel, shouldMatchNoLabel = false) => {
-  const result = arbitraryVariableRegex.exec(value);
-  if (result) {
-    if (result[1]) {
-      return testLabel(result[1]);
-    }
-    return shouldMatchNoLabel;
-  }
-  return false;
-};
-var isLabelPosition = (label) => label === "position" || label === "percentage";
-var isLabelImage = (label) => label === "image" || label === "url";
-var isLabelSize = (label) => label === "length" || label === "size" || label === "bg-size";
-var isLabelLength = (label) => label === "length";
-var isLabelNumber = (label) => label === "number";
-var isLabelFamilyName = (label) => label === "family-name";
-var isLabelShadow = (label) => label === "shadow";
-var getDefaultConfig = () => {
-  const themeColor = fromTheme("color");
-  const themeFont = fromTheme("font");
-  const themeText = fromTheme("text");
-  const themeFontWeight = fromTheme("font-weight");
-  const themeTracking = fromTheme("tracking");
-  const themeLeading = fromTheme("leading");
-  const themeBreakpoint = fromTheme("breakpoint");
-  const themeContainer = fromTheme("container");
-  const themeSpacing = fromTheme("spacing");
-  const themeRadius = fromTheme("radius");
-  const themeShadow = fromTheme("shadow");
-  const themeInsetShadow = fromTheme("inset-shadow");
-  const themeTextShadow = fromTheme("text-shadow");
-  const themeDropShadow = fromTheme("drop-shadow");
-  const themeBlur = fromTheme("blur");
-  const themePerspective = fromTheme("perspective");
-  const themeAspect = fromTheme("aspect");
-  const themeEase = fromTheme("ease");
-  const themeAnimate = fromTheme("animate");
-  const scaleBreak = () => ["auto", "avoid", "all", "avoid-page", "page", "left", "right", "column"];
-  const scalePosition = () => [
-    "center",
-    "top",
-    "bottom",
-    "left",
-    "right",
-    "top-left",
-    // Deprecated since Tailwind CSS v4.1.0, see https://github.com/tailwindlabs/tailwindcss/pull/17378
-    "left-top",
-    "top-right",
-    // Deprecated since Tailwind CSS v4.1.0, see https://github.com/tailwindlabs/tailwindcss/pull/17378
-    "right-top",
-    "bottom-right",
-    // Deprecated since Tailwind CSS v4.1.0, see https://github.com/tailwindlabs/tailwindcss/pull/17378
-    "right-bottom",
-    "bottom-left",
-    // Deprecated since Tailwind CSS v4.1.0, see https://github.com/tailwindlabs/tailwindcss/pull/17378
-    "left-bottom"
-  ];
-  const scalePositionWithArbitrary = () => [...scalePosition(), isArbitraryVariable, isArbitraryValue];
-  const scaleOverflow = () => ["auto", "hidden", "clip", "visible", "scroll"];
-  const scaleOverscroll = () => ["auto", "contain", "none"];
-  const scaleUnambiguousSpacing = () => [isArbitraryVariable, isArbitraryValue, themeSpacing];
-  const scaleInset = () => [isFraction, "full", "auto", ...scaleUnambiguousSpacing()];
-  const scaleGridTemplateColsRows = () => [isInteger, "none", "subgrid", isArbitraryVariable, isArbitraryValue];
-  const scaleGridColRowStartAndEnd = () => ["auto", {
-    span: ["full", isInteger, isArbitraryVariable, isArbitraryValue]
-  }, isInteger, isArbitraryVariable, isArbitraryValue];
-  const scaleGridColRowStartOrEnd = () => [isInteger, "auto", isArbitraryVariable, isArbitraryValue];
-  const scaleGridAutoColsRows = () => ["auto", "min", "max", "fr", isArbitraryVariable, isArbitraryValue];
-  const scaleAlignPrimaryAxis = () => ["start", "end", "center", "between", "around", "evenly", "stretch", "baseline", "center-safe", "end-safe"];
-  const scaleAlignSecondaryAxis = () => ["start", "end", "center", "stretch", "center-safe", "end-safe"];
-  const scaleMargin = () => ["auto", ...scaleUnambiguousSpacing()];
-  const scaleSizing = () => [isFraction, "auto", "full", "dvw", "dvh", "lvw", "lvh", "svw", "svh", "min", "max", "fit", ...scaleUnambiguousSpacing()];
-  const scaleColor = () => [themeColor, isArbitraryVariable, isArbitraryValue];
-  const scaleBgPosition = () => [...scalePosition(), isArbitraryVariablePosition, isArbitraryPosition, {
-    position: [isArbitraryVariable, isArbitraryValue]
-  }];
-  const scaleBgRepeat = () => ["no-repeat", {
-    repeat: ["", "x", "y", "space", "round"]
-  }];
-  const scaleBgSize = () => ["auto", "cover", "contain", isArbitraryVariableSize, isArbitrarySize, {
-    size: [isArbitraryVariable, isArbitraryValue]
-  }];
-  const scaleGradientStopPosition = () => [isPercent, isArbitraryVariableLength, isArbitraryLength];
-  const scaleRadius = () => [
-    // Deprecated since Tailwind CSS v4.0.0
-    "",
-    "none",
-    "full",
-    themeRadius,
-    isArbitraryVariable,
-    isArbitraryValue
-  ];
-  const scaleBorderWidth = () => ["", isNumber, isArbitraryVariableLength, isArbitraryLength];
-  const scaleLineStyle = () => ["solid", "dashed", "dotted", "double"];
-  const scaleBlendMode = () => ["normal", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"];
-  const scaleMaskImagePosition = () => [isNumber, isPercent, isArbitraryVariablePosition, isArbitraryPosition];
-  const scaleBlur = () => [
-    // Deprecated since Tailwind CSS v4.0.0
-    "",
-    "none",
-    themeBlur,
-    isArbitraryVariable,
-    isArbitraryValue
-  ];
-  const scaleRotate = () => ["none", isNumber, isArbitraryVariable, isArbitraryValue];
-  const scaleScale = () => ["none", isNumber, isArbitraryVariable, isArbitraryValue];
-  const scaleSkew = () => [isNumber, isArbitraryVariable, isArbitraryValue];
-  const scaleTranslate = () => [isFraction, "full", ...scaleUnambiguousSpacing()];
-  return {
-    cacheSize: 500,
-    theme: {
-      animate: ["spin", "ping", "pulse", "bounce"],
-      aspect: ["video"],
-      blur: [isTshirtSize],
-      breakpoint: [isTshirtSize],
-      color: [isAny],
-      container: [isTshirtSize],
-      "drop-shadow": [isTshirtSize],
-      ease: ["in", "out", "in-out"],
-      font: [isAnyNonArbitrary],
-      "font-weight": ["thin", "extralight", "light", "normal", "medium", "semibold", "bold", "extrabold", "black"],
-      "inset-shadow": [isTshirtSize],
-      leading: ["none", "tight", "snug", "normal", "relaxed", "loose"],
-      perspective: ["dramatic", "near", "normal", "midrange", "distant", "none"],
-      radius: [isTshirtSize],
-      shadow: [isTshirtSize],
-      spacing: ["px", isNumber],
-      text: [isTshirtSize],
-      "text-shadow": [isTshirtSize],
-      tracking: ["tighter", "tight", "normal", "wide", "wider", "widest"]
-    },
-    classGroups: {
-      // --------------
-      // --- Layout ---
-      // --------------
-      /**
-       * Aspect Ratio
-       * @see https://tailwindcss.com/docs/aspect-ratio
-       */
-      aspect: [{
-        aspect: ["auto", "square", isFraction, isArbitraryValue, isArbitraryVariable, themeAspect]
-      }],
-      /**
-       * Container
-       * @see https://tailwindcss.com/docs/container
-       * @deprecated since Tailwind CSS v4.0.0
-       */
-      container: ["container"],
-      /**
-       * Columns
-       * @see https://tailwindcss.com/docs/columns
-       */
-      columns: [{
-        columns: [isNumber, isArbitraryValue, isArbitraryVariable, themeContainer]
-      }],
-      /**
-       * Break After
-       * @see https://tailwindcss.com/docs/break-after
-       */
-      "break-after": [{
-        "break-after": scaleBreak()
-      }],
-      /**
-       * Break Before
-       * @see https://tailwindcss.com/docs/break-before
-       */
-      "break-before": [{
-        "break-before": scaleBreak()
-      }],
-      /**
-       * Break Inside
-       * @see https://tailwindcss.com/docs/break-inside
-       */
-      "break-inside": [{
-        "break-inside": ["auto", "avoid", "avoid-page", "avoid-column"]
-      }],
-      /**
-       * Box Decoration Break
-       * @see https://tailwindcss.com/docs/box-decoration-break
-       */
-      "box-decoration": [{
-        "box-decoration": ["slice", "clone"]
-      }],
-      /**
-       * Box Sizing
-       * @see https://tailwindcss.com/docs/box-sizing
-       */
-      box: [{
-        box: ["border", "content"]
-      }],
-      /**
-       * Display
-       * @see https://tailwindcss.com/docs/display
-       */
-      display: ["block", "inline-block", "inline", "flex", "inline-flex", "table", "inline-table", "table-caption", "table-cell", "table-column", "table-column-group", "table-footer-group", "table-header-group", "table-row-group", "table-row", "flow-root", "grid", "inline-grid", "contents", "list-item", "hidden"],
-      /**
-       * Screen Reader Only
-       * @see https://tailwindcss.com/docs/display#screen-reader-only
-       */
-      sr: ["sr-only", "not-sr-only"],
-      /**
-       * Floats
-       * @see https://tailwindcss.com/docs/float
-       */
-      float: [{
-        float: ["right", "left", "none", "start", "end"]
-      }],
-      /**
-       * Clear
-       * @see https://tailwindcss.com/docs/clear
-       */
-      clear: [{
-        clear: ["left", "right", "both", "none", "start", "end"]
-      }],
-      /**
-       * Isolation
-       * @see https://tailwindcss.com/docs/isolation
-       */
-      isolation: ["isolate", "isolation-auto"],
-      /**
-       * Object Fit
-       * @see https://tailwindcss.com/docs/object-fit
-       */
-      "object-fit": [{
-        object: ["contain", "cover", "fill", "none", "scale-down"]
-      }],
-      /**
-       * Object Position
-       * @see https://tailwindcss.com/docs/object-position
-       */
-      "object-position": [{
-        object: scalePositionWithArbitrary()
-      }],
-      /**
-       * Overflow
-       * @see https://tailwindcss.com/docs/overflow
-       */
-      overflow: [{
-        overflow: scaleOverflow()
-      }],
-      /**
-       * Overflow X
-       * @see https://tailwindcss.com/docs/overflow
-       */
-      "overflow-x": [{
-        "overflow-x": scaleOverflow()
-      }],
-      /**
-       * Overflow Y
-       * @see https://tailwindcss.com/docs/overflow
-       */
-      "overflow-y": [{
-        "overflow-y": scaleOverflow()
-      }],
-      /**
-       * Overscroll Behavior
-       * @see https://tailwindcss.com/docs/overscroll-behavior
-       */
-      overscroll: [{
-        overscroll: scaleOverscroll()
-      }],
-      /**
-       * Overscroll Behavior X
-       * @see https://tailwindcss.com/docs/overscroll-behavior
-       */
-      "overscroll-x": [{
-        "overscroll-x": scaleOverscroll()
-      }],
-      /**
-       * Overscroll Behavior Y
-       * @see https://tailwindcss.com/docs/overscroll-behavior
-       */
-      "overscroll-y": [{
-        "overscroll-y": scaleOverscroll()
-      }],
-      /**
-       * Position
-       * @see https://tailwindcss.com/docs/position
-       */
-      position: ["static", "fixed", "absolute", "relative", "sticky"],
-      /**
-       * Top / Right / Bottom / Left
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      inset: [{
-        inset: scaleInset()
-      }],
-      /**
-       * Right / Left
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      "inset-x": [{
-        "inset-x": scaleInset()
-      }],
-      /**
-       * Top / Bottom
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      "inset-y": [{
-        "inset-y": scaleInset()
-      }],
-      /**
-       * Start
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      start: [{
-        start: scaleInset()
-      }],
-      /**
-       * End
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      end: [{
-        end: scaleInset()
-      }],
-      /**
-       * Top
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      top: [{
-        top: scaleInset()
-      }],
-      /**
-       * Right
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      right: [{
-        right: scaleInset()
-      }],
-      /**
-       * Bottom
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      bottom: [{
-        bottom: scaleInset()
-      }],
-      /**
-       * Left
-       * @see https://tailwindcss.com/docs/top-right-bottom-left
-       */
-      left: [{
-        left: scaleInset()
-      }],
-      /**
-       * Visibility
-       * @see https://tailwindcss.com/docs/visibility
-       */
-      visibility: ["visible", "invisible", "collapse"],
-      /**
-       * Z-Index
-       * @see https://tailwindcss.com/docs/z-index
-       */
-      z: [{
-        z: [isInteger, "auto", isArbitraryVariable, isArbitraryValue]
-      }],
-      // ------------------------
-      // --- Flexbox and Grid ---
-      // ------------------------
-      /**
-       * Flex Basis
-       * @see https://tailwindcss.com/docs/flex-basis
-       */
-      basis: [{
-        basis: [isFraction, "full", "auto", themeContainer, ...scaleUnambiguousSpacing()]
-      }],
-      /**
-       * Flex Direction
-       * @see https://tailwindcss.com/docs/flex-direction
-       */
-      "flex-direction": [{
-        flex: ["row", "row-reverse", "col", "col-reverse"]
-      }],
-      /**
-       * Flex Wrap
-       * @see https://tailwindcss.com/docs/flex-wrap
-       */
-      "flex-wrap": [{
-        flex: ["nowrap", "wrap", "wrap-reverse"]
-      }],
-      /**
-       * Flex
-       * @see https://tailwindcss.com/docs/flex
-       */
-      flex: [{
-        flex: [isNumber, isFraction, "auto", "initial", "none", isArbitraryValue]
-      }],
-      /**
-       * Flex Grow
-       * @see https://tailwindcss.com/docs/flex-grow
-       */
-      grow: [{
-        grow: ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Flex Shrink
-       * @see https://tailwindcss.com/docs/flex-shrink
-       */
-      shrink: [{
-        shrink: ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Order
-       * @see https://tailwindcss.com/docs/order
-       */
-      order: [{
-        order: [isInteger, "first", "last", "none", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Grid Template Columns
-       * @see https://tailwindcss.com/docs/grid-template-columns
-       */
-      "grid-cols": [{
-        "grid-cols": scaleGridTemplateColsRows()
-      }],
-      /**
-       * Grid Column Start / End
-       * @see https://tailwindcss.com/docs/grid-column
-       */
-      "col-start-end": [{
-        col: scaleGridColRowStartAndEnd()
-      }],
-      /**
-       * Grid Column Start
-       * @see https://tailwindcss.com/docs/grid-column
-       */
-      "col-start": [{
-        "col-start": scaleGridColRowStartOrEnd()
-      }],
-      /**
-       * Grid Column End
-       * @see https://tailwindcss.com/docs/grid-column
-       */
-      "col-end": [{
-        "col-end": scaleGridColRowStartOrEnd()
-      }],
-      /**
-       * Grid Template Rows
-       * @see https://tailwindcss.com/docs/grid-template-rows
-       */
-      "grid-rows": [{
-        "grid-rows": scaleGridTemplateColsRows()
-      }],
-      /**
-       * Grid Row Start / End
-       * @see https://tailwindcss.com/docs/grid-row
-       */
-      "row-start-end": [{
-        row: scaleGridColRowStartAndEnd()
-      }],
-      /**
-       * Grid Row Start
-       * @see https://tailwindcss.com/docs/grid-row
-       */
-      "row-start": [{
-        "row-start": scaleGridColRowStartOrEnd()
-      }],
-      /**
-       * Grid Row End
-       * @see https://tailwindcss.com/docs/grid-row
-       */
-      "row-end": [{
-        "row-end": scaleGridColRowStartOrEnd()
-      }],
-      /**
-       * Grid Auto Flow
-       * @see https://tailwindcss.com/docs/grid-auto-flow
-       */
-      "grid-flow": [{
-        "grid-flow": ["row", "col", "dense", "row-dense", "col-dense"]
-      }],
-      /**
-       * Grid Auto Columns
-       * @see https://tailwindcss.com/docs/grid-auto-columns
-       */
-      "auto-cols": [{
-        "auto-cols": scaleGridAutoColsRows()
-      }],
-      /**
-       * Grid Auto Rows
-       * @see https://tailwindcss.com/docs/grid-auto-rows
-       */
-      "auto-rows": [{
-        "auto-rows": scaleGridAutoColsRows()
-      }],
-      /**
-       * Gap
-       * @see https://tailwindcss.com/docs/gap
-       */
-      gap: [{
-        gap: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Gap X
-       * @see https://tailwindcss.com/docs/gap
-       */
-      "gap-x": [{
-        "gap-x": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Gap Y
-       * @see https://tailwindcss.com/docs/gap
-       */
-      "gap-y": [{
-        "gap-y": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Justify Content
-       * @see https://tailwindcss.com/docs/justify-content
-       */
-      "justify-content": [{
-        justify: [...scaleAlignPrimaryAxis(), "normal"]
-      }],
-      /**
-       * Justify Items
-       * @see https://tailwindcss.com/docs/justify-items
-       */
-      "justify-items": [{
-        "justify-items": [...scaleAlignSecondaryAxis(), "normal"]
-      }],
-      /**
-       * Justify Self
-       * @see https://tailwindcss.com/docs/justify-self
-       */
-      "justify-self": [{
-        "justify-self": ["auto", ...scaleAlignSecondaryAxis()]
-      }],
-      /**
-       * Align Content
-       * @see https://tailwindcss.com/docs/align-content
-       */
-      "align-content": [{
-        content: ["normal", ...scaleAlignPrimaryAxis()]
-      }],
-      /**
-       * Align Items
-       * @see https://tailwindcss.com/docs/align-items
-       */
-      "align-items": [{
-        items: [...scaleAlignSecondaryAxis(), {
-          baseline: ["", "last"]
-        }]
-      }],
-      /**
-       * Align Self
-       * @see https://tailwindcss.com/docs/align-self
-       */
-      "align-self": [{
-        self: ["auto", ...scaleAlignSecondaryAxis(), {
-          baseline: ["", "last"]
-        }]
-      }],
-      /**
-       * Place Content
-       * @see https://tailwindcss.com/docs/place-content
-       */
-      "place-content": [{
-        "place-content": scaleAlignPrimaryAxis()
-      }],
-      /**
-       * Place Items
-       * @see https://tailwindcss.com/docs/place-items
-       */
-      "place-items": [{
-        "place-items": [...scaleAlignSecondaryAxis(), "baseline"]
-      }],
-      /**
-       * Place Self
-       * @see https://tailwindcss.com/docs/place-self
-       */
-      "place-self": [{
-        "place-self": ["auto", ...scaleAlignSecondaryAxis()]
-      }],
-      // Spacing
-      /**
-       * Padding
-       * @see https://tailwindcss.com/docs/padding
-       */
-      p: [{
-        p: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding X
-       * @see https://tailwindcss.com/docs/padding
-       */
-      px: [{
-        px: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Y
-       * @see https://tailwindcss.com/docs/padding
-       */
-      py: [{
-        py: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Start
-       * @see https://tailwindcss.com/docs/padding
-       */
-      ps: [{
-        ps: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding End
-       * @see https://tailwindcss.com/docs/padding
-       */
-      pe: [{
-        pe: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Top
-       * @see https://tailwindcss.com/docs/padding
-       */
-      pt: [{
-        pt: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Right
-       * @see https://tailwindcss.com/docs/padding
-       */
-      pr: [{
-        pr: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Bottom
-       * @see https://tailwindcss.com/docs/padding
-       */
-      pb: [{
-        pb: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Padding Left
-       * @see https://tailwindcss.com/docs/padding
-       */
-      pl: [{
-        pl: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Margin
-       * @see https://tailwindcss.com/docs/margin
-       */
-      m: [{
-        m: scaleMargin()
-      }],
-      /**
-       * Margin X
-       * @see https://tailwindcss.com/docs/margin
-       */
-      mx: [{
-        mx: scaleMargin()
-      }],
-      /**
-       * Margin Y
-       * @see https://tailwindcss.com/docs/margin
-       */
-      my: [{
-        my: scaleMargin()
-      }],
-      /**
-       * Margin Start
-       * @see https://tailwindcss.com/docs/margin
-       */
-      ms: [{
-        ms: scaleMargin()
-      }],
-      /**
-       * Margin End
-       * @see https://tailwindcss.com/docs/margin
-       */
-      me: [{
-        me: scaleMargin()
-      }],
-      /**
-       * Margin Top
-       * @see https://tailwindcss.com/docs/margin
-       */
-      mt: [{
-        mt: scaleMargin()
-      }],
-      /**
-       * Margin Right
-       * @see https://tailwindcss.com/docs/margin
-       */
-      mr: [{
-        mr: scaleMargin()
-      }],
-      /**
-       * Margin Bottom
-       * @see https://tailwindcss.com/docs/margin
-       */
-      mb: [{
-        mb: scaleMargin()
-      }],
-      /**
-       * Margin Left
-       * @see https://tailwindcss.com/docs/margin
-       */
-      ml: [{
-        ml: scaleMargin()
-      }],
-      /**
-       * Space Between X
-       * @see https://tailwindcss.com/docs/margin#adding-space-between-children
-       */
-      "space-x": [{
-        "space-x": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Space Between X Reverse
-       * @see https://tailwindcss.com/docs/margin#adding-space-between-children
-       */
-      "space-x-reverse": ["space-x-reverse"],
-      /**
-       * Space Between Y
-       * @see https://tailwindcss.com/docs/margin#adding-space-between-children
-       */
-      "space-y": [{
-        "space-y": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Space Between Y Reverse
-       * @see https://tailwindcss.com/docs/margin#adding-space-between-children
-       */
-      "space-y-reverse": ["space-y-reverse"],
-      // --------------
-      // --- Sizing ---
-      // --------------
-      /**
-       * Size
-       * @see https://tailwindcss.com/docs/width#setting-both-width-and-height
-       */
-      size: [{
-        size: scaleSizing()
-      }],
-      /**
-       * Width
-       * @see https://tailwindcss.com/docs/width
-       */
-      w: [{
-        w: [themeContainer, "screen", ...scaleSizing()]
-      }],
-      /**
-       * Min-Width
-       * @see https://tailwindcss.com/docs/min-width
-       */
-      "min-w": [{
-        "min-w": [
-          themeContainer,
-          "screen",
-          /** Deprecated. @see https://github.com/tailwindlabs/tailwindcss.com/issues/2027#issuecomment-2620152757 */
-          "none",
-          ...scaleSizing()
-        ]
-      }],
-      /**
-       * Max-Width
-       * @see https://tailwindcss.com/docs/max-width
-       */
-      "max-w": [{
-        "max-w": [
-          themeContainer,
-          "screen",
-          "none",
-          /** Deprecated since Tailwind CSS v4.0.0. @see https://github.com/tailwindlabs/tailwindcss.com/issues/2027#issuecomment-2620152757 */
-          "prose",
-          /** Deprecated since Tailwind CSS v4.0.0. @see https://github.com/tailwindlabs/tailwindcss.com/issues/2027#issuecomment-2620152757 */
-          {
-            screen: [themeBreakpoint]
-          },
-          ...scaleSizing()
-        ]
-      }],
-      /**
-       * Height
-       * @see https://tailwindcss.com/docs/height
-       */
-      h: [{
-        h: ["screen", "lh", ...scaleSizing()]
-      }],
-      /**
-       * Min-Height
-       * @see https://tailwindcss.com/docs/min-height
-       */
-      "min-h": [{
-        "min-h": ["screen", "lh", "none", ...scaleSizing()]
-      }],
-      /**
-       * Max-Height
-       * @see https://tailwindcss.com/docs/max-height
-       */
-      "max-h": [{
-        "max-h": ["screen", "lh", ...scaleSizing()]
-      }],
-      // ------------------
-      // --- Typography ---
-      // ------------------
-      /**
-       * Font Size
-       * @see https://tailwindcss.com/docs/font-size
-       */
-      "font-size": [{
-        text: ["base", themeText, isArbitraryVariableLength, isArbitraryLength]
-      }],
-      /**
-       * Font Smoothing
-       * @see https://tailwindcss.com/docs/font-smoothing
-       */
-      "font-smoothing": ["antialiased", "subpixel-antialiased"],
-      /**
-       * Font Style
-       * @see https://tailwindcss.com/docs/font-style
-       */
-      "font-style": ["italic", "not-italic"],
-      /**
-       * Font Weight
-       * @see https://tailwindcss.com/docs/font-weight
-       */
-      "font-weight": [{
-        font: [themeFontWeight, isArbitraryVariable, isArbitraryNumber]
-      }],
-      /**
-       * Font Stretch
-       * @see https://tailwindcss.com/docs/font-stretch
-       */
-      "font-stretch": [{
-        "font-stretch": ["ultra-condensed", "extra-condensed", "condensed", "semi-condensed", "normal", "semi-expanded", "expanded", "extra-expanded", "ultra-expanded", isPercent, isArbitraryValue]
-      }],
-      /**
-       * Font Family
-       * @see https://tailwindcss.com/docs/font-family
-       */
-      "font-family": [{
-        font: [isArbitraryVariableFamilyName, isArbitraryValue, themeFont]
-      }],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-normal": ["normal-nums"],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-ordinal": ["ordinal"],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-slashed-zero": ["slashed-zero"],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-figure": ["lining-nums", "oldstyle-nums"],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-spacing": ["proportional-nums", "tabular-nums"],
-      /**
-       * Font Variant Numeric
-       * @see https://tailwindcss.com/docs/font-variant-numeric
-       */
-      "fvn-fraction": ["diagonal-fractions", "stacked-fractions"],
-      /**
-       * Letter Spacing
-       * @see https://tailwindcss.com/docs/letter-spacing
-       */
-      tracking: [{
-        tracking: [themeTracking, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Line Clamp
-       * @see https://tailwindcss.com/docs/line-clamp
-       */
-      "line-clamp": [{
-        "line-clamp": [isNumber, "none", isArbitraryVariable, isArbitraryNumber]
-      }],
-      /**
-       * Line Height
-       * @see https://tailwindcss.com/docs/line-height
-       */
-      leading: [{
-        leading: [
-          /** Deprecated since Tailwind CSS v4.0.0. @see https://github.com/tailwindlabs/tailwindcss.com/issues/2027#issuecomment-2620152757 */
-          themeLeading,
-          ...scaleUnambiguousSpacing()
-        ]
-      }],
-      /**
-       * List Style Image
-       * @see https://tailwindcss.com/docs/list-style-image
-       */
-      "list-image": [{
-        "list-image": ["none", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * List Style Position
-       * @see https://tailwindcss.com/docs/list-style-position
-       */
-      "list-style-position": [{
-        list: ["inside", "outside"]
-      }],
-      /**
-       * List Style Type
-       * @see https://tailwindcss.com/docs/list-style-type
-       */
-      "list-style-type": [{
-        list: ["disc", "decimal", "none", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Text Alignment
-       * @see https://tailwindcss.com/docs/text-align
-       */
-      "text-alignment": [{
-        text: ["left", "center", "right", "justify", "start", "end"]
-      }],
-      /**
-       * Placeholder Color
-       * @deprecated since Tailwind CSS v3.0.0
-       * @see https://v3.tailwindcss.com/docs/placeholder-color
-       */
-      "placeholder-color": [{
-        placeholder: scaleColor()
-      }],
-      /**
-       * Text Color
-       * @see https://tailwindcss.com/docs/text-color
-       */
-      "text-color": [{
-        text: scaleColor()
-      }],
-      /**
-       * Text Decoration
-       * @see https://tailwindcss.com/docs/text-decoration
-       */
-      "text-decoration": ["underline", "overline", "line-through", "no-underline"],
-      /**
-       * Text Decoration Style
-       * @see https://tailwindcss.com/docs/text-decoration-style
-       */
-      "text-decoration-style": [{
-        decoration: [...scaleLineStyle(), "wavy"]
-      }],
-      /**
-       * Text Decoration Thickness
-       * @see https://tailwindcss.com/docs/text-decoration-thickness
-       */
-      "text-decoration-thickness": [{
-        decoration: [isNumber, "from-font", "auto", isArbitraryVariable, isArbitraryLength]
-      }],
-      /**
-       * Text Decoration Color
-       * @see https://tailwindcss.com/docs/text-decoration-color
-       */
-      "text-decoration-color": [{
-        decoration: scaleColor()
-      }],
-      /**
-       * Text Underline Offset
-       * @see https://tailwindcss.com/docs/text-underline-offset
-       */
-      "underline-offset": [{
-        "underline-offset": [isNumber, "auto", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Text Transform
-       * @see https://tailwindcss.com/docs/text-transform
-       */
-      "text-transform": ["uppercase", "lowercase", "capitalize", "normal-case"],
-      /**
-       * Text Overflow
-       * @see https://tailwindcss.com/docs/text-overflow
-       */
-      "text-overflow": ["truncate", "text-ellipsis", "text-clip"],
-      /**
-       * Text Wrap
-       * @see https://tailwindcss.com/docs/text-wrap
-       */
-      "text-wrap": [{
-        text: ["wrap", "nowrap", "balance", "pretty"]
-      }],
-      /**
-       * Text Indent
-       * @see https://tailwindcss.com/docs/text-indent
-       */
-      indent: [{
-        indent: scaleUnambiguousSpacing()
-      }],
-      /**
-       * Vertical Alignment
-       * @see https://tailwindcss.com/docs/vertical-align
-       */
-      "vertical-align": [{
-        align: ["baseline", "top", "middle", "bottom", "text-top", "text-bottom", "sub", "super", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Whitespace
-       * @see https://tailwindcss.com/docs/whitespace
-       */
-      whitespace: [{
-        whitespace: ["normal", "nowrap", "pre", "pre-line", "pre-wrap", "break-spaces"]
-      }],
-      /**
-       * Word Break
-       * @see https://tailwindcss.com/docs/word-break
-       */
-      break: [{
-        break: ["normal", "words", "all", "keep"]
-      }],
-      /**
-       * Overflow Wrap
-       * @see https://tailwindcss.com/docs/overflow-wrap
-       */
-      wrap: [{
-        wrap: ["break-word", "anywhere", "normal"]
-      }],
-      /**
-       * Hyphens
-       * @see https://tailwindcss.com/docs/hyphens
-       */
-      hyphens: [{
-        hyphens: ["none", "manual", "auto"]
-      }],
-      /**
-       * Content
-       * @see https://tailwindcss.com/docs/content
-       */
-      content: [{
-        content: ["none", isArbitraryVariable, isArbitraryValue]
-      }],
-      // -------------------
-      // --- Backgrounds ---
-      // -------------------
-      /**
-       * Background Attachment
-       * @see https://tailwindcss.com/docs/background-attachment
-       */
-      "bg-attachment": [{
-        bg: ["fixed", "local", "scroll"]
-      }],
-      /**
-       * Background Clip
-       * @see https://tailwindcss.com/docs/background-clip
-       */
-      "bg-clip": [{
-        "bg-clip": ["border", "padding", "content", "text"]
-      }],
-      /**
-       * Background Origin
-       * @see https://tailwindcss.com/docs/background-origin
-       */
-      "bg-origin": [{
-        "bg-origin": ["border", "padding", "content"]
-      }],
-      /**
-       * Background Position
-       * @see https://tailwindcss.com/docs/background-position
-       */
-      "bg-position": [{
-        bg: scaleBgPosition()
-      }],
-      /**
-       * Background Repeat
-       * @see https://tailwindcss.com/docs/background-repeat
-       */
-      "bg-repeat": [{
-        bg: scaleBgRepeat()
-      }],
-      /**
-       * Background Size
-       * @see https://tailwindcss.com/docs/background-size
-       */
-      "bg-size": [{
-        bg: scaleBgSize()
-      }],
-      /**
-       * Background Image
-       * @see https://tailwindcss.com/docs/background-image
-       */
-      "bg-image": [{
-        bg: ["none", {
-          linear: [{
-            to: ["t", "tr", "r", "br", "b", "bl", "l", "tl"]
-          }, isInteger, isArbitraryVariable, isArbitraryValue],
-          radial: ["", isArbitraryVariable, isArbitraryValue],
-          conic: [isInteger, isArbitraryVariable, isArbitraryValue]
-        }, isArbitraryVariableImage, isArbitraryImage]
-      }],
-      /**
-       * Background Color
-       * @see https://tailwindcss.com/docs/background-color
-       */
-      "bg-color": [{
-        bg: scaleColor()
-      }],
-      /**
-       * Gradient Color Stops From Position
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-from-pos": [{
-        from: scaleGradientStopPosition()
-      }],
-      /**
-       * Gradient Color Stops Via Position
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-via-pos": [{
-        via: scaleGradientStopPosition()
-      }],
-      /**
-       * Gradient Color Stops To Position
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-to-pos": [{
-        to: scaleGradientStopPosition()
-      }],
-      /**
-       * Gradient Color Stops From
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-from": [{
-        from: scaleColor()
-      }],
-      /**
-       * Gradient Color Stops Via
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-via": [{
-        via: scaleColor()
-      }],
-      /**
-       * Gradient Color Stops To
-       * @see https://tailwindcss.com/docs/gradient-color-stops
-       */
-      "gradient-to": [{
-        to: scaleColor()
-      }],
-      // ---------------
-      // --- Borders ---
-      // ---------------
-      /**
-       * Border Radius
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      rounded: [{
-        rounded: scaleRadius()
-      }],
-      /**
-       * Border Radius Start
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-s": [{
-        "rounded-s": scaleRadius()
-      }],
-      /**
-       * Border Radius End
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-e": [{
-        "rounded-e": scaleRadius()
-      }],
-      /**
-       * Border Radius Top
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-t": [{
-        "rounded-t": scaleRadius()
-      }],
-      /**
-       * Border Radius Right
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-r": [{
-        "rounded-r": scaleRadius()
-      }],
-      /**
-       * Border Radius Bottom
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-b": [{
-        "rounded-b": scaleRadius()
-      }],
-      /**
-       * Border Radius Left
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-l": [{
-        "rounded-l": scaleRadius()
-      }],
-      /**
-       * Border Radius Start Start
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-ss": [{
-        "rounded-ss": scaleRadius()
-      }],
-      /**
-       * Border Radius Start End
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-se": [{
-        "rounded-se": scaleRadius()
-      }],
-      /**
-       * Border Radius End End
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-ee": [{
-        "rounded-ee": scaleRadius()
-      }],
-      /**
-       * Border Radius End Start
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-es": [{
-        "rounded-es": scaleRadius()
-      }],
-      /**
-       * Border Radius Top Left
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-tl": [{
-        "rounded-tl": scaleRadius()
-      }],
-      /**
-       * Border Radius Top Right
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-tr": [{
-        "rounded-tr": scaleRadius()
-      }],
-      /**
-       * Border Radius Bottom Right
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-br": [{
-        "rounded-br": scaleRadius()
-      }],
-      /**
-       * Border Radius Bottom Left
-       * @see https://tailwindcss.com/docs/border-radius
-       */
-      "rounded-bl": [{
-        "rounded-bl": scaleRadius()
-      }],
-      /**
-       * Border Width
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w": [{
-        border: scaleBorderWidth()
-      }],
-      /**
-       * Border Width X
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-x": [{
-        "border-x": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Y
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-y": [{
-        "border-y": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Start
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-s": [{
-        "border-s": scaleBorderWidth()
-      }],
-      /**
-       * Border Width End
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-e": [{
-        "border-e": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Top
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-t": [{
-        "border-t": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Right
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-r": [{
-        "border-r": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Bottom
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-b": [{
-        "border-b": scaleBorderWidth()
-      }],
-      /**
-       * Border Width Left
-       * @see https://tailwindcss.com/docs/border-width
-       */
-      "border-w-l": [{
-        "border-l": scaleBorderWidth()
-      }],
-      /**
-       * Divide Width X
-       * @see https://tailwindcss.com/docs/border-width#between-children
-       */
-      "divide-x": [{
-        "divide-x": scaleBorderWidth()
-      }],
-      /**
-       * Divide Width X Reverse
-       * @see https://tailwindcss.com/docs/border-width#between-children
-       */
-      "divide-x-reverse": ["divide-x-reverse"],
-      /**
-       * Divide Width Y
-       * @see https://tailwindcss.com/docs/border-width#between-children
-       */
-      "divide-y": [{
-        "divide-y": scaleBorderWidth()
-      }],
-      /**
-       * Divide Width Y Reverse
-       * @see https://tailwindcss.com/docs/border-width#between-children
-       */
-      "divide-y-reverse": ["divide-y-reverse"],
-      /**
-       * Border Style
-       * @see https://tailwindcss.com/docs/border-style
-       */
-      "border-style": [{
-        border: [...scaleLineStyle(), "hidden", "none"]
-      }],
-      /**
-       * Divide Style
-       * @see https://tailwindcss.com/docs/border-style#setting-the-divider-style
-       */
-      "divide-style": [{
-        divide: [...scaleLineStyle(), "hidden", "none"]
-      }],
-      /**
-       * Border Color
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color": [{
-        border: scaleColor()
-      }],
-      /**
-       * Border Color X
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-x": [{
-        "border-x": scaleColor()
-      }],
-      /**
-       * Border Color Y
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-y": [{
-        "border-y": scaleColor()
-      }],
-      /**
-       * Border Color S
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-s": [{
-        "border-s": scaleColor()
-      }],
-      /**
-       * Border Color E
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-e": [{
-        "border-e": scaleColor()
-      }],
-      /**
-       * Border Color Top
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-t": [{
-        "border-t": scaleColor()
-      }],
-      /**
-       * Border Color Right
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-r": [{
-        "border-r": scaleColor()
-      }],
-      /**
-       * Border Color Bottom
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-b": [{
-        "border-b": scaleColor()
-      }],
-      /**
-       * Border Color Left
-       * @see https://tailwindcss.com/docs/border-color
-       */
-      "border-color-l": [{
-        "border-l": scaleColor()
-      }],
-      /**
-       * Divide Color
-       * @see https://tailwindcss.com/docs/divide-color
-       */
-      "divide-color": [{
-        divide: scaleColor()
-      }],
-      /**
-       * Outline Style
-       * @see https://tailwindcss.com/docs/outline-style
-       */
-      "outline-style": [{
-        outline: [...scaleLineStyle(), "none", "hidden"]
-      }],
-      /**
-       * Outline Offset
-       * @see https://tailwindcss.com/docs/outline-offset
-       */
-      "outline-offset": [{
-        "outline-offset": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Outline Width
-       * @see https://tailwindcss.com/docs/outline-width
-       */
-      "outline-w": [{
-        outline: ["", isNumber, isArbitraryVariableLength, isArbitraryLength]
-      }],
-      /**
-       * Outline Color
-       * @see https://tailwindcss.com/docs/outline-color
-       */
-      "outline-color": [{
-        outline: scaleColor()
-      }],
-      // ---------------
-      // --- Effects ---
-      // ---------------
-      /**
-       * Box Shadow
-       * @see https://tailwindcss.com/docs/box-shadow
-       */
-      shadow: [{
-        shadow: [
-          // Deprecated since Tailwind CSS v4.0.0
-          "",
-          "none",
-          themeShadow,
-          isArbitraryVariableShadow,
-          isArbitraryShadow
-        ]
-      }],
-      /**
-       * Box Shadow Color
-       * @see https://tailwindcss.com/docs/box-shadow#setting-the-shadow-color
-       */
-      "shadow-color": [{
-        shadow: scaleColor()
-      }],
-      /**
-       * Inset Box Shadow
-       * @see https://tailwindcss.com/docs/box-shadow#adding-an-inset-shadow
-       */
-      "inset-shadow": [{
-        "inset-shadow": ["none", themeInsetShadow, isArbitraryVariableShadow, isArbitraryShadow]
-      }],
-      /**
-       * Inset Box Shadow Color
-       * @see https://tailwindcss.com/docs/box-shadow#setting-the-inset-shadow-color
-       */
-      "inset-shadow-color": [{
-        "inset-shadow": scaleColor()
-      }],
-      /**
-       * Ring Width
-       * @see https://tailwindcss.com/docs/box-shadow#adding-a-ring
-       */
-      "ring-w": [{
-        ring: scaleBorderWidth()
-      }],
-      /**
-       * Ring Width Inset
-       * @see https://v3.tailwindcss.com/docs/ring-width#inset-rings
-       * @deprecated since Tailwind CSS v4.0.0
-       * @see https://github.com/tailwindlabs/tailwindcss/blob/v4.0.0/packages/tailwindcss/src/utilities.ts#L4158
-       */
-      "ring-w-inset": ["ring-inset"],
-      /**
-       * Ring Color
-       * @see https://tailwindcss.com/docs/box-shadow#setting-the-ring-color
-       */
-      "ring-color": [{
-        ring: scaleColor()
-      }],
-      /**
-       * Ring Offset Width
-       * @see https://v3.tailwindcss.com/docs/ring-offset-width
-       * @deprecated since Tailwind CSS v4.0.0
-       * @see https://github.com/tailwindlabs/tailwindcss/blob/v4.0.0/packages/tailwindcss/src/utilities.ts#L4158
-       */
-      "ring-offset-w": [{
-        "ring-offset": [isNumber, isArbitraryLength]
-      }],
-      /**
-       * Ring Offset Color
-       * @see https://v3.tailwindcss.com/docs/ring-offset-color
-       * @deprecated since Tailwind CSS v4.0.0
-       * @see https://github.com/tailwindlabs/tailwindcss/blob/v4.0.0/packages/tailwindcss/src/utilities.ts#L4158
-       */
-      "ring-offset-color": [{
-        "ring-offset": scaleColor()
-      }],
-      /**
-       * Inset Ring Width
-       * @see https://tailwindcss.com/docs/box-shadow#adding-an-inset-ring
-       */
-      "inset-ring-w": [{
-        "inset-ring": scaleBorderWidth()
-      }],
-      /**
-       * Inset Ring Color
-       * @see https://tailwindcss.com/docs/box-shadow#setting-the-inset-ring-color
-       */
-      "inset-ring-color": [{
-        "inset-ring": scaleColor()
-      }],
-      /**
-       * Text Shadow
-       * @see https://tailwindcss.com/docs/text-shadow
-       */
-      "text-shadow": [{
-        "text-shadow": ["none", themeTextShadow, isArbitraryVariableShadow, isArbitraryShadow]
-      }],
-      /**
-       * Text Shadow Color
-       * @see https://tailwindcss.com/docs/text-shadow#setting-the-shadow-color
-       */
-      "text-shadow-color": [{
-        "text-shadow": scaleColor()
-      }],
-      /**
-       * Opacity
-       * @see https://tailwindcss.com/docs/opacity
-       */
-      opacity: [{
-        opacity: [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Mix Blend Mode
-       * @see https://tailwindcss.com/docs/mix-blend-mode
-       */
-      "mix-blend": [{
-        "mix-blend": [...scaleBlendMode(), "plus-darker", "plus-lighter"]
-      }],
-      /**
-       * Background Blend Mode
-       * @see https://tailwindcss.com/docs/background-blend-mode
-       */
-      "bg-blend": [{
-        "bg-blend": scaleBlendMode()
-      }],
-      /**
-       * Mask Clip
-       * @see https://tailwindcss.com/docs/mask-clip
-       */
-      "mask-clip": [{
-        "mask-clip": ["border", "padding", "content", "fill", "stroke", "view"]
-      }, "mask-no-clip"],
-      /**
-       * Mask Composite
-       * @see https://tailwindcss.com/docs/mask-composite
-       */
-      "mask-composite": [{
-        mask: ["add", "subtract", "intersect", "exclude"]
-      }],
-      /**
-       * Mask Image
-       * @see https://tailwindcss.com/docs/mask-image
-       */
-      "mask-image-linear-pos": [{
-        "mask-linear": [isNumber]
-      }],
-      "mask-image-linear-from-pos": [{
-        "mask-linear-from": scaleMaskImagePosition()
-      }],
-      "mask-image-linear-to-pos": [{
-        "mask-linear-to": scaleMaskImagePosition()
-      }],
-      "mask-image-linear-from-color": [{
-        "mask-linear-from": scaleColor()
-      }],
-      "mask-image-linear-to-color": [{
-        "mask-linear-to": scaleColor()
-      }],
-      "mask-image-t-from-pos": [{
-        "mask-t-from": scaleMaskImagePosition()
-      }],
-      "mask-image-t-to-pos": [{
-        "mask-t-to": scaleMaskImagePosition()
-      }],
-      "mask-image-t-from-color": [{
-        "mask-t-from": scaleColor()
-      }],
-      "mask-image-t-to-color": [{
-        "mask-t-to": scaleColor()
-      }],
-      "mask-image-r-from-pos": [{
-        "mask-r-from": scaleMaskImagePosition()
-      }],
-      "mask-image-r-to-pos": [{
-        "mask-r-to": scaleMaskImagePosition()
-      }],
-      "mask-image-r-from-color": [{
-        "mask-r-from": scaleColor()
-      }],
-      "mask-image-r-to-color": [{
-        "mask-r-to": scaleColor()
-      }],
-      "mask-image-b-from-pos": [{
-        "mask-b-from": scaleMaskImagePosition()
-      }],
-      "mask-image-b-to-pos": [{
-        "mask-b-to": scaleMaskImagePosition()
-      }],
-      "mask-image-b-from-color": [{
-        "mask-b-from": scaleColor()
-      }],
-      "mask-image-b-to-color": [{
-        "mask-b-to": scaleColor()
-      }],
-      "mask-image-l-from-pos": [{
-        "mask-l-from": scaleMaskImagePosition()
-      }],
-      "mask-image-l-to-pos": [{
-        "mask-l-to": scaleMaskImagePosition()
-      }],
-      "mask-image-l-from-color": [{
-        "mask-l-from": scaleColor()
-      }],
-      "mask-image-l-to-color": [{
-        "mask-l-to": scaleColor()
-      }],
-      "mask-image-x-from-pos": [{
-        "mask-x-from": scaleMaskImagePosition()
-      }],
-      "mask-image-x-to-pos": [{
-        "mask-x-to": scaleMaskImagePosition()
-      }],
-      "mask-image-x-from-color": [{
-        "mask-x-from": scaleColor()
-      }],
-      "mask-image-x-to-color": [{
-        "mask-x-to": scaleColor()
-      }],
-      "mask-image-y-from-pos": [{
-        "mask-y-from": scaleMaskImagePosition()
-      }],
-      "mask-image-y-to-pos": [{
-        "mask-y-to": scaleMaskImagePosition()
-      }],
-      "mask-image-y-from-color": [{
-        "mask-y-from": scaleColor()
-      }],
-      "mask-image-y-to-color": [{
-        "mask-y-to": scaleColor()
-      }],
-      "mask-image-radial": [{
-        "mask-radial": [isArbitraryVariable, isArbitraryValue]
-      }],
-      "mask-image-radial-from-pos": [{
-        "mask-radial-from": scaleMaskImagePosition()
-      }],
-      "mask-image-radial-to-pos": [{
-        "mask-radial-to": scaleMaskImagePosition()
-      }],
-      "mask-image-radial-from-color": [{
-        "mask-radial-from": scaleColor()
-      }],
-      "mask-image-radial-to-color": [{
-        "mask-radial-to": scaleColor()
-      }],
-      "mask-image-radial-shape": [{
-        "mask-radial": ["circle", "ellipse"]
-      }],
-      "mask-image-radial-size": [{
-        "mask-radial": [{
-          closest: ["side", "corner"],
-          farthest: ["side", "corner"]
-        }]
-      }],
-      "mask-image-radial-pos": [{
-        "mask-radial-at": scalePosition()
-      }],
-      "mask-image-conic-pos": [{
-        "mask-conic": [isNumber]
-      }],
-      "mask-image-conic-from-pos": [{
-        "mask-conic-from": scaleMaskImagePosition()
-      }],
-      "mask-image-conic-to-pos": [{
-        "mask-conic-to": scaleMaskImagePosition()
-      }],
-      "mask-image-conic-from-color": [{
-        "mask-conic-from": scaleColor()
-      }],
-      "mask-image-conic-to-color": [{
-        "mask-conic-to": scaleColor()
-      }],
-      /**
-       * Mask Mode
-       * @see https://tailwindcss.com/docs/mask-mode
-       */
-      "mask-mode": [{
-        mask: ["alpha", "luminance", "match"]
-      }],
-      /**
-       * Mask Origin
-       * @see https://tailwindcss.com/docs/mask-origin
-       */
-      "mask-origin": [{
-        "mask-origin": ["border", "padding", "content", "fill", "stroke", "view"]
-      }],
-      /**
-       * Mask Position
-       * @see https://tailwindcss.com/docs/mask-position
-       */
-      "mask-position": [{
-        mask: scaleBgPosition()
-      }],
-      /**
-       * Mask Repeat
-       * @see https://tailwindcss.com/docs/mask-repeat
-       */
-      "mask-repeat": [{
-        mask: scaleBgRepeat()
-      }],
-      /**
-       * Mask Size
-       * @see https://tailwindcss.com/docs/mask-size
-       */
-      "mask-size": [{
-        mask: scaleBgSize()
-      }],
-      /**
-       * Mask Type
-       * @see https://tailwindcss.com/docs/mask-type
-       */
-      "mask-type": [{
-        "mask-type": ["alpha", "luminance"]
-      }],
-      /**
-       * Mask Image
-       * @see https://tailwindcss.com/docs/mask-image
-       */
-      "mask-image": [{
-        mask: ["none", isArbitraryVariable, isArbitraryValue]
-      }],
-      // ---------------
-      // --- Filters ---
-      // ---------------
-      /**
-       * Filter
-       * @see https://tailwindcss.com/docs/filter
-       */
-      filter: [{
-        filter: [
-          // Deprecated since Tailwind CSS v3.0.0
-          "",
-          "none",
-          isArbitraryVariable,
-          isArbitraryValue
-        ]
-      }],
-      /**
-       * Blur
-       * @see https://tailwindcss.com/docs/blur
-       */
-      blur: [{
-        blur: scaleBlur()
-      }],
-      /**
-       * Brightness
-       * @see https://tailwindcss.com/docs/brightness
-       */
-      brightness: [{
-        brightness: [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Contrast
-       * @see https://tailwindcss.com/docs/contrast
-       */
-      contrast: [{
-        contrast: [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Drop Shadow
-       * @see https://tailwindcss.com/docs/drop-shadow
-       */
-      "drop-shadow": [{
-        "drop-shadow": [
-          // Deprecated since Tailwind CSS v4.0.0
-          "",
-          "none",
-          themeDropShadow,
-          isArbitraryVariableShadow,
-          isArbitraryShadow
-        ]
-      }],
-      /**
-       * Drop Shadow Color
-       * @see https://tailwindcss.com/docs/filter-drop-shadow#setting-the-shadow-color
-       */
-      "drop-shadow-color": [{
-        "drop-shadow": scaleColor()
-      }],
-      /**
-       * Grayscale
-       * @see https://tailwindcss.com/docs/grayscale
-       */
-      grayscale: [{
-        grayscale: ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Hue Rotate
-       * @see https://tailwindcss.com/docs/hue-rotate
-       */
-      "hue-rotate": [{
-        "hue-rotate": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Invert
-       * @see https://tailwindcss.com/docs/invert
-       */
-      invert: [{
-        invert: ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Saturate
-       * @see https://tailwindcss.com/docs/saturate
-       */
-      saturate: [{
-        saturate: [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Sepia
-       * @see https://tailwindcss.com/docs/sepia
-       */
-      sepia: [{
-        sepia: ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Filter
-       * @see https://tailwindcss.com/docs/backdrop-filter
-       */
-      "backdrop-filter": [{
-        "backdrop-filter": [
-          // Deprecated since Tailwind CSS v3.0.0
-          "",
-          "none",
-          isArbitraryVariable,
-          isArbitraryValue
-        ]
-      }],
-      /**
-       * Backdrop Blur
-       * @see https://tailwindcss.com/docs/backdrop-blur
-       */
-      "backdrop-blur": [{
-        "backdrop-blur": scaleBlur()
-      }],
-      /**
-       * Backdrop Brightness
-       * @see https://tailwindcss.com/docs/backdrop-brightness
-       */
-      "backdrop-brightness": [{
-        "backdrop-brightness": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Contrast
-       * @see https://tailwindcss.com/docs/backdrop-contrast
-       */
-      "backdrop-contrast": [{
-        "backdrop-contrast": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Grayscale
-       * @see https://tailwindcss.com/docs/backdrop-grayscale
-       */
-      "backdrop-grayscale": [{
-        "backdrop-grayscale": ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Hue Rotate
-       * @see https://tailwindcss.com/docs/backdrop-hue-rotate
-       */
-      "backdrop-hue-rotate": [{
-        "backdrop-hue-rotate": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Invert
-       * @see https://tailwindcss.com/docs/backdrop-invert
-       */
-      "backdrop-invert": [{
-        "backdrop-invert": ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Opacity
-       * @see https://tailwindcss.com/docs/backdrop-opacity
-       */
-      "backdrop-opacity": [{
-        "backdrop-opacity": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Saturate
-       * @see https://tailwindcss.com/docs/backdrop-saturate
-       */
-      "backdrop-saturate": [{
-        "backdrop-saturate": [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Backdrop Sepia
-       * @see https://tailwindcss.com/docs/backdrop-sepia
-       */
-      "backdrop-sepia": [{
-        "backdrop-sepia": ["", isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      // --------------
-      // --- Tables ---
-      // --------------
-      /**
-       * Border Collapse
-       * @see https://tailwindcss.com/docs/border-collapse
-       */
-      "border-collapse": [{
-        border: ["collapse", "separate"]
-      }],
-      /**
-       * Border Spacing
-       * @see https://tailwindcss.com/docs/border-spacing
-       */
-      "border-spacing": [{
-        "border-spacing": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Border Spacing X
-       * @see https://tailwindcss.com/docs/border-spacing
-       */
-      "border-spacing-x": [{
-        "border-spacing-x": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Border Spacing Y
-       * @see https://tailwindcss.com/docs/border-spacing
-       */
-      "border-spacing-y": [{
-        "border-spacing-y": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Table Layout
-       * @see https://tailwindcss.com/docs/table-layout
-       */
-      "table-layout": [{
-        table: ["auto", "fixed"]
-      }],
-      /**
-       * Caption Side
-       * @see https://tailwindcss.com/docs/caption-side
-       */
-      caption: [{
-        caption: ["top", "bottom"]
-      }],
-      // ---------------------------------
-      // --- Transitions and Animation ---
-      // ---------------------------------
-      /**
-       * Transition Property
-       * @see https://tailwindcss.com/docs/transition-property
-       */
-      transition: [{
-        transition: ["", "all", "colors", "opacity", "shadow", "transform", "none", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Transition Behavior
-       * @see https://tailwindcss.com/docs/transition-behavior
-       */
-      "transition-behavior": [{
-        transition: ["normal", "discrete"]
-      }],
-      /**
-       * Transition Duration
-       * @see https://tailwindcss.com/docs/transition-duration
-       */
-      duration: [{
-        duration: [isNumber, "initial", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Transition Timing Function
-       * @see https://tailwindcss.com/docs/transition-timing-function
-       */
-      ease: [{
-        ease: ["linear", "initial", themeEase, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Transition Delay
-       * @see https://tailwindcss.com/docs/transition-delay
-       */
-      delay: [{
-        delay: [isNumber, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Animation
-       * @see https://tailwindcss.com/docs/animation
-       */
-      animate: [{
-        animate: ["none", themeAnimate, isArbitraryVariable, isArbitraryValue]
-      }],
-      // ------------------
-      // --- Transforms ---
-      // ------------------
-      /**
-       * Backface Visibility
-       * @see https://tailwindcss.com/docs/backface-visibility
-       */
-      backface: [{
-        backface: ["hidden", "visible"]
-      }],
-      /**
-       * Perspective
-       * @see https://tailwindcss.com/docs/perspective
-       */
-      perspective: [{
-        perspective: [themePerspective, isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Perspective Origin
-       * @see https://tailwindcss.com/docs/perspective-origin
-       */
-      "perspective-origin": [{
-        "perspective-origin": scalePositionWithArbitrary()
-      }],
-      /**
-       * Rotate
-       * @see https://tailwindcss.com/docs/rotate
-       */
-      rotate: [{
-        rotate: scaleRotate()
-      }],
-      /**
-       * Rotate X
-       * @see https://tailwindcss.com/docs/rotate
-       */
-      "rotate-x": [{
-        "rotate-x": scaleRotate()
-      }],
-      /**
-       * Rotate Y
-       * @see https://tailwindcss.com/docs/rotate
-       */
-      "rotate-y": [{
-        "rotate-y": scaleRotate()
-      }],
-      /**
-       * Rotate Z
-       * @see https://tailwindcss.com/docs/rotate
-       */
-      "rotate-z": [{
-        "rotate-z": scaleRotate()
-      }],
-      /**
-       * Scale
-       * @see https://tailwindcss.com/docs/scale
-       */
-      scale: [{
-        scale: scaleScale()
-      }],
-      /**
-       * Scale X
-       * @see https://tailwindcss.com/docs/scale
-       */
-      "scale-x": [{
-        "scale-x": scaleScale()
-      }],
-      /**
-       * Scale Y
-       * @see https://tailwindcss.com/docs/scale
-       */
-      "scale-y": [{
-        "scale-y": scaleScale()
-      }],
-      /**
-       * Scale Z
-       * @see https://tailwindcss.com/docs/scale
-       */
-      "scale-z": [{
-        "scale-z": scaleScale()
-      }],
-      /**
-       * Scale 3D
-       * @see https://tailwindcss.com/docs/scale
-       */
-      "scale-3d": ["scale-3d"],
-      /**
-       * Skew
-       * @see https://tailwindcss.com/docs/skew
-       */
-      skew: [{
-        skew: scaleSkew()
-      }],
-      /**
-       * Skew X
-       * @see https://tailwindcss.com/docs/skew
-       */
-      "skew-x": [{
-        "skew-x": scaleSkew()
-      }],
-      /**
-       * Skew Y
-       * @see https://tailwindcss.com/docs/skew
-       */
-      "skew-y": [{
-        "skew-y": scaleSkew()
-      }],
-      /**
-       * Transform
-       * @see https://tailwindcss.com/docs/transform
-       */
-      transform: [{
-        transform: [isArbitraryVariable, isArbitraryValue, "", "none", "gpu", "cpu"]
-      }],
-      /**
-       * Transform Origin
-       * @see https://tailwindcss.com/docs/transform-origin
-       */
-      "transform-origin": [{
-        origin: scalePositionWithArbitrary()
-      }],
-      /**
-       * Transform Style
-       * @see https://tailwindcss.com/docs/transform-style
-       */
-      "transform-style": [{
-        transform: ["3d", "flat"]
-      }],
-      /**
-       * Translate
-       * @see https://tailwindcss.com/docs/translate
-       */
-      translate: [{
-        translate: scaleTranslate()
-      }],
-      /**
-       * Translate X
-       * @see https://tailwindcss.com/docs/translate
-       */
-      "translate-x": [{
-        "translate-x": scaleTranslate()
-      }],
-      /**
-       * Translate Y
-       * @see https://tailwindcss.com/docs/translate
-       */
-      "translate-y": [{
-        "translate-y": scaleTranslate()
-      }],
-      /**
-       * Translate Z
-       * @see https://tailwindcss.com/docs/translate
-       */
-      "translate-z": [{
-        "translate-z": scaleTranslate()
-      }],
-      /**
-       * Translate None
-       * @see https://tailwindcss.com/docs/translate
-       */
-      "translate-none": ["translate-none"],
-      // ---------------------
-      // --- Interactivity ---
-      // ---------------------
-      /**
-       * Accent Color
-       * @see https://tailwindcss.com/docs/accent-color
-       */
-      accent: [{
-        accent: scaleColor()
-      }],
-      /**
-       * Appearance
-       * @see https://tailwindcss.com/docs/appearance
-       */
-      appearance: [{
-        appearance: ["none", "auto"]
-      }],
-      /**
-       * Caret Color
-       * @see https://tailwindcss.com/docs/just-in-time-mode#caret-color-utilities
-       */
-      "caret-color": [{
-        caret: scaleColor()
-      }],
-      /**
-       * Color Scheme
-       * @see https://tailwindcss.com/docs/color-scheme
-       */
-      "color-scheme": [{
-        scheme: ["normal", "dark", "light", "light-dark", "only-dark", "only-light"]
-      }],
-      /**
-       * Cursor
-       * @see https://tailwindcss.com/docs/cursor
-       */
-      cursor: [{
-        cursor: ["auto", "default", "pointer", "wait", "text", "move", "help", "not-allowed", "none", "context-menu", "progress", "cell", "crosshair", "vertical-text", "alias", "copy", "no-drop", "grab", "grabbing", "all-scroll", "col-resize", "row-resize", "n-resize", "e-resize", "s-resize", "w-resize", "ne-resize", "nw-resize", "se-resize", "sw-resize", "ew-resize", "ns-resize", "nesw-resize", "nwse-resize", "zoom-in", "zoom-out", isArbitraryVariable, isArbitraryValue]
-      }],
-      /**
-       * Field Sizing
-       * @see https://tailwindcss.com/docs/field-sizing
-       */
-      "field-sizing": [{
-        "field-sizing": ["fixed", "content"]
-      }],
-      /**
-       * Pointer Events
-       * @see https://tailwindcss.com/docs/pointer-events
-       */
-      "pointer-events": [{
-        "pointer-events": ["auto", "none"]
-      }],
-      /**
-       * Resize
-       * @see https://tailwindcss.com/docs/resize
-       */
-      resize: [{
-        resize: ["none", "", "y", "x"]
-      }],
-      /**
-       * Scroll Behavior
-       * @see https://tailwindcss.com/docs/scroll-behavior
-       */
-      "scroll-behavior": [{
-        scroll: ["auto", "smooth"]
-      }],
-      /**
-       * Scroll Margin
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-m": [{
-        "scroll-m": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin X
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-mx": [{
-        "scroll-mx": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Y
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-my": [{
-        "scroll-my": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Start
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-ms": [{
-        "scroll-ms": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin End
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-me": [{
-        "scroll-me": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Top
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-mt": [{
-        "scroll-mt": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Right
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-mr": [{
-        "scroll-mr": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Bottom
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-mb": [{
-        "scroll-mb": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Margin Left
-       * @see https://tailwindcss.com/docs/scroll-margin
-       */
-      "scroll-ml": [{
-        "scroll-ml": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-p": [{
-        "scroll-p": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding X
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-px": [{
-        "scroll-px": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Y
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-py": [{
-        "scroll-py": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Start
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-ps": [{
-        "scroll-ps": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding End
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-pe": [{
-        "scroll-pe": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Top
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-pt": [{
-        "scroll-pt": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Right
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-pr": [{
-        "scroll-pr": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Bottom
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-pb": [{
-        "scroll-pb": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Padding Left
-       * @see https://tailwindcss.com/docs/scroll-padding
-       */
-      "scroll-pl": [{
-        "scroll-pl": scaleUnambiguousSpacing()
-      }],
-      /**
-       * Scroll Snap Align
-       * @see https://tailwindcss.com/docs/scroll-snap-align
-       */
-      "snap-align": [{
-        snap: ["start", "end", "center", "align-none"]
-      }],
-      /**
-       * Scroll Snap Stop
-       * @see https://tailwindcss.com/docs/scroll-snap-stop
-       */
-      "snap-stop": [{
-        snap: ["normal", "always"]
-      }],
-      /**
-       * Scroll Snap Type
-       * @see https://tailwindcss.com/docs/scroll-snap-type
-       */
-      "snap-type": [{
-        snap: ["none", "x", "y", "both"]
-      }],
-      /**
-       * Scroll Snap Type Strictness
-       * @see https://tailwindcss.com/docs/scroll-snap-type
-       */
-      "snap-strictness": [{
-        snap: ["mandatory", "proximity"]
-      }],
-      /**
-       * Touch Action
-       * @see https://tailwindcss.com/docs/touch-action
-       */
-      touch: [{
-        touch: ["auto", "none", "manipulation"]
-      }],
-      /**
-       * Touch Action X
-       * @see https://tailwindcss.com/docs/touch-action
-       */
-      "touch-x": [{
-        "touch-pan": ["x", "left", "right"]
-      }],
-      /**
-       * Touch Action Y
-       * @see https://tailwindcss.com/docs/touch-action
-       */
-      "touch-y": [{
-        "touch-pan": ["y", "up", "down"]
-      }],
-      /**
-       * Touch Action Pinch Zoom
-       * @see https://tailwindcss.com/docs/touch-action
-       */
-      "touch-pz": ["touch-pinch-zoom"],
-      /**
-       * User Select
-       * @see https://tailwindcss.com/docs/user-select
-       */
-      select: [{
-        select: ["none", "text", "all", "auto"]
-      }],
-      /**
-       * Will Change
-       * @see https://tailwindcss.com/docs/will-change
-       */
-      "will-change": [{
-        "will-change": ["auto", "scroll", "contents", "transform", isArbitraryVariable, isArbitraryValue]
-      }],
-      // -----------
-      // --- SVG ---
-      // -----------
-      /**
-       * Fill
-       * @see https://tailwindcss.com/docs/fill
-       */
-      fill: [{
-        fill: ["none", ...scaleColor()]
-      }],
-      /**
-       * Stroke Width
-       * @see https://tailwindcss.com/docs/stroke-width
-       */
-      "stroke-w": [{
-        stroke: [isNumber, isArbitraryVariableLength, isArbitraryLength, isArbitraryNumber]
-      }],
-      /**
-       * Stroke
-       * @see https://tailwindcss.com/docs/stroke
-       */
-      stroke: [{
-        stroke: ["none", ...scaleColor()]
-      }],
-      // ---------------------
-      // --- Accessibility ---
-      // ---------------------
-      /**
-       * Forced Color Adjust
-       * @see https://tailwindcss.com/docs/forced-color-adjust
-       */
-      "forced-color-adjust": [{
-        "forced-color-adjust": ["auto", "none"]
-      }]
-    },
-    conflictingClassGroups: {
-      overflow: ["overflow-x", "overflow-y"],
-      overscroll: ["overscroll-x", "overscroll-y"],
-      inset: ["inset-x", "inset-y", "start", "end", "top", "right", "bottom", "left"],
-      "inset-x": ["right", "left"],
-      "inset-y": ["top", "bottom"],
-      flex: ["basis", "grow", "shrink"],
-      gap: ["gap-x", "gap-y"],
-      p: ["px", "py", "ps", "pe", "pt", "pr", "pb", "pl"],
-      px: ["pr", "pl"],
-      py: ["pt", "pb"],
-      m: ["mx", "my", "ms", "me", "mt", "mr", "mb", "ml"],
-      mx: ["mr", "ml"],
-      my: ["mt", "mb"],
-      size: ["w", "h"],
-      "font-size": ["leading"],
-      "fvn-normal": ["fvn-ordinal", "fvn-slashed-zero", "fvn-figure", "fvn-spacing", "fvn-fraction"],
-      "fvn-ordinal": ["fvn-normal"],
-      "fvn-slashed-zero": ["fvn-normal"],
-      "fvn-figure": ["fvn-normal"],
-      "fvn-spacing": ["fvn-normal"],
-      "fvn-fraction": ["fvn-normal"],
-      "line-clamp": ["display", "overflow"],
-      rounded: ["rounded-s", "rounded-e", "rounded-t", "rounded-r", "rounded-b", "rounded-l", "rounded-ss", "rounded-se", "rounded-ee", "rounded-es", "rounded-tl", "rounded-tr", "rounded-br", "rounded-bl"],
-      "rounded-s": ["rounded-ss", "rounded-es"],
-      "rounded-e": ["rounded-se", "rounded-ee"],
-      "rounded-t": ["rounded-tl", "rounded-tr"],
-      "rounded-r": ["rounded-tr", "rounded-br"],
-      "rounded-b": ["rounded-br", "rounded-bl"],
-      "rounded-l": ["rounded-tl", "rounded-bl"],
-      "border-spacing": ["border-spacing-x", "border-spacing-y"],
-      "border-w": ["border-w-x", "border-w-y", "border-w-s", "border-w-e", "border-w-t", "border-w-r", "border-w-b", "border-w-l"],
-      "border-w-x": ["border-w-r", "border-w-l"],
-      "border-w-y": ["border-w-t", "border-w-b"],
-      "border-color": ["border-color-x", "border-color-y", "border-color-s", "border-color-e", "border-color-t", "border-color-r", "border-color-b", "border-color-l"],
-      "border-color-x": ["border-color-r", "border-color-l"],
-      "border-color-y": ["border-color-t", "border-color-b"],
-      translate: ["translate-x", "translate-y", "translate-none"],
-      "translate-none": ["translate", "translate-x", "translate-y", "translate-z"],
-      "scroll-m": ["scroll-mx", "scroll-my", "scroll-ms", "scroll-me", "scroll-mt", "scroll-mr", "scroll-mb", "scroll-ml"],
-      "scroll-mx": ["scroll-mr", "scroll-ml"],
-      "scroll-my": ["scroll-mt", "scroll-mb"],
-      "scroll-p": ["scroll-px", "scroll-py", "scroll-ps", "scroll-pe", "scroll-pt", "scroll-pr", "scroll-pb", "scroll-pl"],
-      "scroll-px": ["scroll-pr", "scroll-pl"],
-      "scroll-py": ["scroll-pt", "scroll-pb"],
-      touch: ["touch-x", "touch-y", "touch-pz"],
-      "touch-x": ["touch"],
-      "touch-y": ["touch"],
-      "touch-pz": ["touch"]
-    },
-    conflictingClassGroupModifiers: {
-      "font-size": ["leading"]
-    },
-    orderSensitiveModifiers: ["*", "**", "after", "backdrop", "before", "details-content", "file", "first-letter", "first-line", "marker", "placeholder", "selection"]
-  };
-};
-var twMerge = /* @__PURE__ */ createTailwindMerge(getDefaultConfig);
-
-// lib/utils.ts
-function cn(...inputs) {
-  return twMerge(clsx(inputs));
-}
-
-// components/ui/liquid-text-utils/liquid-text-core-canvas.ts
-var import_react2 = __toESM(require_react(), 1);
-var defaultMaxDpr = 2;
-function sizeCanvas(canvas, width, height, maxDpr = defaultMaxDpr) {
-  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-  canvas.width = Math.max(1, Math.round(width * dpr));
-  canvas.height = Math.max(1, Math.round(height * dpr));
-  return dpr;
-}
-function useElementSize(ref) {
-  const [size, setSize] = (0, import_react2.useState)({ width: 0, height: 0 });
-  (0, import_react2.useEffect)(() => {
-    const element = ref.current;
-    if (!element) return;
-    const update = () => setSize({ width: element.clientWidth, height: element.clientHeight });
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return size;
-}
-
-// components/ui/liquid-text-utils/liquid-text-core-loop.ts
-var import_react3 = __toESM(require_react(), 1);
-function useVisibleLoop(ref, frame, options) {
-  (0, import_react3.useEffect)(() => {
-    const element = ref.current;
-    if (!options.enabled || !element) return;
-    let raf = 0;
-    let previous = performance.now();
-    let nearViewport = true;
-    const stop = () => {
-      if (raf) cancelAnimationFrame(raf);
-      raf = 0;
-    };
-    const tick = (now) => {
-      raf = 0;
-      if (document.visibilityState === "hidden" || !nearViewport) return;
-      frame(Math.min(0.05, Math.max(0, (now - previous) / 1e3)));
-      previous = now;
-      raf = requestAnimationFrame(tick);
-    };
-    const start = () => {
-      if (!raf && nearViewport && document.visibilityState !== "hidden") {
-        previous = performance.now();
-        raf = requestAnimationFrame(tick);
-      }
-    };
-    const onVisibility = () => document.visibilityState === "hidden" ? stop() : start();
-    const onSkipped = (event) => {
-      nearViewport = !event.skipped;
-      nearViewport ? start() : stop();
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      nearViewport = entry.isIntersecting;
-      nearViewport ? start() : stop();
-    }, { rootMargin: "160px" });
-    observer.observe(element);
-    document.addEventListener("visibilitychange", onVisibility);
-    element.addEventListener("contentvisibilityautostatechange", onSkipped);
-    start();
-    return () => {
-      stop();
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
-      element.removeEventListener("contentvisibilityautostatechange", onSkipped);
-    };
-  }, [frame, options.enabled, ref]);
-}
-
-// components/ui/liquid-text-utils/liquid-text-core-tone.ts
-var import_react4 = __toESM(require_react(), 1);
-var getSnapshot = () => document.documentElement.classList.contains("dark") ? "dark" : "light";
-var subscribe = (notify) => {
-  const observer = new MutationObserver(notify);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  return () => observer.disconnect();
-};
-function useBjorkTone(tone) {
-  const detected = (0, import_react4.useSyncExternalStore)(subscribe, getSnapshot, () => "light");
-  return tone ?? detected;
-}
-
-// components/ui/liquid-text-utils/liquid-text-core-palette.ts
-var BJORK_PALETTE = {
-  light: { text: "#171717", highlight: "#ffffff", background: "#f5f5f4" },
-  dark: { text: "#f5f5f4", highlight: "#ffffff", background: "#171717" }
-};
-
-// components/ui/liquid-text.tsx
-var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
-var MAX_TRAIL = 10;
-var webgl2Support = null;
-function getWebGL2Support() {
-  if (webgl2Support === null) {
-    try {
-      const probe = document.createElement("canvas");
-      const ctx = probe.getContext("webgl2");
-      webgl2Support = !!ctx;
-      ctx?.getExtension("WEBGL_lose_context")?.loseContext();
-    } catch {
-      webgl2Support = false;
-    }
-  }
-  return webgl2Support;
-}
-var pendingRelease = /* @__PURE__ */ new WeakMap();
-function claimCanvas(canvas) {
-  const t = pendingRelease.get(canvas);
-  if (t !== void 0) {
-    window.clearTimeout(t);
-    pendingRelease.delete(canvas);
-  }
-}
-function releaseCanvas(canvas, gl) {
-  pendingRelease.set(
-    canvas,
-    window.setTimeout(() => {
-      pendingRelease.delete(canvas);
-      if (!gl.isContextLost())
-        gl.getExtension("WEBGL_lose_context")?.loseContext();
-    }, 0)
-  );
-}
-var subscribeNoop = () => () => {
-};
-var getServerSupport = () => true;
-var scratchCtx = null;
-function getScratch() {
-  if (!scratchCtx)
-    scratchCtx = document.createElement("canvas").getContext("2d");
-  return scratchCtx;
-}
-function parseColor(input, fallback) {
-  const ctx = getScratch();
-  if (!ctx) return [...fallback, 1];
-  ctx.fillStyle = "#000";
-  ctx.fillStyle = input;
-  const v = String(ctx.fillStyle);
-  if (v.startsWith("#")) {
-    const n = parseInt(v.slice(1, 7), 16);
-    return [
-      (n >> 16 & 255) / 255,
-      (n >> 8 & 255) / 255,
-      (n & 255) / 255,
-      1
-    ];
-  }
-  const m = v.match(/[\d.]+/g);
-  if (!m || m.length < 3) return [...fallback, 1];
-  return [
-    +m[0] / 255,
-    +m[1] / 255,
-    +m[2] / 255,
-    m[3] !== void 0 ? +m[3] : 1
-  ];
-}
-function computeLayout(width, text, family, weight, maxFont) {
-  const ctx = getScratch();
-  if (!ctx || width < 8) return null;
-  const setFont = (px) => {
-    ctx.font = `${weight} ${px}px ${family}`;
-    if ("letterSpacing" in ctx)
-      ctx.letterSpacing = `${-0.025 * px}px`;
-  };
-  setFont(100);
-  const w100 = Math.max(1, ctx.measureText(text).width);
-  const fontSize = Math.max(14, Math.min(maxFont, width * 0.82 * 100 / w100));
-  setFont(fontSize);
-  const m = ctx.measureText(text);
-  const asc = m.actualBoundingBoxAscent || fontSize * 0.72;
-  const desc = m.actualBoundingBoxDescent || 0;
-  const height = Math.round(fontSize * 1.6);
-  const baseline = height * 0.53 + (asc - desc) / 2;
-  return {
-    width,
-    height,
-    fontSize,
-    font: `${weight} ${fontSize}px ${family}`,
-    tracking: -0.025 * fontSize,
-    baseline,
-    textWidth: m.width,
-    inkTop: baseline - asc,
-    inkBottom: baseline + desc
-  };
-}
-var INF = 1e20;
-function edt1d(grid, offset, stride, length, f, v, z) {
-  v[0] = 0;
-  z[0] = -INF;
-  z[1] = INF;
-  f[0] = grid[offset];
-  for (let q = 1, k = 0, s = 0; q < length; q++) {
-    f[q] = grid[offset + q * stride];
-    const q2 = q * q;
-    do {
-      const r2 = v[k];
-      s = (f[q] - f[r2] + q2 - r2 * r2) / (q - r2) / 2;
-    } while (s <= z[k] && --k > -1);
-    k++;
-    v[k] = q;
-    z[k] = s;
-    z[k + 1] = INF;
-  }
-  for (let q = 0, k = 0; q < length; q++) {
-    while (z[k + 1] < q) k++;
-    const r2 = v[k];
-    const qr = q - r2;
-    grid[offset + q * stride] = f[r2] + qr * qr;
-  }
-}
-function edt(grid, w, h, f, v, z) {
-  for (let x = 0; x < w; x++) edt1d(grid, x, w, h, f, v, z);
-  for (let y = 0; y < h; y++) edt1d(grid, y * w, 1, w, f, v, z);
-}
-function buildField(layout, text) {
-  const scale = Math.min(1.25, 1800 / layout.width);
-  const w = Math.max(2, Math.round(layout.width * scale));
-  const h = Math.max(2, Math.round(layout.height * scale));
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.scale(scale, scale);
-  ctx.font = layout.font;
-  if ("letterSpacing" in ctx)
-    ctx.letterSpacing = `${layout.tracking}px`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#fff";
-  ctx.fillText(text, layout.width / 2, layout.baseline);
-  const img = ctx.getImageData(0, 0, w, h).data;
-  const n = w * h;
-  const outer = new Float64Array(n);
-  const inner = new Float64Array(n);
-  for (let i = 0; i < n; i++) {
-    const a = img[i * 4 + 3] / 255;
-    if (a >= 1) {
-      outer[i] = 0;
-      inner[i] = INF;
-    } else if (a <= 0) {
-      outer[i] = INF;
-      inner[i] = 0;
-    } else {
-      const d = 0.5 - a;
-      outer[i] = d > 0 ? d * d : 0;
-      inner[i] = d < 0 ? d * d : 0;
-    }
-  }
-  const len = Math.max(w, h);
-  const f = new Float64Array(len);
-  const v = new Uint32Array(len);
-  const z = new Float64Array(len + 1);
-  edt(outer, w, h, f, v, z);
-  edt(inner, w, h, f, v, z);
-  const data = new Float32Array(n);
-  for (let i = 0; i < n; i++)
-    data[i] = (Math.sqrt(outer[i]) - Math.sqrt(inner[i])) / scale;
-  const soft = Float32Array.from(data);
-  const tmp = new Float32Array(n);
-  const radius = Math.max(1, Math.round(layout.fontSize * 0.035 * scale));
-  for (let pass = 0; pass < 3; pass++) {
-    boxBlur(soft, tmp, w, h, radius, 1, w);
-    boxBlur(tmp, soft, h, w, radius, w, 1);
-  }
-  const packed = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) {
-    packed[i * 2] = data[i];
-    packed[i * 2 + 1] = soft[i];
-  }
-  return { data, packed, w, h, scale };
-}
-function boxBlur(src, dst, len, lines, r2, step, stride) {
-  const span = 2 * r2 + 1;
-  for (let line = 0; line < lines; line++) {
-    const base = line * stride;
-    let acc = 0;
-    for (let k = -r2; k <= r2; k++)
-      acc += src[base + Math.min(len - 1, Math.max(0, k)) * step];
-    for (let i = 0; i < len; i++) {
-      dst[base + i * step] = acc / span;
-      const out = Math.max(0, i - r2);
-      const inn = Math.min(len - 1, i + r2 + 1);
-      acc += src[base + inn * step] - src[base + out * step];
-    }
-  }
-}
-function sampleField(field, x, y) {
-  const fx = Math.min(field.w - 1, Math.max(0, Math.round(x * field.scale)));
-  const fy = Math.min(field.h - 1, Math.max(0, Math.round(y * field.scale)));
-  return field.data[fy * field.w + fx];
-}
-function nearestInside(field, x, y, inset) {
-  let px = x;
-  let py = y;
-  for (let i = 0; i < 10; i++) {
-    const d = sampleField(field, px, py) + inset;
-    if (Math.abs(d) < 0.5) break;
-    const e = 1.5;
-    const gx = (sampleField(field, px + e, py) - sampleField(field, px - e, py)) / (2 * e);
-    const gy = (sampleField(field, px, py + e) - sampleField(field, px, py - e)) / (2 * e);
-    const gl = Math.hypot(gx, gy) || 1;
-    px -= gx / gl * d;
-    py -= gy / gl * d;
-  }
-  return [px, py];
-}
-var VERT = `#version 300 es
-in vec2 aPos;
-void main() { gl_Position = vec4(aPos, 0.0, 1.0); }`;
-var FRAG = `#version 300 es
-precision highp float;
-uniform sampler2D uSdf;
-uniform vec2 uSize;
-uniform float uDpr;
-uniform float uCanvasH;
-uniform vec4 uBlob[${MAX_TRAIL}];
-uniform vec2 uWarp[${MAX_TRAIL}];
-uniform int uCount;
-uniform float uSigma;
-uniform float uBevel;
-uniform vec3 uInk;
-uniform vec3 uHi;
-uniform vec4 uAccent;
-uniform float uSpec;
-uniform float uShade;
-out vec4 outColor;
-
-float smin(float a, float b, float k) {
-  float h = max(k - abs(a - b), 0.0) / k;
-  return min(a, b) - h * h * k * 0.25;
-}
-
-float glyph(vec2 p, float soft) {
-  vec2 t = texture(uSdf, p / uSize).rg;
-  return mix(t.r, t.g, soft);
-}
-
-float field(vec2 p, float soft, out float g0) {
-  vec2 warp = vec2(0.0);
-  float wsum = 0.0;
-  for (int i = 0; i < ${MAX_TRAIL}; i++) {
-    if (i >= uCount) break;
-    vec2 d = p - uBlob[i].xy;
-    float g = exp(-dot(d, d) / (uSigma * uSigma));
-    warp += uWarp[i] * g;
-    wsum += g;
-  }
-  warp /= max(1.0, wsum);
-  float f = glyph(p - warp, soft);
-  g0 = f;
-  for (int i = 0; i < ${MAX_TRAIL}; i++) {
-    if (i >= uCount) break;
-    float r = uBlob[i].z;
-    if (r < 0.05) continue;
-    float b = length(p - uBlob[i].xy) - r;
-    f = smin(f, b, r * 1.45);
-  }
-  return f;
-}
-
-void main() {
-  vec2 p = vec2(gl_FragCoord.x, uCanvasH - gl_FragCoord.y) / uDpr;
-  float g0;
-  float f = field(p, 0.0, g0);
-  float fw = max(fwidth(f), 1e-4);
-  float alpha = clamp(0.5 - f / fw, 0.0, 1.0);
-  if (alpha <= 0.0) { outColor = vec4(0.0); return; }
-
-  float e = 1.0;
-  float tmp;
-  vec2 grad = vec2(
-    field(p + vec2(e, 0.0), 1.0, tmp) - field(p - vec2(e, 0.0), 1.0, tmp),
-    field(p + vec2(0.0, e), 1.0, tmp) - field(p - vec2(0.0, e), 1.0, tmp)
-  ) / (2.0 * e);
-  float fs = field(p, 1.0, tmp);
-  float gl = length(grad);
-  vec2 n2 = gl > 0.0 ? grad / gl : vec2(0.0);
-
-  // Circular cross-section: steep at the rim, flat in the middle of thick strokes.
-  float s = 1.0 - clamp(-min(fs, f + 0.5) / uBevel, 0.0, 1.0);
-  s = pow(s, 1.6);
-  vec3 N = normalize(vec3(n2 * s, sqrt(max(0.0, 1.0 - s * s))));
-  vec3 L = normalize(vec3(-0.45, -0.7, 0.62));
-  float diff = clamp(dot(N, L), 0.0, 1.0);
-  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-  float spec = pow(max(dot(N, H), 0.0), 48.0);
-
-  vec3 col = uInk * mix(1.0 - uShade, 1.0, diff);
-  float pulled = clamp((g0 - f) / uBevel, 0.0, 1.0);
-  col = mix(col, uAccent.rgb, pulled * uAccent.a);
-  col += uHi * spec * uSpec;
-  outColor = vec4(col * alpha, alpha);
-}`;
-function compile(gl, type, src) {
-  const sh = gl.createShader(type);
-  if (!sh) return null;
-  gl.shaderSource(sh, src);
-  gl.compileShader(sh);
-  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) {
-    console.warn("LiquidText shader:", gl.getShaderInfoLog(sh));
-    gl.deleteShader(sh);
-    return null;
-  }
-  return sh;
-}
-function createSim() {
-  return {
-    n: 8,
-    x: new Float32Array(MAX_TRAIL),
-    y: new Float32Array(MAX_TRAIL),
-    vx: new Float32Array(MAX_TRAIL),
-    vy: new Float32Array(MAX_TRAIL),
-    mass: 0,
-    massV: 0,
-    load: 0.5,
-    mode: "idle",
-    tx: 0,
-    ty: 0,
-    homeX: 0,
-    homeY: 0,
-    releaseT: 0,
-    idleBlend: 1,
-    clock: 0,
-    seeded: false,
-    anchorX: 0,
-    anchorY: 0,
-    tether: 0
-  };
-}
-function idlePoint(layout, t) {
-  const cx = layout.width / 2;
-  const capH = layout.inkBottom - layout.inkTop;
-  const ax = layout.textWidth * 0.44;
-  const y = layout.inkTop + capH * (0.04 + 0.2 * Math.sin(t * 0.53 + 1.27));
-  return [cx + ax * Math.sin(t * 0.21), y];
-}
-function stepSim(sim, dt, layout, field, params) {
-  const n = Math.max(2, Math.min(MAX_TRAIL, Math.round(params.trail)));
-  sim.n = n;
-  const visc = Math.min(1, Math.max(0, params.viscosity));
-  if (!sim.seeded) {
-    const [ix, iy] = idlePoint(layout, sim.clock);
-    for (let i = 0; i < MAX_TRAIL; i++) {
-      sim.x[i] = ix;
-      sim.y[i] = iy;
-    }
-    sim.seeded = true;
-  }
-  let massTarget = 0;
-  let gx = sim.tx;
-  let gy = sim.ty;
-  if (sim.mode === "pointer") {
-    massTarget = 1;
-  } else if (sim.mode === "release") {
-    sim.releaseT += dt;
-    gx = sim.homeX;
-    gy = sim.homeY;
-    if (sim.releaseT > 2.2 && params.autoplay) {
-      sim.mode = "idle";
-      sim.idleBlend = 0;
-    }
-  }
-  if (sim.mode === "idle") {
-    if (!params.autoplay) {
-      gx = sim.homeX;
-      gy = sim.homeY;
-    } else {
-      sim.clock += dt;
-      sim.idleBlend = Math.min(1, sim.idleBlend + dt / 2.4);
-      const b = sim.idleBlend * sim.idleBlend * (3 - 2 * sim.idleBlend);
-      const [ix, iy] = idlePoint(layout, sim.clock);
-      gx = sim.homeX + (ix - sim.homeX) * b;
-      gy = sim.homeY + (iy - sim.homeY) * b;
-      massTarget = 0.55 * b;
-    }
-  }
-  const k = 330 - 270 * visc;
-  const c = 2 * 0.62 * Math.sqrt(k);
-  const kf = k * 1.25;
-  const cf = 2 * 0.48 * Math.sqrt(kf);
-  const km = 70;
-  const cm = 2 * 0.3 * Math.sqrt(km);
-  const headD = sampleField(field, sim.x[0], sim.y[0]);
-  if (sim.mode === "pointer" || sim.mode === "idle") {
-    if (headD < 0) {
-      sim.tether = Math.min(1, sim.tether + dt * 8);
-      const [ax, ay] = nearestInside(
-        field,
-        sim.x[0],
-        sim.y[0],
-        layout.fontSize * 0.04
-      );
-      sim.anchorX = ax;
-      sim.anchorY = ay;
-    } else if (sim.tether > 0) {
-      const stretch = Math.hypot(sim.x[0] - sim.anchorX, sim.y[0] - sim.anchorY);
-      const breakLen = layout.fontSize * (0.2 + 0.3 * visc);
-      if (stretch > breakLen) sim.tether = 0;
-    }
-  } else {
-    sim.tether = Math.max(0, sim.tether - dt * 4);
-  }
-  const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
-  const h = dt / steps;
-  for (let s = 0; s < steps; s++) {
-    for (let i = 0; i < n; i++) {
-      const tx = i === 0 ? gx : sim.x[i - 1];
-      const ty = i === 0 ? gy : sim.y[i - 1];
-      const kk = i === 0 ? k : kf;
-      const cc = i === 0 ? c : cf;
-      const fx = (tx - sim.x[i]) * kk;
-      const fy = (ty - sim.y[i]) * kk;
-      sim.vx[i] += (fx - sim.vx[i] * cc) * h;
-      sim.vy[i] += (fy - sim.vy[i] * cc) * h;
-      sim.x[i] += sim.vx[i] * h;
-      sim.y[i] += sim.vy[i] * h;
-    }
-    sim.massV += ((massTarget - sim.mass) * km - sim.massV * cm) * h;
-    sim.mass += sim.massV * h;
-  }
-  for (let i = n; i < MAX_TRAIL; i++) {
-    sim.x[i] = sim.x[n - 1];
-    sim.y[i] = sim.y[n - 1];
-    sim.vx[i] = 0;
-    sim.vy[i] = 0;
-  }
-  const inside = sampleField(field, sim.x[0], sim.y[0]) < layout.fontSize * 0.02;
-  sim.load = inside ? Math.min(1, sim.load + dt * 5) : Math.max(0.4, sim.load - dt * 0.35);
-}
-var UNIFORMS = [
-  "uSdf",
-  "uSize",
-  "uDpr",
-  "uCanvasH",
-  "uBlob",
-  "uWarp",
-  "uCount",
-  "uSigma",
-  "uBevel",
-  "uInk",
-  "uHi",
-  "uAccent",
-  "uSpec",
-  "uShade"
-];
-function LiquidText({
-  text = "Liquid",
-  color,
-  highlight,
-  accentColor,
-  viscosity = 0.55,
-  blobRadius,
-  trailLength = 8,
-  tone,
-  fontSize = 240,
-  fontWeight = 700,
-  fontFamily,
-  autoplay = true,
-  frozen = false,
-  ariaLabel,
-  className
-}) {
-  const resolvedTone = useBjorkTone(tone);
-  const reducedMotion = useReducedMotion() ?? false;
-  const supported = (0, import_react5.useSyncExternalStore)(
-    subscribeNoop,
-    getWebGL2Support,
-    getServerSupport
-  );
-  const wrapRef = (0, import_react5.useRef)(null);
-  const canvasRef = (0, import_react5.useRef)(null);
-  const { width } = useElementSize(wrapRef);
-  const [fontsReady, setFontsReady] = (0, import_react5.useState)(false);
-  const [epoch, setEpoch] = (0, import_react5.useState)(0);
-  const [layout, setLayout] = (0, import_react5.useState)(null);
-  const glRef = (0, import_react5.useRef)(null);
-  const fieldRef = (0, import_react5.useRef)(null);
-  const layoutRef = (0, import_react5.useRef)(null);
-  const dprRef = (0, import_react5.useRef)(1);
-  const simRef = (0, import_react5.useRef)(createSim());
-  const blobBuf = (0, import_react5.useRef)(new Float32Array(MAX_TRAIL * 4));
-  const warpBuf = (0, import_react5.useRef)(new Float32Array(MAX_TRAIL * 2));
-  const palette = BJORK_PALETTE[resolvedTone];
-  const look = (0, import_react5.useRef)({
-    ink: [0.93, 0.93, 0.93, 1],
-    hi: [1, 1, 1, 1],
-    accent: [0.93, 0.36, 0.07, 0.3],
-    spec: 0.6,
-    shade: 0.3,
-    blobRadius,
-    viscosity,
-    trail: trailLength,
-    autoplay
-  });
-  const still = frozen || reducedMotion;
-  (0, import_react5.useEffect)(() => {
-    let cancelled = false;
-    const fonts = typeof document !== "undefined" ? document.fonts : void 0;
-    if (!fonts) {
-      Promise.resolve().then(() => !cancelled && setFontsReady(true));
-      return;
-    }
-    fonts.ready.then(() => {
-      if (!cancelled) setFontsReady(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const draw = (0, import_react5.useCallback)(() => {
-    const g = glRef.current;
-    const lay = layoutRef.current;
-    const canvas = canvasRef.current;
-    if (!g || !lay || !canvas || g.gl.isContextLost()) return;
-    const { gl, u } = g;
-    const sim = simRef.current;
-    const L = look.current;
-    const R = L.blobRadius ?? lay.fontSize * 0.13;
-    const n = sim.n;
-    const visc = Math.min(1, Math.max(0, L.viscosity));
-    const blob = blobBuf.current;
-    const warp = warpBuf.current;
-    const maxWarp = lay.fontSize * 0.05;
-    const warpTime = 0.028 - visc * 0.012;
-    const mass = Math.max(0, sim.mass);
-    for (let i = 0; i < MAX_TRAIL; i++) {
-      const taper = i === 0 ? 1 : 0.62 - 0.34 * (i / Math.max(1, n - 1)) * (1 - sim.tether * 0.5);
-      blob[i * 4] = sim.x[i];
-      blob[i * 4 + 1] = sim.y[i];
-      blob[i * 4 + 2] = i < n ? R * mass * (0.45 + 0.55 * sim.load) * taper : 0;
-      blob[i * 4 + 3] = 0;
-      const wl = Math.hypot(sim.vx[i], sim.vy[i]) || 1;
-      const wk = Math.min(1, wl / 800) * warpTime;
-      warp[i * 2] = sim.vx[i] * wk * maxWarp;
-      warp[i * 2 + 1] = sim.vy[i] * wk * maxWarp;
-    }
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(g.prog);
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, g.tex);
-    gl.uniform1i(u.uSdf, 0);
-    gl.uniform2f(u.uSize, lay.width, lay.height);
-    gl.uniform1f(u.uDpr, dprRef.current);
-    gl.uniform1f(u.uCanvasH, canvas.height);
-    gl.uniform4fv(u.uBlob, blob);
-    gl.uniform2fv(u.uWarp, warp);
-    gl.uniform1i(u.uCount, n);
-    gl.uniform1f(u.uSigma, R * 1.8);
-    gl.uniform1f(u.uBevel, Math.max(2, lay.fontSize * 0.085));
-    gl.uniform3f(u.uInk, L.ink[0], L.ink[1], L.ink[2]);
-    gl.uniform3f(u.uHi, L.hi[0], L.hi[1], L.hi[2]);
-    gl.uniform4f(u.uAccent, L.accent[0], L.accent[1], L.accent[2], L.accent[3]);
-    gl.uniform1f(u.uSpec, L.spec);
-    gl.uniform1f(u.uShade, L.shade);
-    gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }, []);
-  (0, import_react5.useEffect)(() => {
-    const dark = resolvedTone === "dark";
-    const ink = parseColor(
-      color ?? palette.text,
-      dark ? [0.93, 0.93, 0.93] : [0.09, 0.09, 0.09]
-    );
-    const hi = parseColor(highlight ?? "#ffffff", [1, 1, 1]);
-    const acc = accentColor ? parseColor(accentColor, [0.93, 0.36, 0.07]) : [0, 0, 0, 0];
-    look.current = {
-      ink: [...ink],
-      hi: [...hi],
-      accent: [...acc],
-      spec: 0.55,
-      shade: 0.32,
-      blobRadius,
-      viscosity,
-      trail: trailLength,
-      autoplay
-    };
-    draw();
-  }, [resolvedTone, color, highlight, accentColor, blobRadius, viscosity, trailLength, autoplay, palette, draw]);
-  (0, import_react5.useEffect)(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !supported || !fontsReady) return;
-    claimCanvas(canvas);
-    const gl = canvas.getContext("webgl2", {
-      premultipliedAlpha: true,
-      antialias: false,
-      alpha: true
-    });
-    if (!gl) return;
-    const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
-    const prog = gl.createProgram();
-    const buf = gl.createBuffer();
-    const tex = gl.createTexture();
-    if (!vs || !fs || !prog || !buf || !tex) return;
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.bindAttribLocation(prog, 0, "aPos");
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 3, -1, -1, 3]),
-      gl.STATIC_DRAW
-    );
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    const u = {};
-    for (const name of UNIFORMS) u[name] = gl.getUniformLocation(prog, name);
-    glRef.current = { gl, prog, buf, tex, u };
-    const onLost = (e) => {
-      e.preventDefault();
-      glRef.current = null;
-    };
-    const onRestored = () => setEpoch((e) => e + 1);
-    canvas.addEventListener("webglcontextlost", onLost);
-    canvas.addEventListener("webglcontextrestored", onRestored);
-    return () => {
-      canvas.removeEventListener("webglcontextlost", onLost);
-      canvas.removeEventListener("webglcontextrestored", onRestored);
-      glRef.current = null;
-      releaseCanvas(canvas, gl);
-      gl.deleteTexture(tex);
-      gl.deleteBuffer(buf);
-      gl.deleteProgram(prog);
-      gl.deleteShader(vs);
-      gl.deleteShader(fs);
-    };
-  }, [supported, fontsReady, epoch]);
-  (0, import_react5.useEffect)(() => {
-    const wrap = wrapRef.current;
-    const canvas = canvasRef.current;
-    if (!wrap || !canvas || !fontsReady || width < 8) return;
-    const family = fontFamily ?? (getComputedStyle(wrap).fontFamily || "sans-serif");
-    const lay = computeLayout(width, text, family, fontWeight, fontSize);
-    if (!lay) return;
-    const field = buildField(lay, text);
-    if (!field) return;
-    layoutRef.current = lay;
-    fieldRef.current = field;
-    setLayout(lay);
-    dprRef.current = sizeCanvas(canvas, lay.width, lay.height, defaultMaxDpr);
-    const g = glRef.current;
-    if (g && !g.gl.isContextLost()) {
-      g.gl.bindTexture(g.gl.TEXTURE_2D, g.tex);
-      g.gl.pixelStorei(g.gl.UNPACK_ALIGNMENT, 1);
-      g.gl.texImage2D(
-        g.gl.TEXTURE_2D,
-        0,
-        g.gl.RG16F,
-        field.w,
-        field.h,
-        0,
-        g.gl.RG,
-        g.gl.FLOAT,
-        field.packed
-      );
-    }
-    const sim = simRef.current;
-    const [hx, hy] = nearestInside(
-      field,
-      lay.width / 2,
-      (lay.inkTop + lay.inkBottom) / 2,
-      lay.fontSize * 0.03
-    );
-    sim.homeX = hx;
-    sim.homeY = hy;
-    if (still) {
-      sim.mode = "pointer";
-      sim.tx = hx;
-      sim.ty = hy;
-      sim.mass = 0.85;
-      sim.load = 0.8;
-    } else {
-      sim.mode = "idle";
-      sim.seeded = false;
-    }
-    draw();
-  }, [fontsReady, width, text, fontWeight, fontSize, fontFamily, still, epoch, draw]);
-  (0, import_react5.useEffect)(() => {
-    const wrap = wrapRef.current;
-    if (!wrap || still || !supported) return;
-    const toLocal = (e) => {
-      const lay = layoutRef.current;
-      if (!lay) return null;
-      const rect = wrap.getBoundingClientRect();
-      const sx = lay.width / rect.width;
-      const sy = lay.height / rect.height;
-      return [(e.clientX - rect.left) * sx, (e.clientY - rect.top) * sy];
-    };
-    const onMove = (e) => {
-      const pt = toLocal(e);
-      if (!pt) return;
-      const sim = simRef.current;
-      sim.mode = "pointer";
-      sim.tx = pt[0];
-      sim.ty = pt[1];
-    };
-    const onLeave = () => {
-      const sim = simRef.current;
-      if (sim.mode === "pointer") {
-        sim.mode = "release";
-        sim.releaseT = 0;
-      }
-    };
-    wrap.addEventListener("pointermove", onMove);
-    wrap.addEventListener("pointerleave", onLeave);
-    return () => {
-      wrap.removeEventListener("pointermove", onMove);
-      wrap.removeEventListener("pointerleave", onLeave);
-    };
-  }, [still, supported]);
-  const frame = (0, import_react5.useCallback)(
-    (dt) => {
-      const lay = layoutRef.current;
-      const field = fieldRef.current;
-      if (!lay || !field) return;
-      const L = look.current;
-      stepSim(simRef.current, dt, lay, field, {
-        viscosity: L.viscosity,
-        trail: L.trail,
-        autoplay: L.autoplay
-      });
-      draw();
-    },
-    [draw]
-  );
-  useVisibleLoop(wrapRef, frame, { enabled: supported && !still });
-  const label = ariaLabel ?? text;
-  const showFallback = !supported;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-    "div",
-    {
-      ref: wrapRef,
-      role: "img",
-      "aria-label": label,
-      className: cn("relative w-full select-none touch-pan-y", className),
-      children: showFallback ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        "span",
-        {
-          className: "liquid-text-fallback flex w-full items-center justify-center whitespace-nowrap leading-none",
-          "data-color": color ?? palette.text,
-          "data-font-size": layout ? `${layout.fontSize}px` : "1.6em",
-          "data-font-weight": fontWeight,
-          "data-font-family": fontFamily ?? '"SF Pro Display", "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif',
-          children: text
-        }
-      ) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        "canvas",
-        {
-          ref: canvasRef,
-          className: "block w-full h-auto",
-          "aria-hidden": "true"
-        }
-      )
-    }
-  );
-}
-var liquid_text_default = LiquidText;
-
 // frontend/console.jsx
-var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
 var TERMINAL = /* @__PURE__ */ new Set(["passed", "failed", "interrupted", "canceled"]);
 var STATUS_LABEL = {
   queued: "Queued",
@@ -27916,52 +24033,52 @@ function detailEntries(detail) {
   });
 }
 function Trigger({ run }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `trigger trigger--${triggerLabel(run)}`, children: triggerLabel(run) });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `trigger trigger--${triggerLabel(run)}`, children: triggerLabel(run) });
 }
 function Status({ status }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: statusClass(status), children: runStatus({ status }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: statusClass(status), children: runStatus({ status }) });
 }
 function Banner({ type, alert = false, title, copy, children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: `banner${type ? ` banner--${type}` : ""}`, role: alert || type === "danger" ? "alert" : void 0, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__title", children: title }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__copy", children: copy }),
-    children && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__action", children })
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: `banner${type ? ` banner--${type}` : ""}`, role: alert || type === "danger" ? "alert" : void 0, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__title", children: title }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__copy", children: copy }),
+    children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__action", children })
   ] });
 }
 function PanelState({ error, loading, empty, emptyCopy, retry, children }) {
   if (loading) {
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "skeleton", "aria-label": "Loading", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" })
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "skeleton", "aria-label": "Loading", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" })
     ] });
   }
   if (error) {
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty panel__empty--error", role: "alert", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: error.title }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: error.message }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: retry, children: "Retry" }) })
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty panel__empty--error", role: "alert", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: error.title }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: error.message }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: retry, children: "Retry" }) })
     ] });
   }
   if (empty) {
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: empty }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: emptyCopy })
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: empty }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: emptyCopy })
     ] });
   }
   return children;
 }
 function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
   const newestFirst = [...runs].reverse();
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "history-panel", "aria-labelledby": "history-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "history-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "history-panel", "aria-labelledby": "history-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "history-title", children: [
         "History ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: runs.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: runs.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -27969,15 +24086,15 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
         empty: state.status === "ready" && newestFirst.length === 0 ? "No runs yet" : null,
         emptyCopy: "Launch the smoke suite to create the first run. GitHub-triggered runs appear here too.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("table", { className: "table", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("tr", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Status" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Trigger" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Target" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Created" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Duration" })
+        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "table", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Status" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Trigger" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Target" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Created" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Duration" })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("tbody", { children: newestFirst.map((run) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: newestFirst.map((run) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
             "tr",
             {
               "data-run-id": run.id,
@@ -27985,20 +24102,20 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
               "data-selected": run.id === selectedId ? "true" : void 0,
               "aria-current": run.id === selectedId ? "true" : void 0,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { className: "row-select", type: "button", "aria-label": `Open run ${shortId(run.id)}, ${targetLabel(run)}, ${runStatus(run).toLowerCase()}`, onClick: () => onSelect(run.id), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Status, { status: run.status }),
-                  run.cancelRequestedAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "row-select__flag", children: "cancel req." })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "row-select", type: "button", "aria-label": `Open run ${shortId(run.id)}, ${targetLabel(run)}, ${runStatus(run).toLowerCase()}`, onClick: () => onSelect(run.id), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Status, { status: run.status }),
+                  run.cancelRequestedAt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "row-select__flag", children: "cancel req." })
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Trigger, { run }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("td", { className: "cell-target", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-target__name", children: targetLabel(run) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-target__id mono-inline", children: shortId(run.id) })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trigger, { run }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", { className: "cell-target", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-target__name", children: targetLabel(run) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-target__id mono-inline", children: shortId(run.id) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("td", { className: "cell-time", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-time__rel", children: relativeTime(run.createdAt) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-time__abs", children: absolute(run.createdAt) })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", { className: "cell-time", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-time__rel", children: relativeTime(run.createdAt) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-time__abs", children: absolute(run.createdAt) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { className: "cell-duration", children: runDuration(run) })
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { className: "cell-duration", children: runDuration(run) })
               ]
             },
             run.id
@@ -28006,55 +24123,55 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
         ] }) })
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 API returns the last 100 runs" })
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 API returns the last 100 runs" })
   ] });
 }
 function Evidence({ result }) {
   const fields = ["finalUrl", "httpStatus", "readyState", "title"];
   if (!result || typeof result !== "object" || !fields.some((key) => result[key] !== void 0)) return null;
   const lists = ["consoleErrors", "pageErrors", "failedRequests"];
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block", "aria-labelledby": "evidence-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "evidence-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block", "aria-labelledby": "evidence-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "evidence-title", children: [
       "Evidence ",
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__hint", children: "Reported by the worker" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__hint", children: "Reported by the worker" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "evidence", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item evidence__item--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Page title" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: result.title ?? "\u2014" })
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "evidence", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item evidence__item--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Page title" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: result.title ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Final URL" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.finalUrl ?? "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Final URL" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.finalUrl ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "HTTP status" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.httpStatus === void 0 ? "\u2014" : String(result.httpStatus) })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "HTTP status" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.httpStatus === void 0 ? "\u2014" : String(result.httpStatus) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Ready state" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.readyState ?? "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Ready state" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.readyState ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Suite duration" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: Number.isFinite(result.durationMs) ? formatDuration(result.durationMs) : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Suite duration" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: Number.isFinite(result.durationMs) ? formatDuration(result.durationMs) : "\u2014" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "evidence__lists", children: lists.map((key) => {
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "evidence__lists", children: lists.map((key) => {
       const items = Array.isArray(result[key]) ? result[key] : [];
       const shown = items.slice(0, 5);
-      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: `evidence__list${items.length === 0 ? " is-empty" : ""}`, "data-tone": items.length === 0 ? "ok" : "warn", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "evidence__label", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `evidence__list${items.length === 0 ? " is-empty" : ""}`, "data-tone": items.length === 0 ? "ok" : "warn", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "evidence__label", children: [
           key === "consoleErrors" ? "Console errors" : key === "pageErrors" ? "Page errors" : "Failed requests",
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "evidence__count", children: items.length === 0 ? "none" : items.length > 5 ? `${items.length} \xB7 showing first 5` : items.length })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "evidence__count", children: items.length === 0 ? "none" : items.length > 5 ? `${items.length} \xB7 showing first 5` : items.length })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("ul", { className: "evidence__items", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { className: "evidence__items", children: [
           shown.map((item, index) => {
             const text = typeof item === "string" ? item : item && typeof item === "object" ? JSON.stringify(item) : String(item);
-            return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("li", { className: "evidence__item-row", title: text.length > 280 ? text : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: text }) }, `${index}-${text.slice(0, 24)}`);
+            return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { className: "evidence__item-row", title: text.length > 280 ? text : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: text }) }, `${index}-${text.slice(0, 24)}`);
           }),
-          items.length > 5 && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "evidence__more", children: [
+          items.length > 5 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "evidence__more", children: [
             "+",
             items.length - 5,
             " more not shown"
@@ -28065,7 +24182,7 @@ function Evidence({ result }) {
   ] });
 }
 function RunDetails({ run, loading, onDownload, updatesPaused }) {
-  const [downloadState, setDownloadState] = (0, import_react6.useState)({});
+  const [downloadState, setDownloadState] = (0, import_react.useState)({});
   const download = async (name) => {
     setDownloadState((previous) => ({ ...previous, [name]: "Fetching\u2026" }));
     try {
@@ -28078,17 +24195,17 @@ function RunDetails({ run, loading, onDownload, updatesPaused }) {
     }
   };
   if (loading) {
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__state", "aria-label": "Loading run details", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--title" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--steps" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--grid" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--rows" })
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__state", "aria-label": "Loading run details", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--title" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--steps" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--grid" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--rows" })
     ] });
   }
   if (!run) {
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: "No run open" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: "Launch the smoke suite, or choose a run from history to inspect its state and evidence." })
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: "No run open" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: "Launch the smoke suite, or choose a run from history to inspect its state and evidence." })
     ] });
   }
   const terminal = TERMINAL.has(run.status);
@@ -28097,105 +24214,105 @@ function RunDetails({ run, loading, onDownload, updatesPaused }) {
   const result = run.result && typeof run.result === "object" ? JSON.stringify(run.result, null, 2) : null;
   const resultText = result && result.length > 8e3 ? `${result.slice(0, 8e3)}
 \u2026 truncated for display` : result;
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run__lead", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run__id", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Run" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "run__uuid", title: run.id, children: run.id })
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run__lead", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run__id", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Run" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "run__uuid", title: run.id, children: run.id })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Status, { status: run.status })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Status, { status: run.status })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ol", { className: "phases", "aria-label": "Run lifecycle", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { className: "phases", "aria-label": "Run lifecycle", children: [
       ["queued", "Queued", run.createdAt],
       ["running", "Running", run.startedAt],
       ["terminal", terminal ? runStatus(run) : "Terminal", run.finishedAt]
-    ].map(([key, label, time]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: `phase${states[key] ? ` is-${states[key]}` : ""}`, "aria-current": key === current ? "step" : void 0, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__node", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__name", children: label }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__time", children: time ? timeOfDay(time) : "" })
+    ].map(([key, label, time]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: `phase${states[key] ? ` is-${states[key]}` : ""}`, "aria-current": key === current ? "step" : void 0, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__node", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__name", children: label }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__time", children: time ? timeOfDay(time) : "" })
     ] }, key)) }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "run__activity", role: "status", children: updatesPaused ? "Run updates paused after repeated failures. Retrying with backoff\u2026" : runActivity(run) }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "facts", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Trigger" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Trigger, { run }) })
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "run__activity", role: "status", children: updatesPaused ? "Run updates paused after repeated failures. Retrying with backoff\u2026" : runActivity(run) }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "facts", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Trigger" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trigger, { run }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact fact--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Repository" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: run.repository || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact fact--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Repository" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: run.repository || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Pull request" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: run.pullNumber !== void 0 && run.pullNumber !== null ? `#${run.pullNumber}` : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Pull request" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: run.pullNumber !== void 0 && run.pullNumber !== null ? `#${run.pullNumber}` : "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact fact--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Head SHA" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", title: run.headSha || void 0, children: run.headSha || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact fact--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Head SHA" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", title: run.headSha || void 0, children: run.headSha || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Created" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.createdAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Created" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.createdAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Started" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.startedAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Started" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.startedAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Finished" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.finishedAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Finished" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.finishedAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Duration" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: terminal ? runDuration(run) : run.startedAt ? `${runDuration(run)} (elapsed)` : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Duration" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: terminal ? runDuration(run) : run.startedAt ? `${runDuration(run)} (elapsed)` : "\u2014" })
       ] })
     ] }),
-    run.error && run.status !== "canceled" && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block block--error", "aria-labelledby": "run-error-title", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "run-error-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__dot", "aria-hidden": "true" }),
+    run.error && run.status !== "canceled" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block block--error", "aria-labelledby": "run-error-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "run-error-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__dot", "aria-hidden": "true" }),
         "Run error"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__text", children: run.error })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__text", children: run.error })
     ] }),
-    run.status === "interrupted" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__text", children: "This run was interrupted: the API restarted while the worker was executing it." }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Evidence, { result: run.result }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block", "aria-labelledby": "artifacts-title", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "artifacts-title", children: [
+    run.status === "interrupted" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__text", children: "This run was interrupted: the API restarted while the worker was executing it." }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Evidence, { result: run.result }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block", "aria-labelledby": "artifacts-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "artifacts-title", children: [
         "Artifacts ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__hint", children: "Bearer-authenticated download" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__hint", children: "Bearer-authenticated download" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "artifacts", children: artifacts.map((name) => {
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "artifacts", children: artifacts.map((name) => {
         const extension = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
-        return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "artifact", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "artifact__meta", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "artifact__kind", children: ARTIFACT_KIND[extension] || (extension ? extension.toUpperCase().slice(0, 4) : "FILE") }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "artifact__name", children: name })
+        return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "artifact", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "artifact__meta", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "artifact__kind", children: ARTIFACT_KIND[extension] || (extension ? extension.toUpperCase().slice(0, 4) : "FILE") }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "artifact__name", children: name })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm artifact__button", type: "button", "aria-label": `Download ${name} for run ${shortId(run.id)}`, disabled: downloadState[name] === "Fetching\u2026", onClick: () => download(name), children: downloadState[name] || "Download" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm artifact__button", type: "button", "aria-label": `Download ${name} for run ${shortId(run.id)}`, disabled: downloadState[name] === "Fetching\u2026", onClick: () => download(name), children: downloadState[name] || "Download" })
         ] }, name);
       }) }),
-      artifacts.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__empty", children: "No artifacts recorded for this run." })
+      artifacts.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__empty", children: "No artifacts recorded for this run." })
     ] }),
-    resultText && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "disclosure", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("summary", { children: [
+    resultText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "disclosure", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("summary", { children: [
         "Raw ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "result.json" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "result.json" }),
         " as returned by the API"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("pre", { className: "disclosure__body", children: resultText })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { className: "disclosure__body", children: resultText })
     ] }) })
   ] });
 }
 function AuditPanel({ state, onRefresh, onRetry }) {
   const items = state.items || [];
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "panel", "aria-labelledby": "audit-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "audit-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "panel", "aria-labelledby": "audit-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "audit-title", children: [
         "Audit trail ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: items.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: items.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -28203,43 +24320,43 @@ function AuditPanel({ state, onRefresh, onRetry }) {
         empty: state.status === "ready" && items.length === 0 ? "No audit events" : null,
         emptyCopy: "The JSONL store writes no audit events, so this panel stays empty in local JSONL mode. Audit events appear when the API runs on the PostgreSQL store.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ol", { className: "audit", role: "list", children: items.map((event, index) => {
+        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { className: "audit", role: "list", children: items.map((event, index) => {
           const outcome = event.outcome || "unknown";
           const target = event.repository ? `${event.repository}${event.pullNumber ? `#${event.pullNumber}` : ""}` : event.resourceType ? `${event.resourceType}${event.resourceId ? ` ${shortId(event.resourceId)}` : ""}` : "";
-          return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "audit__row", "data-outcome": event.outcome || "unknown", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__op", children: event.operation || "unknown" }),
-              target && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__target mono-inline", children: target }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__outcome", children: OUTCOME_LABEL[outcome] || outcome })
+          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "audit__row", "data-outcome": event.outcome || "unknown", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__op", children: event.operation || "unknown" }),
+              target && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__target mono-inline", children: target }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__outcome", children: OUTCOME_LABEL[outcome] || outcome })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__meta", children: [
-              event.requestId && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__meta-label", children: "req" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "audit__request", title: event.requestId, children: shortId(event.requestId) })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__meta", children: [
+              event.requestId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__meta-label", children: "req" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "audit__request", title: event.requestId, children: shortId(event.requestId) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("time", { className: "audit__time", dateTime: event.createdAt || void 0, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("time", { className: "audit__time", dateTime: event.createdAt || void 0, children: [
                 relativeTime(event.createdAt),
                 " \xB7 ",
                 absolute(event.createdAt)
               ] })
             ] }),
-            detailEntries(event.detail).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dl", { className: "audit__detail", children: detailEntries(event.detail).map(({ key, value }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__pair", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: key }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: value })
+            detailEntries(event.detail).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { className: "audit__detail", children: detailEntries(event.detail).map(({ key, value }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__pair", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: key }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: value })
             ] }, key)) })
           ] }, `${event.requestId || event.resourceId || "audit"}-${event.createdAt || index}`);
         }) })
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 last 100 events" })
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 last 100 events" })
   ] });
 }
 function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefresh, onRetry, onConfirm, onKeep }) {
   const items = state.items || [];
-  const focusConfirm = (0, import_react6.useRef)(null);
-  const retryButtons = (0, import_react6.useRef)(/* @__PURE__ */ new Map());
-  const previousConfirm = (0, import_react6.useRef)(null);
-  (0, import_react6.useEffect)(() => {
+  const focusConfirm = (0, import_react.useRef)(null);
+  const retryButtons = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+  const previousConfirm = (0, import_react.useRef)(null);
+  (0, import_react.useEffect)(() => {
     if (confirming) focusConfirm.current?.focus({ preventScroll: true });
     else if (previousConfirm.current) retryButtons.current.get(previousConfirm.current)?.focus({ preventScroll: true });
     previousConfirm.current = confirming;
@@ -28252,15 +24369,15 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
     const existing = attemptsByRun[runId];
     if (!existing || Number.isFinite(attempt) && (!Number.isFinite(existing.attempt) || attempt > existing.attempt)) attemptsByRun[runId] = event;
   });
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "panel", "aria-labelledby": "dead-letter-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "dead-letter-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "panel", "aria-labelledby": "dead-letter-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "dead-letter-title", children: [
         "Status dead letters ",
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: items.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: items.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -28268,47 +24385,47 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
         empty: state.status === "ready" && items.length === 0 ? "No dead-lettered status reports" : null,
         emptyCopy: "A GitHub commit-status report is dead-lettered after five failed attempts. This list is empty in JSONL mode and whenever nothing has exhausted its retries.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "dead-letters", children: items.map((item) => {
+        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "dead-letters", children: items.map((item) => {
           const runId = item.id;
           const target = item.repository ? `${item.repository}${item.pullNumber ? `#${item.pullNumber}` : ""}` : `Run ${shortId(item.id)}`;
           const isConfirming = confirming === runId;
           const attempt = attemptsByRun[item.id];
-          return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "dead-letter", "data-run-id": runId, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dead-letter__target", children: target }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dead-letter__attempts", children: Number.isFinite(item.statusReportAttempts) ? `${item.statusReportAttempts} ${item.statusReportAttempts === 1 ? "attempt" : "attempts"}` : "attempts unknown" })
+          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "dead-letter", "data-run-id": runId, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dead-letter__target", children: target }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dead-letter__attempts", children: Number.isFinite(item.statusReportAttempts) ? `${item.statusReportAttempts} ${item.statusReportAttempts === 1 ? "attempt" : "attempts"}` : "attempts unknown" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__times", children: [
-              item.statusReportDeadLetteredAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__times", children: [
+              item.statusReportDeadLetteredAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
                 "Dead-lettered ",
                 absolute(item.statusReportDeadLetteredAt)
               ] }),
-              item.finishedAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+              item.finishedAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
                 "Run finished ",
                 absolute(item.finishedAt)
               ] }),
-              item.headSha && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "mono-inline", title: item.headSha, children: shortId(item.headSha) })
+              item.headSha && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "mono-inline", title: item.headSha, children: shortId(item.headSha) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "dead-letter__error", children: item.statusReportLastError || "No error recorded for the last attempt." }),
-            attempt?.createdAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "dead-letter__audit", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "dead-letter__error", children: item.statusReportLastError || "No error recorded for the last attempt." }),
+            attempt?.createdAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "dead-letter__audit", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
                 "Last attempt logged ",
                 absolute(attempt.createdAt)
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__outcome", children: "Audit \xB7 failed" })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__outcome", children: "Audit \xB7 failed" })
             ] }),
-            retryError?.runId === runId && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "dead-letter__retry-error", children: retryError.message }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dead-letter__actions", children: isConfirming ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "dead-letter__confirm", id: `dead-letter-confirm-${shortId(runId)}`, children: [
+            retryError?.runId === runId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "dead-letter__retry-error", children: retryError.message }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dead-letter__actions", children: isConfirming ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "dead-letter__confirm", id: `dead-letter-confirm-${shortId(runId)}`, children: [
                 "Retry republishes the final status to ",
                 item.headSha ? shortId(item.headSha) : "the PR head SHA",
                 " and clears the dead-letter state."
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__confirm-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm ops-button--primary", type: "button", "aria-describedby": `dead-letter-confirm-${shortId(runId)}`, "data-dead-letter-confirm": runId, ref: focusConfirm, disabled: busyId === runId, onClick: () => onConfirm(runId), children: "Confirm retry" }),
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", "data-dead-letter-cancel": runId, disabled: busyId === runId, onClick: () => onKeep(runId), children: "Keep" })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__confirm-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm ops-button--primary", type: "button", "aria-describedby": `dead-letter-confirm-${shortId(runId)}`, "data-dead-letter-confirm": runId, ref: focusConfirm, disabled: busyId === runId, onClick: () => onConfirm(runId), children: "Confirm retry" }),
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", "data-dead-letter-cancel": runId, disabled: busyId === runId, onClick: () => onKeep(runId), children: "Keep" })
               ] })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
               "button",
               {
                 className: "ops-button ops-button--sm",
@@ -28325,51 +24442,51 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
         }) })
       }
     ),
-    items.length > 0 && audit.status !== "ready" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__note", children: "Per-attempt history is not exposed by this list. Last-attempt status appears only when the audit trail reports a failed final status." }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Retry clears the dead-letter state and republishes \xB7 last 100" })
+    items.length > 0 && audit.status !== "ready" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__note", children: "Per-attempt history is not exposed by this list. Last-attempt status appears only when the audit trail reports a failed final status." }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Retry clears the dead-letter state and republishes \xB7 last 100" })
   ] });
 }
 var loadingPanel = () => ({ status: "loading", items: [], error: "" });
 var readyPanel = (items) => ({ status: "ready", items, error: "" });
 var errorPanel = (error) => ({ status: "error", items: [], error });
 function ConsoleApp() {
-  const [token, setToken] = (0, import_react6.useState)(() => readToken());
-  const tokenRef = (0, import_react6.useRef)(token);
+  const [token, setToken] = (0, import_react.useState)(() => readToken());
+  const tokenRef = (0, import_react.useRef)(token);
   tokenRef.current = token;
-  const [health, setHealth] = (0, import_react6.useState)(token ? "checking" : "no-session");
-  const [healthDetail, setHealthDetail] = (0, import_react6.useState)("");
-  const [history, setHistory] = (0, import_react6.useState)(loadingPanel());
-  const [audit, setAudit] = (0, import_react6.useState)(loadingPanel());
-  const [deadLetters, setDeadLetters] = (0, import_react6.useState)(loadingPanel());
-  const [selectedId, setSelectedId] = (0, import_react6.useState)(null);
-  const [currentRun, setCurrentRun] = (0, import_react6.useState)(null);
-  const [detailLoading, setDetailLoading] = (0, import_react6.useState)(Boolean(token));
-  const [launchBusy, setLaunchBusy] = (0, import_react6.useState)(false);
-  const [launchContext, setLaunchContext] = (0, import_react6.useState)("");
-  const [launchError, setLaunchError] = (0, import_react6.useState)("");
-  const [cancelBusy, setCancelBusy] = (0, import_react6.useState)(false);
-  const [confirming, setConfirming] = (0, import_react6.useState)(null);
-  const [retryBusy, setRetryBusy] = (0, import_react6.useState)(null);
-  const [retryError, setRetryError] = (0, import_react6.useState)(null);
-  const [fetchFailures, setFetchFailures] = (0, import_react6.useState)(0);
-  const [lastSessionAt, setLastSessionAt] = (0, import_react6.useState)(null);
-  const [actionError, setActionError] = (0, import_react6.useState)("");
-  const [liveMessage, setLiveMessage] = (0, import_react6.useState)("");
-  const [updatesPaused, setUpdatesPaused] = (0, import_react6.useState)(false);
-  const [copiedId, setCopiedId] = (0, import_react6.useState)(null);
-  const [healthFailures, setHealthFailures] = (0, import_react6.useState)(0);
-  const selectionVersion = (0, import_react6.useRef)(0);
-  const historyRef = (0, import_react6.useRef)(history);
-  const currentRunRef = (0, import_react6.useRef)(currentRun);
-  const selectedIdRef = (0, import_react6.useRef)(selectedId);
+  const [health, setHealth] = (0, import_react.useState)(token ? "checking" : "no-session");
+  const [healthDetail, setHealthDetail] = (0, import_react.useState)("");
+  const [history, setHistory] = (0, import_react.useState)(loadingPanel());
+  const [audit, setAudit] = (0, import_react.useState)(loadingPanel());
+  const [deadLetters, setDeadLetters] = (0, import_react.useState)(loadingPanel());
+  const [selectedId, setSelectedId] = (0, import_react.useState)(null);
+  const [currentRun, setCurrentRun] = (0, import_react.useState)(null);
+  const [detailLoading, setDetailLoading] = (0, import_react.useState)(Boolean(token));
+  const [launchBusy, setLaunchBusy] = (0, import_react.useState)(false);
+  const [launchContext, setLaunchContext] = (0, import_react.useState)("");
+  const [launchError, setLaunchError] = (0, import_react.useState)("");
+  const [cancelBusy, setCancelBusy] = (0, import_react.useState)(false);
+  const [confirming, setConfirming] = (0, import_react.useState)(null);
+  const [retryBusy, setRetryBusy] = (0, import_react.useState)(null);
+  const [retryError, setRetryError] = (0, import_react.useState)(null);
+  const [fetchFailures, setFetchFailures] = (0, import_react.useState)(0);
+  const [lastSessionAt, setLastSessionAt] = (0, import_react.useState)(null);
+  const [actionError, setActionError] = (0, import_react.useState)("");
+  const [liveMessage, setLiveMessage] = (0, import_react.useState)("");
+  const [updatesPaused, setUpdatesPaused] = (0, import_react.useState)(false);
+  const [copiedId, setCopiedId] = (0, import_react.useState)(null);
+  const [healthFailures, setHealthFailures] = (0, import_react.useState)(0);
+  const selectionVersion = (0, import_react.useRef)(0);
+  const historyRef = (0, import_react.useRef)(history);
+  const currentRunRef = (0, import_react.useRef)(currentRun);
+  const selectedIdRef = (0, import_react.useRef)(selectedId);
   historyRef.current = history;
   currentRunRef.current = currentRun;
   selectedIdRef.current = selectedId;
-  const announce = (0, import_react6.useCallback)((message) => {
+  const announce = (0, import_react.useCallback)((message) => {
     setLiveMessage("");
     window.setTimeout(() => setLiveMessage(message), 30);
   }, []);
-  const enterUnauthorized = (0, import_react6.useCallback)(() => {
+  const enterUnauthorized = (0, import_react.useCallback)(() => {
     clearToken();
     tokenRef.current = null;
     setToken(null);
@@ -28383,7 +24500,7 @@ function ConsoleApp() {
     setFetchFailures(0);
     setHealth("no-session");
   }, []);
-  const receive = (0, import_react6.useCallback)(async (path, options) => {
+  const receive = (0, import_react.useCallback)(async (path, options) => {
     if (!tokenRef.current) throw new UnauthorizedError();
     let response;
     try {
@@ -28406,7 +24523,7 @@ function ConsoleApp() {
     }
     return response;
   }, [enterUnauthorized]);
-  const checkHealth = (0, import_react6.useCallback)(async (quiet = true) => {
+  const checkHealth = (0, import_react.useCallback)(async (quiet = true) => {
     if (!tokenRef.current) return;
     try {
       const response = await apiFetch("/health", tokenRef.current);
@@ -28433,7 +24550,7 @@ function ConsoleApp() {
       if (!quiet) announce("API unreachable.");
     }
   }, [announce, enterUnauthorized]);
-  const fetchPanel = (0, import_react6.useCallback)(async (path, setter, label) => {
+  const fetchPanel = (0, import_react.useCallback)(async (path, setter, label) => {
     setter((state) => ({ ...state, status: state.items.length ? state.status : "loading", error: "" }));
     try {
       const response = await receive(path);
@@ -28450,11 +24567,11 @@ function ConsoleApp() {
       return null;
     }
   }, [receive]);
-  const loadHistory = (0, import_react6.useCallback)(() => fetchPanel("/runs", setHistory, "History"), [fetchPanel]);
-  const loadAudit = (0, import_react6.useCallback)(() => fetchPanel("/audit-events", setAudit, "Audit events"), [fetchPanel]);
-  const loadDeadLetters = (0, import_react6.useCallback)(() => fetchPanel("/github/status-reports/dead-letters", setDeadLetters, "Dead letters"), [fetchPanel]);
-  const loadAll = (0, import_react6.useCallback)(async () => Promise.all([loadHistory(), loadAudit(), loadDeadLetters()]), [loadAudit, loadDeadLetters, loadHistory]);
-  const selectRun = (0, import_react6.useCallback)(async (runId, { auto = false } = {}) => {
+  const loadHistory = (0, import_react.useCallback)(() => fetchPanel("/runs", setHistory, "History"), [fetchPanel]);
+  const loadAudit = (0, import_react.useCallback)(() => fetchPanel("/audit-events", setAudit, "Audit events"), [fetchPanel]);
+  const loadDeadLetters = (0, import_react.useCallback)(() => fetchPanel("/github/status-reports/dead-letters", setDeadLetters, "Dead letters"), [fetchPanel]);
+  const loadAll = (0, import_react.useCallback)(async () => Promise.all([loadHistory(), loadAudit(), loadDeadLetters()]), [loadAudit, loadDeadLetters, loadHistory]);
+  const selectRun = (0, import_react.useCallback)(async (runId, { auto = false } = {}) => {
     const version = ++selectionVersion.current;
     setSelectedId(runId);
     selectedIdRef.current = runId;
@@ -28489,14 +24606,14 @@ function ConsoleApp() {
       announce("Could not open that run.");
     }
   }, [announce, receive]);
-  const refreshAll = (0, import_react6.useCallback)(async () => {
+  const refreshAll = (0, import_react.useCallback)(async () => {
     if (!tokenRef.current) return;
     await checkHealth(true);
     if (!tokenRef.current) return;
     await loadAll();
     if (selectedIdRef.current) await selectRun(selectedIdRef.current, { auto: true });
   }, [checkHealth, loadAll, selectRun]);
-  const connect = (0, import_react6.useCallback)(async () => {
+  const connect = (0, import_react.useCallback)(async () => {
     if (!tokenRef.current) {
       setHealth("no-session");
       return;
@@ -28513,14 +24630,14 @@ function ConsoleApp() {
       setDetailLoading(false);
     }
   }, [checkHealth, loadAll, selectRun]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react.useEffect)(() => {
     if (token) void connect();
     else setHealth("no-session");
     return () => {
       selectionVersion.current += 1;
     };
   }, [token, connect]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react.useEffect)(() => {
     if (!token) return void 0;
     if (health === "offline" && healthFailures > 0) {
       const delay = Math.min(3e4, 3e3 * 2 ** Math.max(0, healthFailures - 1));
@@ -28534,7 +24651,7 @@ function ConsoleApp() {
     }, 3e4);
     return () => window.clearInterval(timer);
   }, [token, health, healthFailures, checkHealth]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react.useEffect)(() => {
     if (!token || !selectedId || detailLoading) return void 0;
     const displayedRun = currentRunRef.current;
     if (!displayedRun || displayedRun.id !== selectedId || TERMINAL.has(displayedRun.status)) return void 0;
@@ -28611,7 +24728,7 @@ function ConsoleApp() {
       stop();
     };
   }, [token, selectedId, detailLoading, receive, loadHistory, loadAudit, loadDeadLetters, announce]);
-  (0, import_react6.useEffect)(() => {
+  (0, import_react.useEffect)(() => {
     if (!token) return void 0;
     const onVisibility = () => {
       if (document.visibilityState !== "hidden") void refreshAll();
@@ -28787,110 +24904,110 @@ function ConsoleApp() {
   const online = health === "ok" || health === "degraded";
   const refreshVisible = (fetchFailures >= 2 || Boolean(actionError)) && health !== "offline" && health !== "no-session";
   const refreshCopy = actionError ? `${actionError}${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}` : health === "degraded" ? `The store is degraded (HTTP 503).${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}` : `Could not reach the API for the last ${fetchFailures} attempts.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`;
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "skip-link", href: "#main", children: "Skip to content" }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("header", { className: "ops-bar", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-shell ops-bar__inner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "skip-link", href: "#main", children: "Skip to content" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", { className: "ops-bar", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-shell ops-bar__inner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "brand-type", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "brand-name", children: "Agnos" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "brand-sub", children: "Operator console" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "brand-type", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-name", children: "Agnos" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-sub", children: "Operator console" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-bar__aside", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "health", "data-health": health, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__dot", "aria-hidden": "true" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__label", children: "API" }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__value", children: HEALTH_LABEL[health] || health })
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-bar__aside", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "health", "data-health": health, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__dot", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__label", children: "API" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__value", children: HEALTH_LABEL[health] || health })
         ] }),
-        token && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-bar__session", children: "Token \xB7 this tab" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "ops-link", href: "/", children: "Overview" }),
-        token && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--ghost", type: "button", onClick: signOut, children: "Sign out" })
+        token && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-bar__session", children: "Token \xB7 this tab" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "ops-link", href: "/", children: "Overview" }),
+        token && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--ghost", type: "button", onClick: signOut, children: "Sign out" })
       ] })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("main", { className: "ops-main", id: "main", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-shell", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h1", { className: "sr-only", children: "Agnos operator console" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "sr-only", role: "status", "aria-live": "polite", children: liveMessage }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "banners", children: [
-        health === "offline" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { alert: true, title: "API unreachable", copy: `No response from the control plane${healthDetail ? ` (${healthDetail})` : ""}. Check that the local API is running.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: retryConnection, children: "Retry connection" }) }),
-        health === "degraded" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "warn", title: "Store degraded", copy: "The API is reachable but its durable store is unavailable (HTTP 503). Run state, history, and retries may fail until the store recovers.", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: () => void checkHealth(false), children: "Recheck health" }) }),
-        health === "no-session" && token === null && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "danger", title: "Session rejected", copy: "The API rejected this token (401). The stored token was cleared.", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "ops-button ops-button--primary", href: "/login?next=/console", children: "Sign in again" }) }),
-        refreshVisible && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "info", title: "Showing the last loaded data", copy: refreshCopy, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: retryRefresh, children: "Retry refresh" }) })
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", { className: "ops-main", id: "main", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-shell", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "sr-only", children: "Agnos operator console" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "sr-only", role: "status", "aria-live": "polite", children: liveMessage }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "banners", children: [
+        health === "offline" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { alert: true, title: "API unreachable", copy: `No response from the control plane${healthDetail ? ` (${healthDetail})` : ""}. Check that the local API is running.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: retryConnection, children: "Retry connection" }) }),
+        health === "degraded" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "warn", title: "Store degraded", copy: "The API is reachable but its durable store is unavailable (HTTP 503). Run state, history, and retries may fail until the store recovers.", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: () => void checkHealth(false), children: "Recheck health" }) }),
+        health === "no-session" && token === null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "danger", title: "Session rejected", copy: "The API rejected this token (401). The stored token was cleared.", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "ops-button ops-button--primary", href: "/login?next=/console", children: "Sign in again" }) }),
+        refreshVisible && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "info", title: "Showing the last loaded data", copy: refreshCopy, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: retryRefresh, children: "Retry refresh" }) })
       ] }),
-      !token ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "gate", "aria-labelledby": "gate-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Authentication required" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "gate__title", id: "gate-title", children: health === "no-session" && fetchFailures > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+      !token ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "gate", "aria-labelledby": "gate-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Authentication required" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "gate__title", id: "gate-title", children: health === "no-session" && fetchFailures > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
           "Reconnect to the ",
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("em", { children: "control plane." })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "control plane." })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
           "Sign in to run the ",
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("em", { children: "control plane." })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "control plane." })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "gate__copy", children: "The console uses the single deployment token issued by your local operator. The token is kept in this tab's session storage only." }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "ops-button ops-button--primary ops-button--lg", href: "/login?next=/console", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "gate__copy", children: "The console uses the single deployment token issued by your local operator. The token is kept in this tab's session storage only." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "ops-button ops-button--primary ops-button--lg", href: "/login?next=/console", children: [
           "Sign in with token ",
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "gate__facts", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Check" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "GET /health" }) })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "gate__facts", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Check" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "GET /health" }) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Header" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "Authorization: Bearer \u2026" }) })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Header" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "Authorization: Bearer \u2026" }) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Storage" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: "Session storage \xB7 this tab" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Storage" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: "Session storage \xB7 this tab" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Accounts" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: "None \xB7 no cookies \xB7 no recovery" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Accounts" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: "None \xB7 no cookies \xB7 no recovery" })
           ] })
         ] })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("form", { className: "launch", "aria-labelledby": "launch-title", onSubmit: launch, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__main", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Launch" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "launch__title", id: "launch-title", children: "Smoke suite" }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "launch__copy", children: "One request to the API, one Chromium run against the operator target, one evidence set back. No parameters, no arbitrary targets." })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", { className: "launch", "aria-labelledby": "launch-title", onSubmit: launch, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__main", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Launch" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "launch__title", id: "launch-title", children: "Smoke suite" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "launch__copy", children: "One request to the API, one Chromium run against the operator target, one evidence set back. No parameters, no arbitrary targets." })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__context", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { htmlFor: "conversation-context", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__context", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { htmlFor: "conversation-context", children: [
               "Conversation context ",
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "launch__optional", children: "optional" })
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "launch__optional", children: "optional" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("textarea", { id: "conversation-context", name: "conversationContext", maxLength: 8e3, value: launchContext, onChange: (event) => setLaunchContext(event.target.value), "aria-describedby": "conversation-context-help", rows: 3, placeholder: "Add bounded operator context for this run." }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { id: "conversation-context-help", children: "Stored with run as inert operator text. Never used to select target or execute commands. 8,000 characters maximum." })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", { id: "conversation-context", name: "conversationContext", maxLength: 8e3, value: launchContext, onChange: (event) => setLaunchContext(event.target.value), "aria-describedby": "conversation-context-help", rows: 3, placeholder: "Add bounded operator context for this run." }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { id: "conversation-context-help", children: "Stored with run as inert operator text. Never used to select target or execute commands. 8,000 characters maximum." })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__side", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { className: `ops-button ops-button--primary ops-button--launch${launchBusy ? " is-busy" : ""}`, type: "submit", disabled: !online || launchBusy, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: launchBusy ? "Submitting\u2026" : "Run smoke suite" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__side", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: `ops-button ops-button--primary ops-button--launch${launchBusy ? " is-busy" : ""}`, type: "submit", disabled: !online || launchBusy, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: launchBusy ? "Submitting\u2026" : "Run smoke suite" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "launch__note", role: "status", "aria-live": "polite", children: launchBusy ? "Submitting run\u2026" : health === "offline" ? "Disabled while the API is unreachable." : launchError || (health === "checking" ? "Waiting for the API." : health === "degraded" ? "Store degraded \u2014 launches may fail." : "Only the checked-in smoke suite can run.") })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "launch__note", role: "status", "aria-live": "polite", children: launchBusy ? "Submitting run\u2026" : health === "offline" ? "Disabled while the API is unreachable." : launchError || (health === "checking" ? "Waiting for the API." : health === "degraded" ? "Store degraded \u2014 launches may fail." : "Only the checked-in smoke suite can run.") })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "run-panel", "aria-labelledby": "current-title", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { id: "current-title", children: "Current run" }),
-              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: currentRun && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: () => void copyId(currentRun.id), children: copiedId === currentRun.id ? "Copied" : "Copy ID" }),
-                (currentRun.status === "queued" || currentRun.status === "running") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm ops-button--danger", type: "button", disabled: cancelBusy || Boolean(currentRun.cancelRequestedAt) || health === "offline", "aria-label": cancelBusy || currentRun.cancelRequestedAt ? "Cancellation requested, waiting for the worker" : `Cancel this run, ${shortId(currentRun.id)}`, onClick: cancel, children: cancelBusy || currentRun.cancelRequestedAt ? "Canceling\u2026" : "Cancel run" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "run-panel", "aria-labelledby": "current-title", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { id: "current-title", children: "Current run" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: currentRun && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: () => void copyId(currentRun.id), children: copiedId === currentRun.id ? "Copied" : "Copy ID" }),
+                (currentRun.status === "queued" || currentRun.status === "running") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm ops-button--danger", type: "button", disabled: cancelBusy || Boolean(currentRun.cancelRequestedAt) || health === "offline", "aria-label": cancelBusy || currentRun.cancelRequestedAt ? "Cancellation requested, waiting for the worker" : `Cancel this run, ${shortId(currentRun.id)}`, onClick: cancel, children: cancelBusy || currentRun.cancelRequestedAt ? "Canceling\u2026" : "Cancel run" })
               ] }) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RunDetails, { run: currentRun, loading: detailLoading, onDownload: downloadArtifact, updatesPaused: updatesPaused && currentRun?.id === selectedId })
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunDetails, { run: currentRun, loading: detailLoading, onDownload: downloadArtifact, updatesPaused: updatesPaused && currentRun?.id === selectedId })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RunHistory, { runs: history.items, selectedId, state: history, onRefresh: () => void loadHistory(), onRetry: () => void loadHistory(), onSelect: (id) => void selectRun(id) })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunHistory, { runs: history.items, selectedId, state: history, onRefresh: () => void loadHistory(), onRetry: () => void loadHistory(), onSelect: (id) => void selectRun(id) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-grid ops-grid--even", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(AuditPanel, { state: audit, onRefresh: () => void loadAudit(), onRetry: () => void loadAudit() }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-grid ops-grid--even", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AuditPanel, { state: audit, onRefresh: () => void loadAudit(), onRetry: () => void loadAudit() }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
             DeadLettersPanel,
             {
               state: deadLetters,
@@ -28910,26 +25027,318 @@ function ConsoleApp() {
         ] })
       ] })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("footer", { className: "ops-footer", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-shell ops-footer__inner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(liquid_text_default, { text: "Agnos", ariaLabel: "Agnos", className: "ops-footer__brand", fontSize: 42, fontWeight: 700, tone: "dark" }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { children: "Phase 0 developer preview \xB7 not production-ready. Loopback-bound; use operator-controlled systems and synthetic data only." }),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "ops-footer__meta", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
-          "API ",
-          HEALTH_LABEL[health]?.toLowerCase() || health
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", { className: "site-footer", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "shell", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-plate", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-top", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
+            ] }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-name", children: "Agnos" })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "brand-sub", children: "Evidence control" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "footer-tagline", children: "Local-first QA control plane. One fixed suite, a separate Chromium worker, and an authenticated evidence trail." })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { "aria-hidden": "true", children: "\xB7" }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: "Rev 0.1 \xB7 Local" })
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", { className: "footer-nav", "aria-label": "Footer", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Product" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/", children: "Overview" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-1", children: "The loop" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/console", children: "Console" }) })
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Evidence" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "result.json" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "Trace status" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "failure.png" }) })
+            ] })
+          ] }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "System" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-4", children: "Limits" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/login?next=/console", children: "Sign in" }) }),
+              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#capabilities-title", children: "Capabilities" }) })
+            ] })
+          ] })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-status", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-status__group", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "lamp", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-status__strong", children: "Local control plane" }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-status__detail", children: "Loopback-bound \xB7 development software" })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "footer-status__link", href: "/", children: [
+          "Back to overview ",
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2192" })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "footer-monogram footer-liquid-word", "aria-hidden": "true", children: "Agnos" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-base", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "footer-legal", children: "Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly." }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-stamp", children: "Rev 0.1 \xB7 Local" })
       ] })
-    ] }) })
+    ] }) }) })
   ] });
 }
 
+// public/app.js
+var NEXT_TARGETS = /* @__PURE__ */ new Set(["/console"]);
+function initLanding() {
+  var signedOutControl = document.querySelector("[data-signed-out]");
+  var signedInControl = document.querySelector("[data-signed-in]");
+  var signOutButton = document.querySelector("[data-sign-out]");
+  var primaryCta = document.querySelector("[data-primary-cta]");
+  if (!signedOutControl || !signedInControl || !signOutButton) {
+    return;
+  }
+  function renderSession() {
+    var hasSession = readToken() !== null;
+    signedOutControl.hidden = hasSession;
+    signedInControl.hidden = !hasSession;
+    if (primaryCta) {
+      primaryCta.setAttribute("href", hasSession ? "/console" : "/login?next=/console");
+    }
+  }
+  signOutButton.addEventListener("click", function() {
+    clearToken();
+    renderSession();
+    if (!signedOutControl.hidden) {
+      signedOutControl.focus({ preventScroll: true });
+    }
+  });
+  renderSession();
+}
+function initLogin() {
+  var form = document.querySelector("#login-form");
+  var input = document.querySelector("#api-token");
+  var submit = document.querySelector("[data-login-submit]");
+  var reveal = document.querySelector("[data-token-reveal]");
+  var revealLabel = document.querySelector("[data-token-reveal-label]");
+  var errorBox = document.querySelector("#login-error");
+  var progress = document.querySelector("#login-progress");
+  var submitLabel = document.querySelector("[data-submit-label]");
+  var loadingLabel = document.querySelector("[data-submit-loading]");
+  if (!form || !input || !submit || !reveal || !revealLabel || !errorBox || !progress || !submitLabel || !loadingLabel) {
+    return;
+  }
+  var requestedNext = new URLSearchParams(window.location.search).get("next");
+  var destination = NEXT_TARGETS.has(requestedNext) ? requestedNext : "/";
+  var checking = false;
+  function setError(message) {
+    errorBox.textContent = message || "";
+    errorBox.hidden = !message;
+    if (message) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-errormessage", "login-error");
+    } else {
+      input.removeAttribute("aria-invalid");
+      input.removeAttribute("aria-errormessage");
+    }
+  }
+  function setBusy(isBusy) {
+    checking = isBusy;
+    submit.disabled = isBusy;
+    submit.classList.toggle("is-loading", isBusy);
+    submitLabel.hidden = isBusy;
+    loadingLabel.hidden = !isBusy;
+    if (isBusy) {
+      form.setAttribute("aria-busy", "true");
+    } else {
+      form.removeAttribute("aria-busy");
+    }
+  }
+  input.addEventListener("input", function() {
+    if (!errorBox.hidden) {
+      setError("");
+    }
+  });
+  reveal.addEventListener("click", function() {
+    var willShow = input.type === "password";
+    input.type = willShow ? "text" : "password";
+    reveal.setAttribute("aria-pressed", willShow ? "true" : "false");
+    reveal.setAttribute("aria-label", willShow ? "Hide API token" : "Show API token");
+    revealLabel.textContent = willShow ? "Hide" : "Show";
+  });
+  form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+    if (checking) {
+      return;
+    }
+    setError("");
+    var token = input.value.trim();
+    if (!token) {
+      setError("Enter an API token.");
+      input.focus({ preventScroll: true });
+      return;
+    }
+    var submitHadFocus = document.activeElement === submit;
+    setBusy(true);
+    progress.textContent = "Checking token\u2026";
+    if (submitHadFocus) {
+      input.focus({ preventScroll: true });
+    }
+    var failure = "";
+    try {
+      var response = await fetch("/health", {
+        method: "GET",
+        headers: {
+          "Authorization": "Bearer " + token
+        },
+        credentials: "same-origin",
+        cache: "no-store",
+        redirect: "error"
+      });
+      if (response.status === 200) {
+        if (!saveToken(token)) {
+          failure = "Cannot save this session in this browser.";
+        } else {
+          input.value = "";
+          progress.textContent = "";
+          window.location.assign(destination);
+          return;
+        }
+      } else if (response.status === 401) {
+        failure = "Invalid API token.";
+      } else {
+        failure = "Cannot reach the API.";
+      }
+    } catch (error) {
+      failure = "Cannot reach the API.";
+    } finally {
+      setBusy(false);
+      if (failure) {
+        progress.textContent = "";
+      }
+    }
+    if (failure) {
+      setError(failure);
+      input.focus({ preventScroll: true });
+    }
+  });
+}
+function initJourney() {
+  var root = document.documentElement;
+  var revealables = Array.prototype.slice.call(
+    document.querySelectorAll(".loop-step, .evidence-card, [data-reveal]")
+  );
+  var railNodes = Array.prototype.slice.call(document.querySelectorAll(".rail-node"));
+  var stations = railNodes.map(function(node) {
+    return document.getElementById(node.getAttribute("data-station"));
+  }).filter(function(station) {
+    return station !== null;
+  });
+  if (!revealables.length || !stations.length) {
+    return;
+  }
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+  if (!("IntersectionObserver" in window)) {
+    revealables.forEach(function(el) {
+      el.classList.add("in");
+    });
+    return;
+  }
+  function reconcile() {
+    var viewportBottom = window.innerHeight * 0.92;
+    revealables.forEach(function(el) {
+      if (!el.classList.contains("in") && el.getBoundingClientRect().top < viewportBottom) {
+        el.classList.add("in");
+        revealer.unobserve(el);
+      }
+    });
+    var bandTop = window.innerHeight * 0.2;
+    var bandBottom = window.innerHeight * 0.45;
+    var activeId = null;
+    stations.forEach(function(station) {
+      var rect = station.getBoundingClientRect();
+      if (rect.top < bandBottom && rect.bottom > bandTop) {
+        activeId = station.id;
+      }
+    });
+    railNodes.forEach(function(node) {
+      var station = document.getElementById(node.getAttribute("data-station"));
+      if (!station) {
+        return;
+      }
+      if (activeId === station.id) {
+        node.classList.add("is-active");
+        node.classList.remove("is-done");
+        node.setAttribute("aria-current", "step");
+      } else if (station.getBoundingClientRect().top < 0) {
+        node.classList.remove("is-active");
+        node.classList.add("is-done");
+        node.removeAttribute("aria-current");
+      } else {
+        node.classList.remove("is-active", "is-done");
+        node.removeAttribute("aria-current");
+      }
+    });
+  }
+  var reconcileQueued = false;
+  function queueReconcile() {
+    if (reconcileQueued) {
+      return;
+    }
+    reconcileQueued = true;
+    requestAnimationFrame(function() {
+      reconcileQueued = false;
+      reconcile();
+    });
+  }
+  var revealer = new IntersectionObserver(
+    function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+          entry.target.classList.add("in");
+          revealer.unobserve(entry.target);
+        }
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
+  );
+  var tracker = new IntersectionObserver(
+    function() {
+      queueReconcile();
+    },
+    { rootMargin: "-20% 0px -55% 0px", threshold: 0 }
+  );
+  root.setAttribute("data-journey-reveal", "ready");
+  revealables.forEach(function(el) {
+    revealer.observe(el);
+  });
+  stations.forEach(function(station) {
+    tracker.observe(station);
+  });
+  window.addEventListener("scroll", queueReconcile, { passive: true });
+  window.addEventListener("resize", queueReconcile, { passive: true });
+  queueReconcile();
+}
+function mountPage(page2) {
+  if (page2 === "landing") {
+    initJourney();
+    initLanding();
+  } else if (page2 === "login") {
+    initLogin();
+  }
+}
+
 // frontend/main.jsx
-var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
-var root = document.getElementById("app-root");
-if (!root) throw new Error("Console root element is missing");
-(0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ConsoleApp, {}));
+var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+var page = document.body.dataset.page;
+if (page === "console") {
+  const root = document.getElementById("app-root");
+  if (!root) throw new Error("Console root element is missing");
+  (0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ConsoleApp, {}));
+} else {
+  mountPage(page);
+}
 /*! Bundled license information:
 
 react/cjs/react.development.js:
