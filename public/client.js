@@ -23834,11 +23834,11 @@ var require_jsx_runtime = __commonJS({
 });
 
 // frontend/main.jsx
-var import_react2 = __toESM(require_react(), 1);
+var import_react3 = __toESM(require_react(), 1);
 var import_client = __toESM(require_client(), 1);
 
 // frontend/console.jsx
-var import_react = __toESM(require_react(), 1);
+var import_react2 = __toESM(require_react(), 1);
 
 // public/session.js
 var STORAGE_KEY = "agnos.apiToken";
@@ -23877,8 +23877,130 @@ function apiFetch(path, token, options) {
   return fetch(path, settings);
 }
 
-// frontend/console.jsx
+// components/ui/agnos-tear-footer.tsx
+var import_react = __toESM(require_react(), 1);
 var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+function AgnosMark({ className }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { className, viewBox: "0 0 34 34", "aria-hidden": "true", focusable: "false", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "agnos-tear-footer__mark-bg", width: "34", height: "34", rx: "9" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "agnos-tear-footer__mark-line", d: "M10 12l5 5-5 5M18 22h7" })
+  ] });
+}
+function GitHubMark() {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 2.8a9.3 9.3 0 0 0-2.9 18.1c.5.1.6-.2.6-.5v-1.7c-2.6.6-3.1-1.1-3.1-1.1-.4-1.1-1-1.4-1-1.4-.9-.6.1-.6.1-.6.9.1 1.4 1 1.4 1 .8 1.4 2.2 1 2.7.8.1-.6.3-1 .6-1.2-2.1-.2-4.2-1-4.2-4.6 0-1 .4-1.8 1-2.5-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a8.8 8.8 0 0 1 4.6 0c1.8-1.2 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.5 1 2.5 0 3.6-2.2 4.4-4.2 4.6.3.3.6.8.6 1.6v2.4c0 .3.2.6.7.5A9.3 9.3 0 0 0 12 2.8z" }) });
+}
+function Pushpin() {
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 100 190", "aria-hidden": "true", focusable: "false", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: "agnos-pin-metal", x1: "0", x2: "1", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "0", stopColor: "#72777a" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".44", stopColor: "#f3f0e5" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".72", stopColor: "#929699" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "1", stopColor: "#53585b" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", { id: "agnos-pin-head", x1: "0", x2: "1", y1: "0", y2: "1", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "0", stopColor: "#e1a476" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: ".5", stopColor: "#a75835" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", { offset: "1", stopColor: "#71371f" })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M48 100h4l-1 77-1 5-1-5z", fill: "url(#agnos-pin-metal)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M29 84v13a21 8 0 0 0 42 0V84z", fill: "#71371f" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "50", cy: "84", rx: "21", ry: "8", fill: "url(#agnos-pin-head)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M40 34c2 15 5 25 3 34-2 8-11 13-14 19h42c-3-6-12-11-14-19-2-9 1-19 3-34z", fill: "url(#agnos-pin-head)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M16 19v15a34 13 0 0 0 68 0V19z", fill: "url(#agnos-pin-head)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "50", cy: "19", rx: "34", ry: "13", fill: "#d68f5c" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", { cx: "39", cy: "15", rx: "12", ry: "4", fill: "#fff0d9", opacity: ".72" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M23 35c4 4 9 6 15 7", fill: "none", stroke: "#fff0d9", strokeLinecap: "round", strokeOpacity: ".58", strokeWidth: "2" })
+  ] });
+}
+function AgnosTearFooter() {
+  const [tear, setTear] = (0, import_react.useState)(0);
+  function repin() {
+    setTear((current) => current === 0 ? 1 : 0);
+  }
+  function backToTop() {
+    window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("footer", { className: "agnos-tear-footer", "data-tear": tear, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "agnos-tear-footer__fiber", "aria-hidden": "true" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "agnos-tear-footer__sheet", "aria-hidden": "true" }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__top", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__top-links", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "agnos-tear-footer__icon-button", type: "button", onClick: backToTop, "aria-label": "Back to top", title: "Back to top", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 19V5m-6 6 6-6 6 6" }) }) }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__repo", href: "https://github.com/tarunteju2/agn-1", target: "_blank", rel: "noopener noreferrer", "aria-label": "Agnos on GitHub", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(GitHubMark, {}),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "GitHub" })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__home", href: "/", "aria-label": "Agnos home", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AgnosMark, { className: "agnos-tear-footer__mark" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "AGNOS" })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "agnos-tear-footer__edition", children: [
+        "PHASE 0 ",
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("i", { "aria-hidden": "true", children: "/" }),
+        " LOCAL"
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__status", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__status-dot", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Local control plane" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__status-detail", children: "Loopback-bound \xB7 development software" })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__columns", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", { className: "agnos-tear-footer__column", "aria-label": "Product", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Product" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/", children: "Overview" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-1", children: "The loop" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/console", children: "Console" }) })
+        ] })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", { className: "agnos-tear-footer__column agnos-tear-footer__column--right", "aria-label": "Evidence", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Evidence" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "Run artifacts" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "Trace status" }) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-4", children: "System limits" }) })
+        ] })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "agnos-tear-footer__pin", type: "button", onClick: repin, "aria-label": "Tear a new edge", "aria-pressed": tear === 1, title: "Pull the pin to re-tear the paper", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pushpin, {}) }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__print", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__print-kicker", children: "Evidence control" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__wordmark", href: "/", "aria-label": "Agnos home", children: [
+        "Agnos",
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "." })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__paper-link agnos-tear-footer__paper-link--left", href: "/#station-4", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Boundaries" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M12 3 5 6v5c0 4.5 2.8 7.8 7 10 4.2-2.2 7-5.5 7-10V6z" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "m9 12 2 2 4-4" })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "agnos-tear-footer__paper-link agnos-tear-footer__paper-link--right", href: "/#station-3", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Artifacts" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { viewBox: "0 0 24 24", "aria-hidden": "true", focusable: "false", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M14 3v6h6M8 14h8M8 17h6" })
+      ] })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "agnos-tear-footer__base", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "\xA9 2026 Agnos \xB7 Rev 0.1" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "agnos-tear-footer__base-credit", children: "Built for operator-controlled systems" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { href: "/login?next=/console", children: [
+        "Sign in ",
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2197" })
+      ] })
+    ] })
+  ] });
+}
+
+// frontend/console.jsx
+var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 var TERMINAL = /* @__PURE__ */ new Set(["passed", "failed", "interrupted", "canceled"]);
 var STATUS_LABEL = {
   queued: "Queued",
@@ -24033,52 +24155,52 @@ function detailEntries(detail) {
   });
 }
 function Trigger({ run }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `trigger trigger--${triggerLabel(run)}`, children: triggerLabel(run) });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `trigger trigger--${triggerLabel(run)}`, children: triggerLabel(run) });
 }
 function Status({ status }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: statusClass(status), children: runStatus({ status }) });
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: statusClass(status), children: runStatus({ status }) });
 }
 function Banner({ type, alert = false, title, copy, children }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: `banner${type ? ` banner--${type}` : ""}`, role: alert || type === "danger" ? "alert" : void 0, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__title", children: title }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__copy", children: copy }),
-    children && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "banner__action", children })
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: `banner${type ? ` banner--${type}` : ""}`, role: alert || type === "danger" ? "alert" : void 0, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__title", children: title }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__copy", children: copy }),
+    children && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "banner__action", children })
   ] });
 }
 function PanelState({ error, loading, empty, emptyCopy, retry, children }) {
   if (loading) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "skeleton", "aria-label": "Loading", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--row" })
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "skeleton", "aria-label": "Loading", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--row" })
     ] });
   }
   if (error) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty panel__empty--error", role: "alert", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: error.title }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: error.message }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: retry, children: "Retry" }) })
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty panel__empty--error", role: "alert", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: error.title }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: error.message }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: retry, children: "Retry" }) })
     ] });
   }
   if (empty) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: empty }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: emptyCopy })
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: empty }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: emptyCopy })
     ] });
   }
   return children;
 }
 function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
   const newestFirst = [...runs].reverse();
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "history-panel", "aria-labelledby": "history-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "history-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "history-panel", "aria-labelledby": "history-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "history-title", children: [
         "History ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: runs.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: runs.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -24086,15 +24208,15 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
         empty: state.status === "ready" && newestFirst.length === 0 ? "No runs yet" : null,
         emptyCopy: "Launch the smoke suite to create the first run. GitHub-triggered runs appear here too.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", { className: "table", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Status" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Trigger" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Target" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Created" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", { scope: "col", children: "Duration" })
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "table-wrap", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("table", { className: "table", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("tr", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Status" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Trigger" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Target" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Created" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("th", { scope: "col", children: "Duration" })
           ] }) }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: newestFirst.map((run) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("tbody", { children: newestFirst.map((run) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "tr",
             {
               "data-run-id": run.id,
@@ -24102,20 +24224,20 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
               "data-selected": run.id === selectedId ? "true" : void 0,
               "aria-current": run.id === selectedId ? "true" : void 0,
               children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: "row-select", type: "button", "aria-label": `Open run ${shortId(run.id)}, ${targetLabel(run)}, ${runStatus(run).toLowerCase()}`, onClick: () => onSelect(run.id), children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Status, { status: run.status }),
-                  run.cancelRequestedAt && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "row-select__flag", children: "cancel req." })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { className: "row-select", type: "button", "aria-label": `Open run ${shortId(run.id)}, ${targetLabel(run)}, ${runStatus(run).toLowerCase()}`, onClick: () => onSelect(run.id), children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Status, { status: run.status }),
+                  run.cancelRequestedAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "row-select__flag", children: "cancel req." })
                 ] }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trigger, { run }) }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", { className: "cell-target", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-target__name", children: targetLabel(run) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-target__id mono-inline", children: shortId(run.id) })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Trigger, { run }) }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("td", { className: "cell-target", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-target__name", children: targetLabel(run) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-target__id mono-inline", children: shortId(run.id) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", { className: "cell-time", children: [
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-time__rel", children: relativeTime(run.createdAt) }),
-                  /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "cell-time__abs", children: absolute(run.createdAt) })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("td", { className: "cell-time", children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-time__rel", children: relativeTime(run.createdAt) }),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "cell-time__abs", children: absolute(run.createdAt) })
                 ] }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", { className: "cell-duration", children: runDuration(run) })
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("td", { className: "cell-duration", children: runDuration(run) })
               ]
             },
             run.id
@@ -24123,55 +24245,55 @@ function RunHistory({ runs, selectedId, state, onRefresh, onRetry, onSelect }) {
         ] }) })
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 API returns the last 100 runs" })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 API returns the last 100 runs" })
   ] });
 }
 function Evidence({ result }) {
   const fields = ["finalUrl", "httpStatus", "readyState", "title"];
   if (!result || typeof result !== "object" || !fields.some((key) => result[key] !== void 0)) return null;
   const lists = ["consoleErrors", "pageErrors", "failedRequests"];
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block", "aria-labelledby": "evidence-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "evidence-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block", "aria-labelledby": "evidence-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "evidence-title", children: [
       "Evidence ",
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__hint", children: "Reported by the worker" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__hint", children: "Reported by the worker" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "evidence", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item evidence__item--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Page title" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: result.title ?? "\u2014" })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "evidence", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item evidence__item--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Page title" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: result.title ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Final URL" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.finalUrl ?? "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Final URL" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.finalUrl ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "HTTP status" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.httpStatus === void 0 ? "\u2014" : String(result.httpStatus) })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "HTTP status" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.httpStatus === void 0 ? "\u2014" : String(result.httpStatus) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Ready state" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: result.readyState ?? "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Ready state" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: result.readyState ?? "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "evidence__item", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Suite duration" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: Number.isFinite(result.durationMs) ? formatDuration(result.durationMs) : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "evidence__item", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Suite duration" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: Number.isFinite(result.durationMs) ? formatDuration(result.durationMs) : "\u2014" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "evidence__lists", children: lists.map((key) => {
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "evidence__lists", children: lists.map((key) => {
       const items = Array.isArray(result[key]) ? result[key] : [];
       const shown = items.slice(0, 5);
-      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: `evidence__list${items.length === 0 ? " is-empty" : ""}`, "data-tone": items.length === 0 ? "ok" : "warn", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "evidence__label", children: [
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: `evidence__list${items.length === 0 ? " is-empty" : ""}`, "data-tone": items.length === 0 ? "ok" : "warn", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "evidence__label", children: [
           key === "consoleErrors" ? "Console errors" : key === "pageErrors" ? "Page errors" : "Failed requests",
           " ",
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "evidence__count", children: items.length === 0 ? "none" : items.length > 5 ? `${items.length} \xB7 showing first 5` : items.length })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "evidence__count", children: items.length === 0 ? "none" : items.length > 5 ? `${items.length} \xB7 showing first 5` : items.length })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { className: "evidence__items", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("ul", { className: "evidence__items", children: [
           shown.map((item, index) => {
             const text = typeof item === "string" ? item : item && typeof item === "object" ? JSON.stringify(item) : String(item);
-            return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { className: "evidence__item-row", title: text.length > 280 ? text : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: text }) }, `${index}-${text.slice(0, 24)}`);
+            return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("li", { className: "evidence__item-row", title: text.length > 280 ? text : void 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: text }) }, `${index}-${text.slice(0, 24)}`);
           }),
-          items.length > 5 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "evidence__more", children: [
+          items.length > 5 && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "evidence__more", children: [
             "+",
             items.length - 5,
             " more not shown"
@@ -24182,7 +24304,7 @@ function Evidence({ result }) {
   ] });
 }
 function RunDetails({ run, loading, onDownload, updatesPaused }) {
-  const [downloadState, setDownloadState] = (0, import_react.useState)({});
+  const [downloadState, setDownloadState] = (0, import_react2.useState)({});
   const download = async (name) => {
     setDownloadState((previous) => ({ ...previous, [name]: "Fetching\u2026" }));
     try {
@@ -24195,17 +24317,17 @@ function RunDetails({ run, loading, onDownload, updatesPaused }) {
     }
   };
   if (loading) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__state", "aria-label": "Loading run details", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--title" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--steps" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--grid" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "skel skel--rows" })
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__state", "aria-label": "Loading run details", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--title" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--steps" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--grid" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "skel skel--rows" })
     ] });
   }
   if (!run) {
-    return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__empty", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-title", children: "No run open" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__empty-copy", children: "Launch the smoke suite, or choose a run from history to inspect its state and evidence." })
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__empty", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-title", children: "No run open" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__empty-copy", children: "Launch the smoke suite, or choose a run from history to inspect its state and evidence." })
     ] });
   }
   const terminal = TERMINAL.has(run.status);
@@ -24214,105 +24336,105 @@ function RunDetails({ run, loading, onDownload, updatesPaused }) {
   const result = run.result && typeof run.result === "object" ? JSON.stringify(run.result, null, 2) : null;
   const resultText = result && result.length > 8e3 ? `${result.slice(0, 8e3)}
 \u2026 truncated for display` : result;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run__lead", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "run__id", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Run" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "run__uuid", title: run.id, children: run.id })
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run__lead", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "run__id", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Run" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "run__uuid", title: run.id, children: run.id })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Status, { status: run.status })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Status, { status: run.status })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { className: "phases", "aria-label": "Run lifecycle", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ol", { className: "phases", "aria-label": "Run lifecycle", children: [
       ["queued", "Queued", run.createdAt],
       ["running", "Running", run.startedAt],
       ["terminal", terminal ? runStatus(run) : "Terminal", run.finishedAt]
-    ].map(([key, label, time]) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: `phase${states[key] ? ` is-${states[key]}` : ""}`, "aria-current": key === current ? "step" : void 0, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__node", "aria-hidden": "true" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__name", children: label }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "phase__time", children: time ? timeOfDay(time) : "" })
+    ].map(([key, label, time]) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: `phase${states[key] ? ` is-${states[key]}` : ""}`, "aria-current": key === current ? "step" : void 0, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__node", "aria-hidden": "true" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__name", children: label }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "phase__time", children: time ? timeOfDay(time) : "" })
     ] }, key)) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "run__activity", role: "status", children: updatesPaused ? "Run updates paused after repeated failures. Retrying with backoff\u2026" : runActivity(run) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "facts", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Trigger" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trigger, { run }) })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "run__activity", role: "status", children: updatesPaused ? "Run updates paused after repeated failures. Retrying with backoff\u2026" : runActivity(run) }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "facts", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Trigger" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Trigger, { run }) })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact fact--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Repository" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: run.repository || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact fact--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Repository" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: run.repository || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Pull request" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: run.pullNumber !== void 0 && run.pullNumber !== null ? `#${run.pullNumber}` : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Pull request" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: run.pullNumber !== void 0 && run.pullNumber !== null ? `#${run.pullNumber}` : "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact fact--wide", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Head SHA" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", title: run.headSha || void 0, children: run.headSha || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact fact--wide", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Head SHA" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", title: run.headSha || void 0, children: run.headSha || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Created" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.createdAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Created" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.createdAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Started" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.startedAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Started" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.startedAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Finished" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: absolute(run.finishedAt) || "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Finished" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: absolute(run.finishedAt) || "\u2014" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "fact", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Duration" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: terminal ? runDuration(run) : run.startedAt ? `${runDuration(run)} (elapsed)` : "\u2014" })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "fact", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Duration" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: terminal ? runDuration(run) : run.startedAt ? `${runDuration(run)} (elapsed)` : "\u2014" })
       ] })
     ] }),
-    run.error && run.status !== "canceled" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block block--error", "aria-labelledby": "run-error-title", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "run-error-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__dot", "aria-hidden": "true" }),
+    run.error && run.status !== "canceled" && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block block--error", "aria-labelledby": "run-error-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "run-error-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__dot", "aria-hidden": "true" }),
         "Run error"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__text", children: run.error })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__text", children: run.error })
     ] }),
-    run.status === "interrupted" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__text", children: "This run was interrupted: the API restarted while the worker was executing it." }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Evidence, { result: run.result }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "block", "aria-labelledby": "artifacts-title", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", { className: "block__title", id: "artifacts-title", children: [
+    run.status === "interrupted" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__text", children: "This run was interrupted: the API restarted while the worker was executing it." }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Evidence, { result: run.result }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "block", "aria-labelledby": "artifacts-title", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h3", { className: "block__title", id: "artifacts-title", children: [
         "Artifacts ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "block__hint", children: "Bearer-authenticated download" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "block__hint", children: "Bearer-authenticated download" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "artifacts", children: artifacts.map((name) => {
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "artifacts", children: artifacts.map((name) => {
         const extension = name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toLowerCase() : "";
-        return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "artifact", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "artifact__meta", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "artifact__kind", children: ARTIFACT_KIND[extension] || (extension ? extension.toUpperCase().slice(0, 4) : "FILE") }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "artifact__name", children: name })
+        return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "artifact", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "artifact__meta", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "artifact__kind", children: ARTIFACT_KIND[extension] || (extension ? extension.toUpperCase().slice(0, 4) : "FILE") }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "artifact__name", children: name })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm artifact__button", type: "button", "aria-label": `Download ${name} for run ${shortId(run.id)}`, disabled: downloadState[name] === "Fetching\u2026", onClick: () => download(name), children: downloadState[name] || "Download" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm artifact__button", type: "button", "aria-label": `Download ${name} for run ${shortId(run.id)}`, disabled: downloadState[name] === "Fetching\u2026", onClick: () => download(name), children: downloadState[name] || "Download" })
         ] }, name);
       }) }),
-      artifacts.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "block__empty", children: "No artifacts recorded for this run." })
+      artifacts.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "block__empty", children: "No artifacts recorded for this run." })
     ] }),
-    resultText && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", { className: "disclosure", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("summary", { children: [
+    resultText && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("section", { className: "block", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("details", { className: "disclosure", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("summary", { children: [
         "Raw ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "result.json" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "result.json" }),
         " as returned by the API"
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", { className: "disclosure__body", children: resultText })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("pre", { className: "disclosure__body", children: resultText })
     ] }) })
   ] });
 }
 function AuditPanel({ state, onRefresh, onRetry }) {
   const items = state.items || [];
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "panel", "aria-labelledby": "audit-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "audit-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "panel", "aria-labelledby": "audit-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "audit-title", children: [
         "Audit trail ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: items.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: items.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -24320,43 +24442,43 @@ function AuditPanel({ state, onRefresh, onRetry }) {
         empty: state.status === "ready" && items.length === 0 ? "No audit events" : null,
         emptyCopy: "The JSONL store writes no audit events, so this panel stays empty in local JSONL mode. Audit events appear when the API runs on the PostgreSQL store.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ol", { className: "audit", role: "list", children: items.map((event, index) => {
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ol", { className: "audit", role: "list", children: items.map((event, index) => {
           const outcome = event.outcome || "unknown";
           const target = event.repository ? `${event.repository}${event.pullNumber ? `#${event.pullNumber}` : ""}` : event.resourceType ? `${event.resourceType}${event.resourceId ? ` ${shortId(event.resourceId)}` : ""}` : "";
-          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "audit__row", "data-outcome": event.outcome || "unknown", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__op", children: event.operation || "unknown" }),
-              target && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__target mono-inline", children: target }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__outcome", children: OUTCOME_LABEL[outcome] || outcome })
+          return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "audit__row", "data-outcome": event.outcome || "unknown", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__op", children: event.operation || "unknown" }),
+              target && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__target mono-inline", children: target }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__outcome", children: OUTCOME_LABEL[outcome] || outcome })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__meta", children: [
-              event.requestId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__meta-label", children: "req" }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "audit__request", title: event.requestId, children: shortId(event.requestId) })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__meta", children: [
+              event.requestId && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__meta-label", children: "req" }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "audit__request", title: event.requestId, children: shortId(event.requestId) })
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("time", { className: "audit__time", dateTime: event.createdAt || void 0, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("time", { className: "audit__time", dateTime: event.createdAt || void 0, children: [
                 relativeTime(event.createdAt),
                 " \xB7 ",
                 absolute(event.createdAt)
               ] })
             ] }),
-            detailEntries(event.detail).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dl", { className: "audit__detail", children: detailEntries(event.detail).map(({ key, value }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "audit__pair", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: key }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { className: "mono-inline", children: value })
+            detailEntries(event.detail).length > 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dl", { className: "audit__detail", children: detailEntries(event.detail).map(({ key, value }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "audit__pair", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: key }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { className: "mono-inline", children: value })
             ] }, key)) })
           ] }, `${event.requestId || event.resourceId || "audit"}-${event.createdAt || index}`);
         }) })
       }
     ),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 last 100 events" })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Newest first \xB7 last 100 events" })
   ] });
 }
 function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefresh, onRetry, onConfirm, onKeep }) {
   const items = state.items || [];
-  const focusConfirm = (0, import_react.useRef)(null);
-  const retryButtons = (0, import_react.useRef)(/* @__PURE__ */ new Map());
-  const previousConfirm = (0, import_react.useRef)(null);
-  (0, import_react.useEffect)(() => {
+  const focusConfirm = (0, import_react2.useRef)(null);
+  const retryButtons = (0, import_react2.useRef)(/* @__PURE__ */ new Map());
+  const previousConfirm = (0, import_react2.useRef)(null);
+  (0, import_react2.useEffect)(() => {
     if (confirming) focusConfirm.current?.focus({ preventScroll: true });
     else if (previousConfirm.current) retryButtons.current.get(previousConfirm.current)?.focus({ preventScroll: true });
     previousConfirm.current = confirming;
@@ -24369,15 +24491,15 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
     const existing = attemptsByRun[runId];
     if (!existing || Number.isFinite(attempt) && (!Number.isFinite(existing.attempt) || attempt > existing.attempt)) attemptsByRun[runId] = event;
   });
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "panel", "aria-labelledby": "dead-letter-title", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", { id: "dead-letter-title", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "panel", "aria-labelledby": "dead-letter-title", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("h2", { id: "dead-letter-title", children: [
         "Status dead letters ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "panel__count", children: items.length || "" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "panel__count", children: items.length || "" })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: onRefresh, children: "Refresh" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       PanelState,
       {
         loading: state.status === "loading",
@@ -24385,47 +24507,47 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
         empty: state.status === "ready" && items.length === 0 ? "No dead-lettered status reports" : null,
         emptyCopy: "A GitHub commit-status report is dead-lettered after five failed attempts. This list is empty in JSONL mode and whenever nothing has exhausted its retries.",
         retry: onRetry,
-        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", { className: "dead-letters", children: items.map((item) => {
+        children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("ul", { className: "dead-letters", children: items.map((item) => {
           const runId = item.id;
           const target = item.repository ? `${item.repository}${item.pullNumber ? `#${item.pullNumber}` : ""}` : `Run ${shortId(item.id)}`;
           const isConfirming = confirming === runId;
           const attempt = attemptsByRun[item.id];
-          return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", { className: "dead-letter", "data-run-id": runId, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dead-letter__target", children: target }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "dead-letter__attempts", children: Number.isFinite(item.statusReportAttempts) ? `${item.statusReportAttempts} ${item.statusReportAttempts === 1 ? "attempt" : "attempts"}` : "attempts unknown" })
+          return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "dead-letter", "data-run-id": runId, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dead-letter__target", children: target }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "dead-letter__attempts", children: Number.isFinite(item.statusReportAttempts) ? `${item.statusReportAttempts} ${item.statusReportAttempts === 1 ? "attempt" : "attempts"}` : "attempts unknown" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__times", children: [
-              item.statusReportDeadLetteredAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__times", children: [
+              item.statusReportDeadLetteredAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
                 "Dead-lettered ",
                 absolute(item.statusReportDeadLetteredAt)
               ] }),
-              item.finishedAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+              item.finishedAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
                 "Run finished ",
                 absolute(item.finishedAt)
               ] }),
-              item.headSha && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { className: "mono-inline", title: item.headSha, children: shortId(item.headSha) })
+              item.headSha && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { className: "mono-inline", title: item.headSha, children: shortId(item.headSha) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "dead-letter__error", children: item.statusReportLastError || "No error recorded for the last attempt." }),
-            attempt?.createdAt && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "dead-letter__audit", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "dead-letter__error", children: item.statusReportLastError || "No error recorded for the last attempt." }),
+            attempt?.createdAt && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "dead-letter__audit", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { children: [
                 "Last attempt logged ",
                 absolute(attempt.createdAt)
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "audit__outcome", children: "Audit \xB7 failed" })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "audit__outcome", children: "Audit \xB7 failed" })
             ] }),
-            retryError?.runId === runId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "dead-letter__retry-error", children: retryError.message }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "dead-letter__actions", children: isConfirming ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "dead-letter__confirm", id: `dead-letter-confirm-${shortId(runId)}`, children: [
+            retryError?.runId === runId && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "dead-letter__retry-error", children: retryError.message }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "dead-letter__actions", children: isConfirming ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "dead-letter__confirm", id: `dead-letter-confirm-${shortId(runId)}`, children: [
                 "Retry republishes the final status to ",
                 item.headSha ? shortId(item.headSha) : "the PR head SHA",
                 " and clears the dead-letter state."
               ] }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "dead-letter__confirm-row", children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm ops-button--primary", type: "button", "aria-describedby": `dead-letter-confirm-${shortId(runId)}`, "data-dead-letter-confirm": runId, ref: focusConfirm, disabled: busyId === runId, onClick: () => onConfirm(runId), children: "Confirm retry" }),
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", "data-dead-letter-cancel": runId, disabled: busyId === runId, onClick: () => onKeep(runId), children: "Keep" })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "dead-letter__confirm-row", children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm ops-button--primary", type: "button", "aria-describedby": `dead-letter-confirm-${shortId(runId)}`, "data-dead-letter-confirm": runId, ref: focusConfirm, disabled: busyId === runId, onClick: () => onConfirm(runId), children: "Confirm retry" }),
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", "data-dead-letter-cancel": runId, disabled: busyId === runId, onClick: () => onKeep(runId), children: "Keep" })
               ] })
-            ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
               "button",
               {
                 className: "ops-button ops-button--sm",
@@ -24442,51 +24564,51 @@ function DeadLettersPanel({ state, audit, confirming, busyId, retryError, onRefr
         }) })
       }
     ),
-    items.length > 0 && audit.status !== "ready" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__note", children: "Per-attempt history is not exposed by this list. Last-attempt status appears only when the audit trail reports a failed final status." }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "panel__foot", children: "Retry clears the dead-letter state and republishes \xB7 last 100" })
+    items.length > 0 && audit.status !== "ready" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__note", children: "Per-attempt history is not exposed by this list. Last-attempt status appears only when the audit trail reports a failed final status." }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "panel__foot", children: "Retry clears the dead-letter state and republishes \xB7 last 100" })
   ] });
 }
 var loadingPanel = () => ({ status: "loading", items: [], error: "" });
 var readyPanel = (items) => ({ status: "ready", items, error: "" });
 var errorPanel = (error) => ({ status: "error", items: [], error });
 function ConsoleApp() {
-  const [token, setToken] = (0, import_react.useState)(() => readToken());
-  const tokenRef = (0, import_react.useRef)(token);
+  const [token, setToken] = (0, import_react2.useState)(() => readToken());
+  const tokenRef = (0, import_react2.useRef)(token);
   tokenRef.current = token;
-  const [health, setHealth] = (0, import_react.useState)(token ? "checking" : "no-session");
-  const [healthDetail, setHealthDetail] = (0, import_react.useState)("");
-  const [history, setHistory] = (0, import_react.useState)(loadingPanel());
-  const [audit, setAudit] = (0, import_react.useState)(loadingPanel());
-  const [deadLetters, setDeadLetters] = (0, import_react.useState)(loadingPanel());
-  const [selectedId, setSelectedId] = (0, import_react.useState)(null);
-  const [currentRun, setCurrentRun] = (0, import_react.useState)(null);
-  const [detailLoading, setDetailLoading] = (0, import_react.useState)(Boolean(token));
-  const [launchBusy, setLaunchBusy] = (0, import_react.useState)(false);
-  const [launchContext, setLaunchContext] = (0, import_react.useState)("");
-  const [launchError, setLaunchError] = (0, import_react.useState)("");
-  const [cancelBusy, setCancelBusy] = (0, import_react.useState)(false);
-  const [confirming, setConfirming] = (0, import_react.useState)(null);
-  const [retryBusy, setRetryBusy] = (0, import_react.useState)(null);
-  const [retryError, setRetryError] = (0, import_react.useState)(null);
-  const [fetchFailures, setFetchFailures] = (0, import_react.useState)(0);
-  const [lastSessionAt, setLastSessionAt] = (0, import_react.useState)(null);
-  const [actionError, setActionError] = (0, import_react.useState)("");
-  const [liveMessage, setLiveMessage] = (0, import_react.useState)("");
-  const [updatesPaused, setUpdatesPaused] = (0, import_react.useState)(false);
-  const [copiedId, setCopiedId] = (0, import_react.useState)(null);
-  const [healthFailures, setHealthFailures] = (0, import_react.useState)(0);
-  const selectionVersion = (0, import_react.useRef)(0);
-  const historyRef = (0, import_react.useRef)(history);
-  const currentRunRef = (0, import_react.useRef)(currentRun);
-  const selectedIdRef = (0, import_react.useRef)(selectedId);
+  const [health, setHealth] = (0, import_react2.useState)(token ? "checking" : "no-session");
+  const [healthDetail, setHealthDetail] = (0, import_react2.useState)("");
+  const [history, setHistory] = (0, import_react2.useState)(loadingPanel());
+  const [audit, setAudit] = (0, import_react2.useState)(loadingPanel());
+  const [deadLetters, setDeadLetters] = (0, import_react2.useState)(loadingPanel());
+  const [selectedId, setSelectedId] = (0, import_react2.useState)(null);
+  const [currentRun, setCurrentRun] = (0, import_react2.useState)(null);
+  const [detailLoading, setDetailLoading] = (0, import_react2.useState)(Boolean(token));
+  const [launchBusy, setLaunchBusy] = (0, import_react2.useState)(false);
+  const [launchContext, setLaunchContext] = (0, import_react2.useState)("");
+  const [launchError, setLaunchError] = (0, import_react2.useState)("");
+  const [cancelBusy, setCancelBusy] = (0, import_react2.useState)(false);
+  const [confirming, setConfirming] = (0, import_react2.useState)(null);
+  const [retryBusy, setRetryBusy] = (0, import_react2.useState)(null);
+  const [retryError, setRetryError] = (0, import_react2.useState)(null);
+  const [fetchFailures, setFetchFailures] = (0, import_react2.useState)(0);
+  const [lastSessionAt, setLastSessionAt] = (0, import_react2.useState)(null);
+  const [actionError, setActionError] = (0, import_react2.useState)("");
+  const [liveMessage, setLiveMessage] = (0, import_react2.useState)("");
+  const [updatesPaused, setUpdatesPaused] = (0, import_react2.useState)(false);
+  const [copiedId, setCopiedId] = (0, import_react2.useState)(null);
+  const [healthFailures, setHealthFailures] = (0, import_react2.useState)(0);
+  const selectionVersion = (0, import_react2.useRef)(0);
+  const historyRef = (0, import_react2.useRef)(history);
+  const currentRunRef = (0, import_react2.useRef)(currentRun);
+  const selectedIdRef = (0, import_react2.useRef)(selectedId);
   historyRef.current = history;
   currentRunRef.current = currentRun;
   selectedIdRef.current = selectedId;
-  const announce = (0, import_react.useCallback)((message) => {
+  const announce = (0, import_react2.useCallback)((message) => {
     setLiveMessage("");
     window.setTimeout(() => setLiveMessage(message), 30);
   }, []);
-  const enterUnauthorized = (0, import_react.useCallback)(() => {
+  const enterUnauthorized = (0, import_react2.useCallback)(() => {
     clearToken();
     tokenRef.current = null;
     setToken(null);
@@ -24500,7 +24622,7 @@ function ConsoleApp() {
     setFetchFailures(0);
     setHealth("no-session");
   }, []);
-  const receive = (0, import_react.useCallback)(async (path, options) => {
+  const receive = (0, import_react2.useCallback)(async (path, options) => {
     if (!tokenRef.current) throw new UnauthorizedError();
     let response;
     try {
@@ -24523,7 +24645,7 @@ function ConsoleApp() {
     }
     return response;
   }, [enterUnauthorized]);
-  const checkHealth = (0, import_react.useCallback)(async (quiet = true) => {
+  const checkHealth = (0, import_react2.useCallback)(async (quiet = true) => {
     if (!tokenRef.current) return;
     try {
       const response = await apiFetch("/health", tokenRef.current);
@@ -24550,7 +24672,7 @@ function ConsoleApp() {
       if (!quiet) announce("API unreachable.");
     }
   }, [announce, enterUnauthorized]);
-  const fetchPanel = (0, import_react.useCallback)(async (path, setter, label) => {
+  const fetchPanel = (0, import_react2.useCallback)(async (path, setter, label) => {
     setter((state) => ({ ...state, status: state.items.length ? state.status : "loading", error: "" }));
     try {
       const response = await receive(path);
@@ -24567,11 +24689,11 @@ function ConsoleApp() {
       return null;
     }
   }, [receive]);
-  const loadHistory = (0, import_react.useCallback)(() => fetchPanel("/runs", setHistory, "History"), [fetchPanel]);
-  const loadAudit = (0, import_react.useCallback)(() => fetchPanel("/audit-events", setAudit, "Audit events"), [fetchPanel]);
-  const loadDeadLetters = (0, import_react.useCallback)(() => fetchPanel("/github/status-reports/dead-letters", setDeadLetters, "Dead letters"), [fetchPanel]);
-  const loadAll = (0, import_react.useCallback)(async () => Promise.all([loadHistory(), loadAudit(), loadDeadLetters()]), [loadAudit, loadDeadLetters, loadHistory]);
-  const selectRun = (0, import_react.useCallback)(async (runId, { auto = false } = {}) => {
+  const loadHistory = (0, import_react2.useCallback)(() => fetchPanel("/runs", setHistory, "History"), [fetchPanel]);
+  const loadAudit = (0, import_react2.useCallback)(() => fetchPanel("/audit-events", setAudit, "Audit events"), [fetchPanel]);
+  const loadDeadLetters = (0, import_react2.useCallback)(() => fetchPanel("/github/status-reports/dead-letters", setDeadLetters, "Dead letters"), [fetchPanel]);
+  const loadAll = (0, import_react2.useCallback)(async () => Promise.all([loadHistory(), loadAudit(), loadDeadLetters()]), [loadAudit, loadDeadLetters, loadHistory]);
+  const selectRun = (0, import_react2.useCallback)(async (runId, { auto = false } = {}) => {
     const version = ++selectionVersion.current;
     setSelectedId(runId);
     selectedIdRef.current = runId;
@@ -24606,14 +24728,14 @@ function ConsoleApp() {
       announce("Could not open that run.");
     }
   }, [announce, receive]);
-  const refreshAll = (0, import_react.useCallback)(async () => {
+  const refreshAll = (0, import_react2.useCallback)(async () => {
     if (!tokenRef.current) return;
     await checkHealth(true);
     if (!tokenRef.current) return;
     await loadAll();
     if (selectedIdRef.current) await selectRun(selectedIdRef.current, { auto: true });
   }, [checkHealth, loadAll, selectRun]);
-  const connect = (0, import_react.useCallback)(async () => {
+  const connect = (0, import_react2.useCallback)(async () => {
     if (!tokenRef.current) {
       setHealth("no-session");
       return;
@@ -24630,14 +24752,14 @@ function ConsoleApp() {
       setDetailLoading(false);
     }
   }, [checkHealth, loadAll, selectRun]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (token) void connect();
     else setHealth("no-session");
     return () => {
       selectionVersion.current += 1;
     };
   }, [token, connect]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!token) return void 0;
     if (health === "offline" && healthFailures > 0) {
       const delay = Math.min(3e4, 3e3 * 2 ** Math.max(0, healthFailures - 1));
@@ -24651,7 +24773,7 @@ function ConsoleApp() {
     }, 3e4);
     return () => window.clearInterval(timer);
   }, [token, health, healthFailures, checkHealth]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!token || !selectedId || detailLoading) return void 0;
     const displayedRun = currentRunRef.current;
     if (!displayedRun || displayedRun.id !== selectedId || TERMINAL.has(displayedRun.status)) return void 0;
@@ -24728,7 +24850,7 @@ function ConsoleApp() {
       stop();
     };
   }, [token, selectedId, detailLoading, receive, loadHistory, loadAudit, loadDeadLetters, announce]);
-  (0, import_react.useEffect)(() => {
+  (0, import_react2.useEffect)(() => {
     if (!token) return void 0;
     const onVisibility = () => {
       if (document.visibilityState !== "hidden") void refreshAll();
@@ -24904,110 +25026,110 @@ function ConsoleApp() {
   const online = health === "ok" || health === "degraded";
   const refreshVisible = (fetchFailures >= 2 || Boolean(actionError)) && health !== "offline" && health !== "no-session";
   const refreshCopy = actionError ? `${actionError}${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}` : health === "degraded" ? `The store is degraded (HTTP 503).${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}` : `Could not reach the API for the last ${fetchFailures} attempts.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`;
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "skip-link", href: "#main", children: "Skip to content" }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("header", { className: "ops-bar", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-shell ops-bar__inner", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "skip-link", href: "#main", children: "Skip to content" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("header", { className: "ops-bar", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-shell ops-bar__inner", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "brand-type", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-name", children: "Agnos" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-sub", children: "Operator console" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "brand-type", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "brand-name", children: "Agnos" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "brand-sub", children: "Operator console" })
         ] })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-bar__aside", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { className: "health", "data-health": health, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__dot", "aria-hidden": "true" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__label", children: "API" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "health__value", children: HEALTH_LABEL[health] || health })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-bar__aside", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("span", { className: "health", "data-health": health, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__dot", "aria-hidden": "true" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__label", children: "API" }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "health__value", children: HEALTH_LABEL[health] || health })
         ] }),
-        token && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-bar__session", children: "Token \xB7 this tab" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "ops-link", href: "/", children: "Overview" }),
-        token && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--ghost", type: "button", onClick: signOut, children: "Sign out" })
+        token && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-bar__session", children: "Token \xB7 this tab" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "ops-link", href: "/", children: "Overview" }),
+        token && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--ghost", type: "button", onClick: signOut, children: "Sign out" })
       ] })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("main", { className: "ops-main", id: "main", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-shell", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h1", { className: "sr-only", children: "Agnos operator console" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "sr-only", role: "status", "aria-live": "polite", children: liveMessage }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "banners", children: [
-        health === "offline" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { alert: true, title: "API unreachable", copy: `No response from the control plane${healthDetail ? ` (${healthDetail})` : ""}. Check that the local API is running.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: retryConnection, children: "Retry connection" }) }),
-        health === "degraded" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "warn", title: "Store degraded", copy: "The API is reachable but its durable store is unavailable (HTTP 503). Run state, history, and retries may fail until the store recovers.", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: () => void checkHealth(false), children: "Recheck health" }) }),
-        health === "no-session" && token === null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "danger", title: "Session rejected", copy: "The API rejected this token (401). The stored token was cleared.", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { className: "ops-button ops-button--primary", href: "/login?next=/console", children: "Sign in again" }) }),
-        refreshVisible && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Banner, { type: "info", title: "Showing the last loaded data", copy: refreshCopy, children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button", type: "button", onClick: retryRefresh, children: "Retry refresh" }) })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("main", { className: "ops-main", id: "main", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-shell", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h1", { className: "sr-only", children: "Agnos operator console" }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "sr-only", role: "status", "aria-live": "polite", children: liveMessage }),
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "banners", children: [
+        health === "offline" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { alert: true, title: "API unreachable", copy: `No response from the control plane${healthDetail ? ` (${healthDetail})` : ""}. Check that the local API is running.${lastSessionAt ? ` Last update ${TIME_FORMAT.format(lastSessionAt)}.` : ""}`, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: retryConnection, children: "Retry connection" }) }),
+        health === "degraded" && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "warn", title: "Store degraded", copy: "The API is reachable but its durable store is unavailable (HTTP 503). Run state, history, and retries may fail until the store recovers.", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: () => void checkHealth(false), children: "Recheck health" }) }),
+        health === "no-session" && token === null && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "danger", title: "Session rejected", copy: "The API rejected this token (401). The stored token was cleared.", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("a", { className: "ops-button ops-button--primary", href: "/login?next=/console", children: "Sign in again" }) }),
+        refreshVisible && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Banner, { type: "info", title: "Showing the last loaded data", copy: refreshCopy, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button", type: "button", onClick: retryRefresh, children: "Retry refresh" }) })
       ] }),
-      !token ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "gate", "aria-labelledby": "gate-title", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Authentication required" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "gate__title", id: "gate-title", children: health === "no-session" && fetchFailures > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+      !token ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "gate", "aria-labelledby": "gate-title", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Authentication required" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "gate__title", id: "gate-title", children: health === "no-session" && fetchFailures > 0 ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
           "Reconnect to the ",
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "control plane." })
-        ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("em", { children: "control plane." })
+        ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
           "Sign in to run the ",
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("em", { children: "control plane." })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("em", { children: "control plane." })
         ] }) }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "gate__copy", children: "The console uses the single deployment token issued by your local operator. The token is kept in this tab's session storage only." }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "ops-button ops-button--primary ops-button--lg", href: "/login?next=/console", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "gate__copy", children: "The console uses the single deployment token issued by your local operator. The token is kept in this tab's session storage only." }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("a", { className: "ops-button ops-button--primary ops-button--lg", href: "/login?next=/console", children: [
           "Sign in with token ",
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("dl", { className: "gate__facts", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Check" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "GET /health" }) })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("dl", { className: "gate__facts", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Check" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "GET /health" }) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Header" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", { children: "Authorization: Bearer \u2026" }) })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Header" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("code", { children: "Authorization: Bearer \u2026" }) })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Storage" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: "Session storage \xB7 this tab" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Storage" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: "Session storage \xB7 this tab" })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", { children: "Accounts" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: "None \xB7 no cookies \xB7 no recovery" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dt", { children: "Accounts" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("dd", { children: "None \xB7 no cookies \xB7 no recovery" })
           ] })
         ] })
-      ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", { className: "launch", "aria-labelledby": "launch-title", onSubmit: launch, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__main", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "eyebrow", children: "Launch" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "launch__title", id: "launch-title", children: "Smoke suite" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "launch__copy", children: "One request to the API, one Chromium run against the operator target, one evidence set back. No parameters, no arbitrary targets." })
+      ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("form", { className: "launch", "aria-labelledby": "launch-title", onSubmit: launch, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__main", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "eyebrow", children: "Launch" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "launch__title", id: "launch-title", children: "Smoke suite" }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "launch__copy", children: "One request to the API, one Chromium run against the operator target, one evidence set back. No parameters, no arbitrary targets." })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__context", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", { htmlFor: "conversation-context", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__context", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("label", { htmlFor: "conversation-context", children: [
               "Conversation context ",
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "launch__optional", children: "optional" })
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "launch__optional", children: "optional" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", { id: "conversation-context", name: "conversationContext", maxLength: 8e3, value: launchContext, onChange: (event) => setLaunchContext(event.target.value), "aria-describedby": "conversation-context-help", rows: 3, placeholder: "Add bounded operator context for this run." }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { id: "conversation-context-help", children: "Stored with run as inert operator text. Never used to select target or execute commands. 8,000 characters maximum." })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("textarea", { id: "conversation-context", name: "conversationContext", maxLength: 8e3, value: launchContext, onChange: (event) => setLaunchContext(event.target.value), "aria-describedby": "conversation-context-help", rows: 3, placeholder: "Add bounded operator context for this run." }),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { id: "conversation-context-help", children: "Stored with run as inert operator text. Never used to select target or execute commands. 8,000 characters maximum." })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "launch__side", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", { className: `ops-button ops-button--primary ops-button--launch${launchBusy ? " is-busy" : ""}`, type: "submit", disabled: !online || launchBusy, children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: launchBusy ? "Submitting\u2026" : "Run smoke suite" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "launch__side", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { className: `ops-button ops-button--primary ops-button--launch${launchBusy ? " is-busy" : ""}`, type: "submit", disabled: !online || launchBusy, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: launchBusy ? "Submitting\u2026" : "Run smoke suite" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "ops-button__glyph", "aria-hidden": "true", children: "\u2192" })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "launch__note", role: "status", "aria-live": "polite", children: launchBusy ? "Submitting run\u2026" : health === "offline" ? "Disabled while the API is unreachable." : launchError || (health === "checking" ? "Waiting for the API." : health === "degraded" ? "Store degraded \u2014 launches may fail." : "Only the checked-in smoke suite can run.") })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "launch__note", role: "status", "aria-live": "polite", children: launchBusy ? "Submitting run\u2026" : health === "offline" ? "Disabled while the API is unreachable." : launchError || (health === "checking" ? "Waiting for the API." : health === "degraded" ? "Store degraded \u2014 launches may fail." : "Only the checked-in smoke suite can run.") })
           ] })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-grid", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", { className: "run-panel", "aria-labelledby": "current-title", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "panel__head", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { id: "current-title", children: "Current run" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "panel__tools", children: currentRun && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-                /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: () => void copyId(currentRun.id), children: copiedId === currentRun.id ? "Copied" : "Copy ID" }),
-                (currentRun.status === "queued" || currentRun.status === "running") && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "ops-button ops-button--sm ops-button--danger", type: "button", disabled: cancelBusy || Boolean(currentRun.cancelRequestedAt) || health === "offline", "aria-label": cancelBusy || currentRun.cancelRequestedAt ? "Cancellation requested, waiting for the worker" : `Cancel this run, ${shortId(currentRun.id)}`, onClick: cancel, children: cancelBusy || currentRun.cancelRequestedAt ? "Canceling\u2026" : "Cancel run" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-grid", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("section", { className: "run-panel", "aria-labelledby": "current-title", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "panel__head", children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { id: "current-title", children: "Current run" }),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "panel__tools", children: currentRun && /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+                /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm", type: "button", onClick: () => void copyId(currentRun.id), children: copiedId === currentRun.id ? "Copied" : "Copy ID" }),
+                (currentRun.status === "queued" || currentRun.status === "running") && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "ops-button ops-button--sm ops-button--danger", type: "button", disabled: cancelBusy || Boolean(currentRun.cancelRequestedAt) || health === "offline", "aria-label": cancelBusy || currentRun.cancelRequestedAt ? "Cancellation requested, waiting for the worker" : `Cancel this run, ${shortId(currentRun.id)}`, onClick: cancel, children: cancelBusy || currentRun.cancelRequestedAt ? "Canceling\u2026" : "Cancel run" })
               ] }) })
             ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunDetails, { run: currentRun, loading: detailLoading, onDownload: downloadArtifact, updatesPaused: updatesPaused && currentRun?.id === selectedId })
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RunDetails, { run: currentRun, loading: detailLoading, onDownload: downloadArtifact, updatesPaused: updatesPaused && currentRun?.id === selectedId })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RunHistory, { runs: history.items, selectedId, state: history, onRefresh: () => void loadHistory(), onRetry: () => void loadHistory(), onSelect: (id) => void selectRun(id) })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(RunHistory, { runs: history.items, selectedId, state: history, onRefresh: () => void loadHistory(), onRetry: () => void loadHistory(), onSelect: (id) => void selectRun(id) })
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "ops-grid ops-grid--even", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AuditPanel, { state: audit, onRefresh: () => void loadAudit(), onRetry: () => void loadAudit() }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "ops-grid ops-grid--even", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(AuditPanel, { state: audit, onRefresh: () => void loadAudit(), onRetry: () => void loadAudit() }),
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
             DeadLettersPanel,
             {
               state: deadLetters,
@@ -25027,63 +25149,7 @@ function ConsoleApp() {
         ] })
       ] })
     ] }) }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("footer", { className: "site-footer", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "shell", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-plate", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-top", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "brand", href: "/", "aria-label": "Agnos home", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", { className: "brand-mark", viewBox: "0 0 34 34", width: "30", height: "30", "aria-hidden": "true", focusable: "false", children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", { className: "brand-mark__bg", width: "34", height: "34", rx: "9" }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { className: "brand-mark__line", d: "M10 12l5 5-5 5M18 22h7" })
-            ] }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "brand-name", children: "Agnos" })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "brand-sub", children: "Evidence control" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "footer-tagline", children: "Local-first QA control plane. One fixed suite, a separate Chromium worker, and an authenticated evidence trail." })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("nav", { className: "footer-nav", "aria-label": "Footer", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Product" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/", children: "Overview" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-1", children: "The loop" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/console", children: "Console" }) })
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "Evidence" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "result.json" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "Trace status" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-3", children: "failure.png" }) })
-            ] })
-          ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-col", children: [
-            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { children: "System" }),
-            /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", { children: [
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#station-4", children: "Limits" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/login?next=/console", children: "Sign in" }) }),
-              /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", { href: "/#capabilities-title", children: "Capabilities" }) })
-            ] })
-          ] })
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-status", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-status__group", children: [
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "lamp", "aria-hidden": "true" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-status__strong", children: "Local control plane" }),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-status__detail", children: "Loopback-bound \xB7 development software" })
-        ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", { className: "footer-status__link", href: "/", children: [
-          "Back to overview ",
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { "aria-hidden": "true", children: "\u2192" })
-        ] })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "footer-monogram footer-liquid-word", "aria-hidden": "true", children: "Agnos" }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "footer-base", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "footer-legal", children: "Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly." }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "footer-stamp", children: "Rev 0.1 \xB7 Local" })
-      ] })
-    ] }) }) })
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(AgnosTearFooter, {})
   ] });
 }
 
@@ -25330,14 +25396,16 @@ function mountPage(page2) {
 }
 
 // frontend/main.jsx
-var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 var page = document.body.dataset.page;
 if (page === "console") {
   const root = document.getElementById("app-root");
   if (!root) throw new Error("Console root element is missing");
-  (0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ConsoleApp, {}));
+  (0, import_client.createRoot)(root).render(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)(ConsoleApp, {}));
 } else {
   mountPage(page);
+  const footerRoot = document.getElementById("agnos-footer-root");
+  if (footerRoot) (0, import_client.createRoot)(footerRoot).render(/* @__PURE__ */ (0, import_jsx_runtime3.jsx)(AgnosTearFooter, {}));
 }
 /*! Bundled license information:
 

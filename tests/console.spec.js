@@ -199,7 +199,7 @@ test('renders the console shell under strict CSP without inline style attributes
   expect(response.headers()['content-security-policy']).toContain("script-src 'self'; style-src 'self'");
   expect(await page.locator('#app-root [style], #app-root style').count()).toBe(0);
   await expect(page.getByRole('contentinfo').getByRole('heading', { name: 'Evidence' })).toBeVisible();
-  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Back to overview' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Agnos home' })).toHaveAttribute('href', '/');
   expect(requests.some((request) => request.path === '/health' && request.authorization === `Bearer ${TOKEN}`)).toBe(true);
 });
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, clearToken, readToken } from '../public/session.js';
+import AgnosTearFooter from '../components/ui/agnos-tear-footer.tsx';
 
 const TERMINAL = new Set(['passed', 'failed', 'interrupted', 'canceled']);
 const STATUS_LABEL = {
@@ -1054,68 +1055,7 @@ export default function ConsoleApp() {
           )}
         </div>
       </main>
-      <footer className="site-footer">
-        <div className="shell">
-          <div className="footer-plate">
-            <div className="footer-top">
-              <div>
-                <a className="brand" href="/" aria-label="Agnos home">
-                  <svg className="brand-mark" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true" focusable="false">
-                    <rect className="brand-mark__bg" width="34" height="34" rx="9" />
-                    <path className="brand-mark__line" d="M10 12l5 5-5 5M18 22h7" />
-                  </svg>
-                  <span className="brand-name">Agnos</span>
-                </a>
-                <p className="brand-sub">Evidence control</p>
-                <p className="footer-tagline">Local-first QA control plane. One fixed suite, a separate Chromium worker, and an authenticated evidence trail.</p>
-              </div>
-
-              <nav className="footer-nav" aria-label="Footer">
-                <div className="footer-col">
-                  <h2>Product</h2>
-                  <ul>
-                    <li><a href="/">Overview</a></li>
-                    <li><a href="/#station-1">The loop</a></li>
-                    <li><a href="/console">Console</a></li>
-                  </ul>
-                </div>
-                <div className="footer-col">
-                  <h2>Evidence</h2>
-                  <ul>
-                    <li><a href="/#station-3">result.json</a></li>
-                    <li><a href="/#station-3">Trace status</a></li>
-                    <li><a href="/#station-3">failure.png</a></li>
-                  </ul>
-                </div>
-                <div className="footer-col">
-                  <h2>System</h2>
-                  <ul>
-                    <li><a href="/#station-4">Limits</a></li>
-                    <li><a href="/login?next=/console">Sign in</a></li>
-                    <li><a href="/#capabilities-title">Capabilities</a></li>
-                  </ul>
-                </div>
-              </nav>
-            </div>
-
-            <div className="footer-status">
-              <div className="footer-status__group">
-                <span className="lamp" aria-hidden="true" />
-                <span className="footer-status__strong">Local control plane</span>
-                <span className="footer-status__detail">Loopback-bound · development software</span>
-              </div>
-              <a className="footer-status__link" href="/">Back to overview <span aria-hidden="true">→</span></a>
-            </div>
-
-            <div className="footer-monogram footer-liquid-word" aria-hidden="true">Agnos</div>
-
-            <div className="footer-base">
-              <p className="footer-legal">Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly.</p>
-              <span className="footer-stamp">Rev 0.1 · Local</span>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <AgnosTearFooter />
     </>
   );
 }
