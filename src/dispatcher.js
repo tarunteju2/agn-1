@@ -153,7 +153,6 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
         inFlight = false;
       }
     }, heartbeatIntervalMs);
-    heartbeat.unref?.();
     return () => {
       active = false;
       clearInterval(heartbeat);
