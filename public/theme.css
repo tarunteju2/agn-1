@@ -113,6 +113,159 @@ body {
   mix-blend-mode: overlay;
 }
 
+.hero-burrow {
+  position: absolute;
+  z-index: 0;
+  top: 9%;
+  right: 0;
+  width: 62%;
+  height: 88%;
+  pointer-events: none;
+  opacity: 0.68;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 88%, transparent 100%);
+}
+
+.hero-burrow svg {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  overflow: visible;
+}
+
+.hero-burrow__glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: burrow-glow 8s ease-in-out infinite alternate;
+}
+
+.hero-burrow__earth {
+  opacity: 0.72;
+}
+
+.hero-burrow__tunnel {
+  fill: none;
+  stroke: rgba(196, 162, 120, 0.15);
+  stroke-width: 52;
+  stroke-linecap: round;
+}
+
+.hero-burrow__trace {
+  fill: none;
+  stroke: rgba(196, 162, 120, 0.58);
+  stroke-width: 2;
+  stroke-dasharray: 3 11;
+  stroke-linecap: round;
+  animation: burrow-trace 16s linear infinite;
+}
+
+.hero-burrow__trace-node {
+  fill: var(--sand);
+  stroke: rgba(196, 162, 120, 0.3);
+  stroke-width: 8;
+  animation: burrow-node 3s ease-in-out infinite;
+}
+
+.hero-burrow__trace-node--second {
+  animation-delay: 1.3s;
+}
+
+.hero-burrow__surface {
+  fill: none;
+  stroke: rgba(196, 162, 120, 0.32);
+  stroke-width: 1.5;
+}
+
+.hero-burrow__lamp-beam {
+  opacity: 0.7;
+  animation: burrow-beam 5s ease-in-out infinite alternate;
+}
+
+.hero-burrow__mole {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: mole-breathe 5.2s ease-in-out infinite;
+}
+
+.hero-burrow__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mole-blink 7s steps(1, end) infinite;
+}
+
+.hero-burrow__lamp {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mole-lamp 4s ease-in-out infinite alternate;
+}
+
+.hero-burrow__dust circle {
+  fill: var(--sand);
+  opacity: 0;
+  animation: burrow-dust 7s ease-in-out infinite;
+}
+
+.hero-burrow__dust circle:nth-child(2) {
+  animation-delay: 2.2s;
+}
+
+.hero-burrow__dust circle:nth-child(3) {
+  animation-delay: 4.4s;
+}
+
+.hero-burrow__marker circle {
+  fill: rgba(196, 162, 120, 0.08);
+  stroke: rgba(196, 162, 120, 0.38);
+  stroke-width: 1;
+}
+
+.hero-burrow__marker path {
+  fill: none;
+  stroke: rgba(227, 225, 209, 0.75);
+  stroke-linecap: round;
+  stroke-width: 1.4;
+}
+
+@keyframes burrow-trace {
+  to { stroke-dashoffset: -196; }
+}
+
+@keyframes burrow-node {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 1; }
+}
+
+@keyframes burrow-glow {
+  from { opacity: 0.62; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes burrow-beam {
+  from { opacity: 0.38; }
+  to { opacity: 0.78; }
+}
+
+@keyframes mole-breathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mole-blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  93%, 95% { transform: scaleY(0.12); }
+}
+
+@keyframes mole-lamp {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@keyframes burrow-dust {
+  0%, 100% { opacity: 0; transform: translate(0, 8px); }
+  35%, 65% { opacity: 0.62; }
+  50% { opacity: 0.9; transform: translate(5px, -10px); }
+}
+
 .hero-kicker {
   padding: 7px 12px 7px 10px;
   border: 1px solid rgba(222, 219, 200, 0.16);
@@ -569,6 +722,17 @@ body[data-page="console"] {
     border-radius: 22px;
   }
 
+  .hero-burrow {
+    top: auto;
+    right: -8%;
+    bottom: 0;
+    width: 88%;
+    height: 48%;
+    opacity: 0.32;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 20%, #000 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 20%, #000 100%);
+  }
+
   .hero-edition {
     display: none;
   }
@@ -596,6 +760,14 @@ body[data-page="console"] {
 
 @media (prefers-reduced-motion: reduce) {
   .hero-frame::before,
+  .hero-burrow__glow,
+  .hero-burrow__trace,
+  .hero-burrow__trace-node,
+  .hero-burrow__lamp-beam,
+  .hero-burrow__mole,
+  .hero-burrow__eyes,
+  .hero-burrow__lamp,
+  .hero-burrow__dust circle,
   .hero-kicker,
   .hero-wordmark,
   .hero-thesis,

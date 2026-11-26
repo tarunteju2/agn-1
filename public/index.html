@@ -50,6 +50,59 @@
   <main id="main">
     <section class="hero-cine" aria-labelledby="hero-title">
       <div class="hero-frame">
+        <div class="hero-burrow" aria-hidden="true">
+          <svg viewBox="0 0 900 620" preserveAspectRatio="xMidYMid meet" focusable="false">
+            <defs>
+              <radialGradient id="burrow-glow">
+                <stop offset="0" stop-color="#c4a278" stop-opacity=".2" />
+                <stop offset="1" stop-color="#c4a278" stop-opacity="0" />
+              </radialGradient>
+              <linearGradient id="burrow-earth" x1="0" x2="1" y1="0" y2="1">
+                <stop offset="0" stop-color="#28231b" />
+                <stop offset="1" stop-color="#0d0c0b" />
+              </linearGradient>
+              <linearGradient id="burrow-lamp" x1="0" x2="1">
+                <stop offset="0" stop-color="#c4a278" stop-opacity=".16" />
+                <stop offset="1" stop-color="#c4a278" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <ellipse class="hero-burrow__glow" cx="660" cy="330" rx="250" ry="240" fill="url(#burrow-glow)" />
+            <path class="hero-burrow__earth" d="M360 410c72-42 113-37 161-63 56-31 101-21 160-2 69 22 119 13 219-19v294H360z" fill="url(#burrow-earth)" />
+            <path class="hero-burrow__tunnel" d="M950 574c-111-12-147-72-243-64-74 6-103 53-173 40-62-12-69-72-133-92-52-16-98-4-148 25" />
+            <path class="hero-burrow__trace" d="M936 556c-105-5-147-67-226-57-76 10-105 53-173 38-57-13-74-68-131-83-49-13-89 0-140 28" />
+            <circle class="hero-burrow__trace-node" cx="704" cy="500" r="5" />
+            <circle class="hero-burrow__trace-node hero-burrow__trace-node--second" cx="522" cy="524" r="4" />
+            <path class="hero-burrow__surface" d="M385 408c70-41 114-35 162-61 56-31 101-21 160-2 69 22 119 13 219-19" />
+            <path class="hero-burrow__lamp-beam" d="m666 348 212-148-139 207z" fill="url(#burrow-lamp)" />
+            <g class="hero-burrow__mole">
+              <ellipse cx="625" cy="434" rx="84" ry="58" fill="#171613" stroke="#514536" stroke-width="2" />
+              <path d="M572 433c-8-39 9-80 42-96 24-12 56-7 76 10 20 17 29 42 22 65-8 27-35 45-68 46-34 1-62-8-72-25Z" fill="#2a241d" stroke="#76634a" stroke-width="2" />
+              <path d="M620 356c12-10 28-14 42-9l9 12-55 14z" fill="#3a3024" />
+              <path d="M670 389c22-13 47-10 60 3 9 9 7 20-3 27-18 12-45 5-61-9z" fill="#453326" />
+              <ellipse cx="726" cy="405" rx="9" ry="7" fill="#c4a278" />
+              <g class="hero-burrow__eyes">
+                <ellipse cx="656" cy="376" rx="5" ry="7" fill="#e3d2ae" />
+                <ellipse cx="679" cy="378" rx="4" ry="6" fill="#e3d2ae" />
+                <circle cx="658" cy="377" r="2.2" fill="#171613" />
+                <circle cx="680" cy="379" r="2" fill="#171613" />
+              </g>
+              <path d="M715 401c22-9 34-8 48-3m-49 11c20-1 31 3 44 10" fill="none" stroke="#b6a58a" stroke-linecap="round" stroke-opacity=".55" stroke-width="1.5" />
+              <path d="M603 475c-8 10-18 17-31 19m84-6c-4 10-12 18-22 22" fill="none" stroke="#8f7656" stroke-linecap="round" stroke-width="5" />
+              <path d="M641 345c10-12 25-18 42-16l12 13" fill="none" stroke="#c4a278" stroke-linecap="round" stroke-width="5" />
+              <circle cx="692" cy="338" r="10" fill="#c4a278" />
+              <circle class="hero-burrow__lamp" cx="694" cy="337" r="4" fill="#f1dfb8" />
+            </g>
+            <g class="hero-burrow__dust">
+              <circle cx="816" cy="347" r="2" />
+              <circle cx="855" cy="385" r="1.5" />
+              <circle cx="786" cy="414" r="1.5" />
+            </g>
+            <g class="hero-burrow__marker" transform="translate(770 268)">
+              <circle r="17" />
+              <path d="M-5 0h10M0-5v10" />
+            </g>
+          </svg>
+        </div>
         <div class="hero-inner">
           <div class="hero-topline">
             <p class="hero-kicker">

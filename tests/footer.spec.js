@@ -1,5 +1,20 @@
 import { test, expect } from '@playwright/test';
 
+test('landing hero has an animated decorative mole and respects reduced motion', async ({ page }) => {
+  const response = await page.goto('/');
+  expect(response.headers()['content-security-policy']).toContain("script-src 'self'; style-src 'self'");
+
+  const scene = page.locator('.hero-burrow');
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  await expect(scene.locator('.hero-burrow__mole')).toBeVisible();
+  const trace = scene.locator('.hero-burrow__trace');
+  await expect.poll(() => trace.evaluate((element) => getComputedStyle(element).animationName)).toBe('burrow-trace');
+  expect(await scene.locator('[style]').count()).toBe(0);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await trace.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+});
+
 test('console renders the torn Agnos footer under strict CSP without inline styles', async ({ page }) => {
   const response = await page.goto('/console');
   expect(response.headers()['content-security-policy']).toContain("script-src 'self'; style-src 'self'");
