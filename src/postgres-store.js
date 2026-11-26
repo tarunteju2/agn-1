@@ -139,6 +139,10 @@ export function createPostgresStore({ connectionString, tenantId = 'local', max 
     },
 
     async persist(run) {
+      if (run.delivery !== undefined && run.delivery !== null
+        && (typeof run.delivery !== 'string' || !run.delivery || run.delivery.length > 100)) {
+        throw new Error('Delivery ID must be a non-empty string of at most 100 characters');
+      }
       await withTenant(async (client) => {
         const { rowCount } = await client.query(
           `INSERT INTO runs (
