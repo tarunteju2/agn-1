@@ -5,7 +5,7 @@ import { open, readFile, readdir, mkdir, appendFile, lstat } from 'node:fs/promi
 import { dirname, resolve, sep } from 'node:path';
 import { createGitHubApp } from './github.js';
 import { createPostgresStore } from './postgres-store.js';
-import { createDispatcher, RetryableError, CapacityError } from './dispatcher.js';
+import { createDispatcher, createConcurrencyGate, RetryableError, CapacityError } from './dispatcher.js';
 import { createWorkerPool } from './worker-pool.js';
 import { createTemporalOrchestrator } from './temporal/orchestrator.js';
 import { createLogger } from './log.js';
@@ -68,7 +68,6 @@ export function parseApiPrincipals(raw, fallbackToken, fallbackTenant = 'local')
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object' || typeof entry.token !== 'string' || typeof entry.tenantId !== 'string' || typeof entry.role !== 'string') throw new Error('API_TOKENS entries require token, tenantId, and role');
       if (entry.token.length < 32 || !/^[^\s]{32,}$/.test(entry.token) || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(entry.tenantId) || !API_ROLES.has(entry.role)) throw new Error('API_TOKENS entry is invalid');
-      if (entry.tenantId !== fallbackTenant) throw new Error('API_TOKENS tenantId must match TENANT_ID; one tenant context per API process is supported');
       if (principals.has(entry.token)) throw new Error('API_TOKENS contains duplicate tokens');
       principals.set(entry.token, { tenantId: entry.tenantId, role: entry.role });
     }
@@ -92,21 +91,25 @@ export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv =
   return normalizedUrl ? postgres(normalizedUrl) : file();
 }
 
-export function createApi({ token, workerToken, store, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
+export function createApi({ token, workerToken, store = null, stores = null, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
   if (!token || token.length < 32 || token === 'replace-with-a-random-secret-token') throw new Error('API_TOKEN must be a random secret of at least 32 characters');
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(tenantId)) throw new Error('tenantId is invalid');
+  const tenantStores = stores instanceof Map ? new Map(stores) : new Map([[tenantId, store]]);
+  if (tenantStores.size === 0 || [...tenantStores.values()].some((value) => !value || typeof value.persist !== 'function')) throw new Error('A run store is required for every configured tenant');
+  const storeFor = (id) => tenantStores.get(id);
+  if (!storeFor(tenantId)) throw new Error(`Configured default tenant ${tenantId} has no store`);
   const principals = new Map(apiPrincipals instanceof Map ? apiPrincipals : parseApiPrincipals(null, token, tenantId));
   if (principals.size === 0) throw new Error('At least one API principal is required');
   for (const [principalToken, principal] of principals) {
-    if (typeof principalToken !== 'string' || principalToken.length < 32 || /\s/.test(principalToken) || !principal || typeof principal !== 'object' || principal.tenantId !== tenantId || !API_ROLES.has(principal.role)) throw new Error('API principal is invalid or does not match the configured tenant');
+    if (typeof principalToken !== 'string' || principalToken.length < 32 || /\s/.test(principalToken) || !principal || typeof principal !== 'object' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(principal.tenantId) || !API_ROLES.has(principal.role)) throw new Error('API principal is invalid');
+    if (!storeFor(principal.tenantId)) throw new Error(`API principal tenant ${principal.tenantId} has no configured store`);
     if (principalToken === workerToken || (githubWebhookSecret && principalToken === githubWebhookSecret)) throw new Error('API principal secrets must be distinct from worker and webhook secrets');
   }
   if (githubWebhookSecret && (githubWebhookSecret.length < 32 || [token, workerToken].includes(githubWebhookSecret))) throw new Error('GITHUB_WEBHOOK_SECRET must be a distinct random secret of at least 32 characters');
   if (githubInstallationId !== null && (!Number.isSafeInteger(githubInstallationId) || githubInstallationId < 1)) throw new Error('GitHub installation ID must be a positive integer');
   assertProductionDatabaseUrl(normalizeDatabaseUrl(process.env.DATABASE_URL));
-  if (!store || typeof store.persist !== 'function') throw new Error('Run store is required');
   if (typeof execute !== 'function') throw new Error('Run executor is required');
   if (cancelExecution !== null && typeof cancelExecution !== 'function') throw new Error('cancelExecution must be a function');
   if (onQueued !== null && typeof onQueued !== 'function') throw new Error('onQueued must be a function');
@@ -143,41 +146,60 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
   const activeExecutions = new Map();
   const queue = [];
   const startedAt = Date.now();
-  const metrics = { accepted: 0, completed: new Map(), counted: new Set(), durationSum: 0, durationCount: 0 };
+  const metricsByTenant = new Map([...tenantStores.keys()].map((id) => [id, createRunMetrics()]));
   let activeRuns = 0;
-  const loadRun = async (runId) => {
-    if (typeof store.get !== 'function') return runs.get(runId) ?? null;
-    const stored = await store.get(runId);
-    if (stored) runs.set(stored.id, stored);
+  const metricsFor = (id) => metricsByTenant.get(id);
+  const persistRun = (run) => {
+    run.tenantId ||= tenantId;
+    return storeFor(run.tenantId).persist(run);
+  };
+  const loadRun = async (runId, tenant) => {
+    const scopedStore = storeFor(tenant);
+    if (typeof scopedStore.get !== 'function') {
+      const run = runs.get(runId);
+      return run?.tenantId === tenant ? run : null;
+    }
+    const stored = await scopedStore.get(runId);
+    if (stored) {
+      stored.tenantId = tenant;
+      runs.set(stored.id, stored);
+    }
     return stored;
   };
-  const listRuns = async () => {
-    if (typeof store.listRuns === 'function') return store.listRuns(100);
-    return [...runs.values()].slice(-100);
+  const listRuns = async (tenant) => {
+    const scopedStore = storeFor(tenant);
+    if (typeof scopedStore.listRuns === 'function') return scopedStore.listRuns(100);
+    return [...runs.values()].filter((run) => run.tenantId === tenant).slice(-100);
   };
-  const findByDelivery = async (delivery) => {
-    const local = [...runs.values()].find((run) => run.delivery === delivery);
-    if (local || typeof store.findByDelivery !== 'function') return local ?? null;
-    const stored = await store.findByDelivery(delivery);
-    if (stored) runs.set(stored.id, stored);
-    return stored;
+  const findByDelivery = async (delivery, tenant) => {
+    const scopedStore = storeFor(tenant);
+    if (typeof scopedStore.findByDelivery === 'function') {
+      const stored = await scopedStore.findByDelivery(delivery);
+      if (stored) {
+        stored.tenantId = tenant;
+        runs.set(stored.id, stored);
+      }
+      return stored;
+    }
+    return [...runs.values()].find((run) => run.tenantId === tenant && run.delivery === delivery) ?? null;
   };
   const notifyQueued = async (run) => {
     if (!onQueued || run.trigger !== 'github') return;
     try { await onQueued(run); } catch (error) { logger.error(error); }
   };
-  const audit = async (requestId, event) => {
-    if (typeof store.recordAudit !== 'function') return true;
-    try { await store.recordAudit({ ...event, requestId }); return true; }
+  const auditInStore = async (requestId, event, scopedStore) => {
+    if (typeof scopedStore.recordAudit !== 'function') return true;
+    try { await scopedStore.recordAudit({ ...event, requestId }); return true; }
     catch (error) { logger.error(`Audit write failed: ${error.message}`); return false; }
   };
-  const auditOrUnavailable = async (requestId, event, response) => {
-    if (await audit(requestId, event)) return true;
+  const auditUnavailableInStore = async (requestId, event, response, scopedStore) => {
+    if (await auditInStore(requestId, event, scopedStore)) return true;
     respond(response, 503, { error: 'Audit unavailable' });
     return false;
   };
   const notifyFinished = async (run) => {
-    if (TERMINAL.has(run.status) && !metrics.counted.has(run.id)) {
+    const metrics = metricsFor(run.tenantId || tenantId);
+    if (metrics && TERMINAL.has(run.status) && !metrics.counted.has(run.id)) {
       metrics.counted.add(run.id);
       metrics.completed.set(run.status, (metrics.completed.get(run.status) ?? 0) + 1);
       const start = Date.parse(run.startedAt || run.createdAt);
@@ -223,7 +245,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       run.nextAttemptAt = undefined;
       run.attempts = (run.attempts || 0) + 1;
       Promise.resolve()
-        .then(() => store.persist(run))
+        .then(() => persistRun(run))
         .then(() => {
           if (!run.cancelRequestedAt) return executeWithAbort(run);
         })
@@ -231,14 +253,14 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
           if (run.cancelRequestedAt) finishCanceled(run);
           else if (!TERMINAL.has(run.status)) throw new Error('Executor did not finalize run');
           run.finishedAt ||= new Date().toISOString();
-          await store.persist(run);
+          await persistRun(run);
           await notifyFinished(run);
         })
         .catch(async (error) => {
           const message = String(error?.message || 'Run execution failed').slice(0, 1000);
           if (run.cancelRequestedAt) {
             finishCanceled(run);
-            try { await store.persist(run); } catch (persistError) { logger.error(persistError); return; }
+            try { await persistRun(run); } catch (persistError) { logger.error(persistError); return; }
             await notifyFinished(run);
             return;
           }
@@ -248,7 +270,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
             run.error = message;
             run.finishedAt = undefined;
             run.nextAttemptAt = new Date(Date.now() + delay).toISOString();
-            try { await store.persist(run); } catch (persistError) { logger.error(persistError); return; }
+            try { await persistRun(run); } catch (persistError) { logger.error(persistError); return; }
             logger.error(`Run ${run.id} attempt ${run.attempts} failed; retrying in ${delay}ms`);
             setTimeout(() => schedule(run), delay).unref?.();
             return;
@@ -257,7 +279,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
           run.error = message;
           run.finishedAt = new Date().toISOString();
           logger.error(error);
-          try { await store.persist(run); } catch (persistError) { logger.error(persistError); return; }
+          try { await persistRun(run); } catch (persistError) { logger.error(persistError); return; }
           await notifyFinished(run);
         })
         .finally(() => {
@@ -267,13 +289,14 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     }
   };
   const schedule = (run) => {
+    run.tenantId ||= tenantId;
     queue.push(run);
     setImmediate(pump);
   };
-  const createRun = async (fields = {}) => {
-    const run = { id: randomUUID(), suite: 'smoke', status: 'queued', createdAt: new Date().toISOString(), attempts: 0, maxAttempts, ...fields };
-    await store.persist(run);
-    metrics.accepted += 1;
+  const createRun = async (tenant, fields = {}) => {
+    const run = { id: randomUUID(), tenantId: tenant, suite: 'smoke', status: 'queued', createdAt: new Date().toISOString(), attempts: 0, maxAttempts, ...fields };
+    await persistRun(run);
+    metricsFor(tenant).accepted += 1;
     runs.set(run.id, run);
     void notifyQueued(run);
     if (onCreated) {
@@ -285,7 +308,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         run.error = `Run orchestration failed: ${message}`.slice(0, 1000);
         run.finishedAt = new Date().toISOString();
         logger.error(`Run ${run.id} orchestration start failed: ${message}`);
-        try { await store.persist(run); } catch (persistError) { logger.error(persistError); }
+        try { await persistRun(run); } catch (persistError) { logger.error(persistError); }
         await notifyFinished(run);
         const unavailable = new Error('Run orchestration unavailable');
         unavailable.status = 503;
@@ -303,6 +326,10 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     response.once('finish', () => {
       logger.info?.('request', { requestId, method: request.method, path: request.url.split('?')[0], status: response.statusCode, durationMs: Date.now() - requestStarted });
     });
+    let requestTenantId = tenantId;
+    let requestStore = storeFor(tenantId);
+    const audit = (id, event) => auditInStore(id, event, requestStore);
+    const auditOrUnavailable = (id, event, target) => auditUnavailableInStore(id, event, target, requestStore);
     try {
       const url = new URL(request.url, 'http://localhost');
       if (request.method === 'POST' && url.pathname === '/webhooks/github') {
@@ -325,7 +352,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         const pullNumber = payload.pull_request?.number;
         const headSha = payload.pull_request?.head?.sha;
         if (typeof repository !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(repository) || repository.split('/').some((part) => part === '.' || part === '..') || !Number.isSafeInteger(pullNumber) || pullNumber < 1 || typeof headSha !== 'string' || !/^[0-9a-f]{40}$/i.test(headSha)) return respond(response, 400, { error: 'Invalid pull request payload' });
-        const existing = await findByDelivery(delivery);
+        const existing = await findByDelivery(delivery, requestTenantId);
         if (existing) return respond(response, 202, publicRun(existing));
         if (pendingDeliveries.has(delivery)) return respond(response, 202, { status: 'accepted' });
         pendingDeliveries.add(delivery);
@@ -333,17 +360,17 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         try {
           const runId = randomUUID();
           if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: { trigger: 'github', repository, pullNumber } }, response)) return;
-          const seen = typeof store.seenDeliveryId === 'function' ? await store.seenDeliveryId(delivery) : true;
+          const seen = typeof requestStore.seenDeliveryId === 'function' ? await requestStore.seenDeliveryId(delivery) : true;
           if (seen === false) {
-            const replay = await findByDelivery(delivery);
+            const replay = await findByDelivery(delivery, requestTenantId);
             return replay ? respond(response, 202, publicRun(replay)) : respond(response, 202, { status: 'accepted' });
           }
-          run = await createRun({ id: runId, trigger: 'github', delivery, event: 'pull_request', action: payload.action, installationId, repository, pullNumber, headSha });
+          run = await createRun(requestTenantId, { id: runId, trigger: 'github', delivery, event: 'pull_request', action: payload.action, installationId, repository, pullNumber, headSha });
         }
         catch (error) {
-          if (typeof store.removeDeliveryId === 'function') await store.removeDeliveryId(delivery).catch(() => {});
+          if (typeof requestStore.removeDeliveryId === 'function') await requestStore.removeDeliveryId(delivery).catch(() => {});
           if (error.status === 503) throw error;
-          const replay = await findByDelivery(delivery).catch(() => null);
+          const replay = await findByDelivery(delivery, requestTenantId).catch(() => null);
           if (!replay) throw error;
           return respond(response, 202, publicRun(replay));
         }
@@ -365,39 +392,41 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       const authorization = request.headers.authorization;
       const suppliedToken = typeof authorization === 'string' && /^Bearer [^ ]+$/i.test(authorization) ? authorization.slice(7) : null;
       const principal = suppliedToken ? principals.get(suppliedToken) : null;
-      if (!principal || principal.tenantId !== tenantId) return respond(response, 401, { error: 'Unauthorized' });
+      if (!principal) return respond(response, 401, { error: 'Unauthorized' });
+      requestTenantId = principal.tenantId;
+      requestStore = storeFor(requestTenantId);
       const canWrite = principal.role === 'operator' || principal.role === 'admin';
       const requiresWrite = request.method === 'POST' && (url.pathname === '/runs' || CANCEL_PATH.test(url.pathname) || STATUS_RETRY_PATH.test(url.pathname));
       if (requiresWrite && !canWrite) return respond(response, 403, { error: 'Forbidden' });
       if (request.method === 'GET' && url.pathname === '/health') {
-        if (typeof store.ping === 'function') {
-          try { await store.ping(); }
+        if (typeof requestStore.ping === 'function') {
+          try { await requestStore.ping(); }
           catch (error) { logger.error(error); return respond(response, 503, { status: 'degraded' }); }
         }
         return respond(response, 200, { status: 'ok' });
       }
       if (request.method === 'GET' && url.pathname === '/audit-events') {
-        if (typeof store.listAuditEvents !== 'function') return respond(response, 200, []);
-        return respond(response, 200, await store.listAuditEvents(100));
+        if (typeof requestStore.listAuditEvents !== 'function') return respond(response, 200, []);
+        return respond(response, 200, await requestStore.listAuditEvents(100));
       }
       if (request.method === 'GET' && url.pathname === '/github/status-reports/dead-letters') {
-        if (typeof store.listStatusReportDeadLetters !== 'function') return respond(response, 200, []);
-        return respond(response, 200, (await store.listStatusReportDeadLetters(100)).map(deadLetterRun));
+        if (typeof requestStore.listStatusReportDeadLetters !== 'function') return respond(response, 200, []);
+        return respond(response, 200, (await requestStore.listStatusReportDeadLetters(100)).map(deadLetterRun));
       }
       if (request.method === 'GET' && url.pathname === '/metrics') {
         const [queue, listener] = await Promise.all([
-          typeof store.queueStats === 'function'
-            ? store.queueStats().catch((error) => { logger.error(error); return null; })
+          typeof requestStore.queueStats === 'function'
+            ? requestStore.queueStats().catch((error) => { logger.error(error); return null; })
             : null,
-          typeof store.listenerStats === 'function'
-            ? Promise.resolve().then(() => store.listenerStats()).catch((error) => { logger.error(error); return null; })
+          typeof requestStore.listenerStats === 'function'
+            ? Promise.resolve().then(() => requestStore.listenerStats()).catch((error) => { logger.error(error); return null; })
             : null,
         ]);
         response.writeHead(200, {
           ...STATIC_HEADERS,
           'content-type': 'text/plain; version=0.0.4; charset=utf-8',
         });
-        response.end(renderMetrics(metrics, startedAt, queue, listener));
+        response.end(renderMetrics(metricsFor(requestTenantId), startedAt, queue, listener));
         return;
       }
       if (request.method === 'POST' && url.pathname === '/runs') {
@@ -413,8 +442,8 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         const contextDetail = conversationContext === undefined
           ? { trigger: 'api' }
           : { trigger: 'api', contextProvided: true, contextLength: conversationContextLength(conversationContext) };
-        if (typeof store.queueStats === 'function') {
-          const stats = await store.queueStats();
+        if (typeof requestStore.queueStats === 'function') {
+          const stats = await requestStore.queueStats();
           queueDepth = (stats?.counts?.queued ?? 0) + (stats?.counts?.running ?? 0);
         }
         if (queueDepth >= maxQueuedRuns) {
@@ -423,12 +452,12 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         }
         const runId = randomUUID();
         if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: contextDetail }, response)) return;
-        const run = await createRun({ id: runId, ...(conversationContext === undefined ? {} : { conversationContext }) });
+        const run = await createRun(requestTenantId, { id: runId, ...(conversationContext === undefined ? {} : { conversationContext }) });
         return respond(response, 202, publicRun(run));
       }
       const cancelMatch = url.pathname.match(CANCEL_PATH);
       if (request.method === 'POST' && cancelMatch) {
-        const run = await loadRun(cancelMatch[1]);
+        const run = await loadRun(cancelMatch[1], requestTenantId);
         if (!run) {
           await audit(requestId, { operation: 'run.cancel', resourceType: 'run', resourceId: cancelMatch[1], outcome: 'denied', detail: { reason: 'not_found' } });
           return respond(response, 404, { error: 'Run not found' });
@@ -439,18 +468,18 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         }
         const previousStatus = run.status;
         const cancelEvent = { operation: 'run.cancel', resourceType: 'run', resourceId: run.id, outcome: 'accepted', detail: { previousStatus } };
-        const auditedCancel = typeof store.cancelRunWithAudit === 'function';
+        const auditedCancel = typeof requestStore.cancelRunWithAudit === 'function';
         if (auditedCancel) {
           let updated = null;
-          try { updated = await store.cancelRunWithAudit(run.id, { ...cancelEvent, requestId }); }
+          try { updated = await requestStore.cancelRunWithAudit(run.id, { ...cancelEvent, requestId }); }
           catch (error) { logger.error(error); return respond(response, 503, { error: 'Audit unavailable' }); }
           if (!updated) {
             await audit(requestId, { ...cancelEvent, outcome: 'denied', detail: { reason: 'finished_during_request' } });
             return respond(response, 409, { error: 'Run is already finished' });
           }
           applyCancellation(run, updated);
-        } else if (typeof store.requestCancel === 'function') {
-          const updated = await store.requestCancel(run.id);
+        } else if (typeof requestStore.requestCancel === 'function') {
+          const updated = await requestStore.requestCancel(run.id);
           if (!updated) {
             await audit(requestId, { ...cancelEvent, outcome: 'denied', detail: { reason: 'finished_during_request' } });
             return respond(response, 409, { error: 'Run is already finished' });
@@ -463,9 +492,9 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
             finishCanceled(run);
           }
           run.cancelRequestedAt ||= new Date().toISOString();
-          await store.persist(run);
+          await persistRun(run);
         }
-        try { cancelExecution?.(run.id); } catch (error) { logger.error(error); }
+        try { cancelExecution?.(run.id, requestTenantId); } catch (error) { logger.error(error); }
         activeExecutions.get(run.id)?.abort(new Error('Run canceled'));
         if (TERMINAL.has(run.status)) void notifyFinished(run);
         const payload = publicRun(run);
@@ -474,22 +503,22 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       }
       const statusRetryMatch = url.pathname.match(STATUS_RETRY_PATH);
       if (request.method === 'POST' && statusRetryMatch) {
-        const run = await loadRun(statusRetryMatch[1]);
+        const run = await loadRun(statusRetryMatch[1], requestTenantId);
         if (!run) {
           await audit(requestId, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: statusRetryMatch[1], outcome: 'denied', detail: { reason: 'not_found' } });
           return respond(response, 404, { error: 'Run not found' });
         }
         const retryEvent = { operation: 'status_report.retry', resourceType: 'status_report', resourceId: run.id, outcome: 'accepted' };
-        const auditedRetry = typeof store.retryStatusReportWithAudit === 'function';
-        if (!auditedRetry && typeof store.retryStatusReport !== 'function') {
+        const auditedRetry = typeof requestStore.retryStatusReportWithAudit === 'function';
+        if (!auditedRetry && typeof requestStore.retryStatusReport !== 'function') {
           await audit(requestId, { ...retryEvent, outcome: 'denied', detail: { reason: 'unsupported' } });
           return respond(response, 404, { error: 'Not found' });
         }
         let retried = false;
         try {
           retried = auditedRetry
-            ? await store.retryStatusReportWithAudit(run.id, { ...retryEvent, requestId })
-            : await store.retryStatusReport(run.id);
+            ? await requestStore.retryStatusReportWithAudit(run.id, { ...retryEvent, requestId })
+            : await requestStore.retryStatusReport(run.id);
         } catch (error) {
           logger.error(error);
           return respond(response, 503, { error: 'Audit unavailable' });
@@ -498,16 +527,16 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
           await audit(requestId, { ...retryEvent, outcome: 'denied', detail: { reason: 'not_dead_lettered' } });
           return respond(response, 409, { error: 'Run has no dead-lettered status report' });
         }
-        const updated = await loadRun(run.id) ?? run;
+        const updated = await loadRun(run.id, requestTenantId) ?? run;
         if (onFinished) {
           try { await onFinished(updated); } catch (error) { logger.error(error); }
         }
         if (!auditedRetry && !await auditOrUnavailable(requestId, retryEvent, response)) return;
-        return respond(response, 202, publicRun(await loadRun(run.id) ?? updated));
+        return respond(response, 202, publicRun(await loadRun(run.id, requestTenantId) ?? updated));
       }
       const artifactMatch = url.pathname.match(ARTIFACT_PATH);
       if (request.method === 'GET' && artifactMatch) {
-        const run = await loadRun(artifactMatch[1]);
+        const run = await loadRun(artifactMatch[1], requestTenantId);
         const name = artifactMatch[2];
         const auditName = name.slice(0, 128);
         if (!run) {
@@ -552,10 +581,10 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       }
       const match = url.pathname.match(RUN_PATH);
       if (request.method === 'GET' && match) {
-        const run = await loadRun(match[1]);
+        const run = await loadRun(match[1], requestTenantId);
         return run ? respond(response, 200, publicRun(run)) : respond(response, 404, { error: 'Run not found' });
       }
-      if (request.method === 'GET' && url.pathname === '/runs') return respond(response, 200, (await listRuns()).map(publicRun));
+      if (request.method === 'GET' && url.pathname === '/runs') return respond(response, 200, (await listRuns(requestTenantId)).map(publicRun));
       return respond(response, 404, { error: 'Not found' });
     } catch (error) {
       logger.error(`Request ${requestId} ${request.method} ${request.url} failed: ${error.message}`);
@@ -564,6 +593,10 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     }
   });
   return { server, runs, resume: scheduleRuns ? schedule : () => {}, notifyFinished };
+}
+
+function createRunMetrics() {
+  return { accepted: 0, completed: new Map(), counted: new Set(), durationSum: 0, durationCount: 0 };
 }
 
 function renderMetrics(metrics, startedAt, queue = null, listener = null) {
@@ -648,11 +681,11 @@ function deadLetterRun({ id, status, repository, pullNumber, headSha, finishedAt
   return { id, status, repository, pullNumber, headSha, finishedAt, statusReportAttempts, statusReportDeadLetteredAt, statusReportLastError };
 }
 
-export async function reconcileArtifacts({ store, runs, artifactDir, logger = console }) {
+export async function reconcileArtifacts({ store, runs, artifactDir, tenantId = null, logger = console }) {
   const root = resolve(artifactDir);
   let reconciled = 0;
   for (const run of runs.values()) {
-    if (!TERMINAL.has(run.status) || run.status === 'canceled' || (Array.isArray(run.artifacts) && run.artifacts.length)) continue;
+    if ((tenantId && run.tenantId !== tenantId) || !TERMINAL.has(run.status) || run.status === 'canceled' || (Array.isArray(run.artifacts) && run.artifacts.length)) continue;
     const runDir = resolve(root, run.id);
     if (!runDir.startsWith(root + sep)) continue;
     let runDirInfo;
@@ -678,14 +711,14 @@ export async function reconcileArtifacts({ store, runs, artifactDir, logger = co
   return reconciled;
 }
 
-export function startArtifactReconciliation({ store, runs, artifactDir, intervalMs = 300_000, logger = console }) {
+export function startArtifactReconciliation({ store, runs, artifactDir, tenantId = null, intervalMs = 300_000, logger = console }) {
   let running = false;
   let stopped = false;
   let timer = null;
   const tick = () => {
     if (running || stopped) return;
     running = true;
-    reconcileArtifacts({ store, runs, artifactDir, logger })
+    reconcileArtifacts({ store, runs, artifactDir, tenantId, logger })
       .then((count) => { if (count) logger.info?.('Reconciled artifacts', { runs: count }); })
       .catch((error) => logger.error?.('Artifact reconciliation failed', { error }))
       .finally(() => { running = false; });
@@ -740,14 +773,16 @@ export function startTemporalRecovery({ store, runs, onTerminal, startRun, inter
   };
 }
 
-export async function restoreRuns(store, runs, { recoverRunning = true } = {}) {
-  for (const run of await store.restore()) {
+export async function restoreRuns(store, runs, { recoverRunning = true, tenantId = 'local' } = {}) {
+  for (const restored of await store.restore()) {
+    if (restored.tenantId && restored.tenantId !== tenantId) throw new Error('Restored run tenant does not match its store');
+    const run = { ...restored, tenantId };
     const normalized = recoverRunning && run.status === 'running'
       ? run.cancelRequestedAt
         ? { ...run, status: 'canceled', error: 'Canceled', result: undefined, finishedAt: run.finishedAt || new Date().toISOString() }
         : { ...run, status: 'interrupted', error: 'Server restarted during run', finishedAt: run.finishedAt || new Date().toISOString() }
       : run;
-    if (normalized !== run) await store.persist(normalized);
+    if (normalized.status !== restored.status) await store.persist(normalized);
     runs.set(normalized.id, normalized);
   }
 }
@@ -945,6 +980,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   }
   const maxAttempts = envInteger('RUN_MAX_ATTEMPTS', 2, 1, 10);
   const retryDelayMs = envInteger('RUN_RETRY_BASE_MS', 1_000, 0, 60_000);
+  const artifactReconcileMs = envInteger('ARTIFACT_RECONCILE_MS', 300_000, 60_000, 3_600_000);
+  const temporalRecoveryMs = orchestratorMode === 'temporal' ? envInteger('TEMPORAL_RECOVERY_MS', 30_000, 5_000, 3_600_000) : null;
   const executeTimeoutMs = envInteger('EXECUTE_TIMEOUT_MS', 120_000, 5_000, 600_000);
   const leaseMs = envInteger('RUN_LEASE_MS', 120_000, 60_000, 3_600_000);
   const heartbeatMs = envInteger('RUN_HEARTBEAT_MS', Math.max(1_000, Math.floor(leaseMs / 4)), 1_000, 3_600_000);
@@ -955,26 +992,51 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     token: workerToken,
     refreshMs: envInteger('WORKER_HEALTH_MS', 10_000, 1_000, 3_600_000),
   });
-  const store = createConfiguredStore(databaseUrl, {
-    postgres: (connectionString) => createPostgresStore({
-      connectionString,
-      tenantId,
-      leaseMs,
-      connectionTimeoutMs: envInteger('DB_CONNECTION_TIMEOUT_MS', 5_000, 1_000, 30_000),
-      statementTimeoutMs: envInteger('DB_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 300_000),
-      idleTimeoutMs: envInteger('DB_IDLE_TIMEOUT_MS', 30_000, 1_000, 600_000),
-    }),
-    file: () => createFileStore(resolve(process.env.STATE_FILE || './data/runs.jsonl')),
-  });
-  if (typeof store.assertSafeRole === 'function') {
-    try { await store.assertSafeRole(); }
-    catch (error) { await store.close?.().catch(() => {}); throw error; }
+  const tenantIds = [...new Set([tenantId, ...[...apiPrincipals.values()].map((principal) => principal.tenantId)])];
+  if (orchestratorMode === 'temporal' && tenantIds.length > 1) throw new Error('RUN_ORCHESTRATOR=temporal currently supports one tenant per API process');
+  const stateFile = resolve(process.env.STATE_FILE || './data/runs.jsonl');
+  const stores = new Map();
+  const closeStores = async () => Promise.all([...stores.values()].map(async (scopedStore) => {
+    try { await scopedStore.close?.(); } catch {}
+  }));
+  try {
+    for (const scopedTenantId of tenantIds) {
+      stores.set(scopedTenantId, createConfiguredStore(databaseUrl, {
+        postgres: (connectionString) => createPostgresStore({
+          connectionString,
+          tenantId: scopedTenantId,
+          leaseMs,
+          connectionTimeoutMs: envInteger('DB_CONNECTION_TIMEOUT_MS', 5_000, 1_000, 30_000),
+          statementTimeoutMs: envInteger('DB_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 300_000),
+          idleTimeoutMs: envInteger('DB_IDLE_TIMEOUT_MS', 30_000, 1_000, 600_000),
+        }),
+        file: () => createFileStore(scopedTenantId === tenantId ? stateFile : `${stateFile}.${scopedTenantId}`),
+      }));
+    }
+    for (const scopedStore of stores.values()) await scopedStore.assertSafeRole?.();
+  } catch (error) {
+    await closeStores();
+    throw error;
   }
+  const store = stores.get(tenantId);
   const durable = typeof store.claimNext === 'function';
+  if ([...stores.values()].some((scopedStore) => (typeof scopedStore.claimNext === 'function') !== durable)) {
+    await closeStores();
+    throw new Error('All tenant stores must use the same storage mode');
+  }
+  const dispatcherGate = durable && orchestratorMode !== 'temporal' ? createConcurrencyGate(runConcurrency) : null;
   const host = process.env.HOST || '127.0.0.1';
-  const github = await createGitHubReporter();
+  let github;
+  let githubReconcileMs = null;
+  try {
+    github = await createGitHubReporter();
+    if (github) githubReconcileMs = envInteger('GITHUB_RECONCILE_MS', 300_000, 60_000, 3_600_000);
+  } catch (error) {
+    await closeStores();
+    throw error;
+  }
   const activeWorkerExecutions = new Map();
-  let orchestrator = null;
+  const orchestrators = new Map();
   const executeRun = async (run, executionSignal = null) => {
     const lease = workerPool.pick();
     if (!lease) throw new CapacityError('No worker capacity available');
@@ -988,28 +1050,30 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       if (activeWorkerExecutions.get(run.id) === controller) activeWorkerExecutions.delete(run.id);
     }
   };
-  const cancelExecution = (runId) => {
+  const cancelExecution = (runId, scopedTenantId = tenantId) => {
     activeWorkerExecutions.get(runId)?.abort(new Error('Run canceled'));
+    const orchestrator = orchestrators.get(scopedTenantId);
     if (orchestrator) void orchestrator.cancelRun(runId);
   };
   const notifyQueued = async (run) => {
-    if (!github || run.trigger !== 'github') return;
+    if (!github || run.trigger !== 'github' || (run.tenantId || tenantId) !== tenantId) return;
     await github.pending(run).catch((error) => logger.error('GitHub pending status failed', { error }));
   };
   const notifyFinished = async (run) => {
-    if (!github || run.trigger !== 'github') return;
+    if (!github || run.trigger !== 'github' || (run.tenantId || tenantId) !== tenantId) return;
+    const scopedStore = stores.get(tenantId);
     try {
       await github.report(run);
-      try { await store.markStatusReported?.(run.id); }
+      try { await scopedStore.markStatusReported?.(run.id); }
       catch (error) { logger.error('GitHub status delivery record failed', { error }); }
     } catch (error) {
       logger.error('GitHub status update failed', { error });
-      try { await store.recordStatusReportFailure?.(run.id, error.message); } catch {}
+      try { await scopedStore.recordStatusReportFailure?.(run.id, error.message); } catch {}
     }
   };
   if (orchestratorMode === 'temporal') {
     try {
-      orchestrator = await createTemporalOrchestrator({
+      const orchestrator = await createTemporalOrchestrator({
         store,
         execute: executeRun,
         address: process.env.TEMPORAL_ADDRESS.trim(),
@@ -1018,79 +1082,115 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
         maxAttempts,
         heartbeatIntervalMs: heartbeatMs,
         capacityDelayMs: Math.max(retryDelayMs, 1_000),
-        onFinished: notifyFinished,
+        onFinished: (run) => notifyFinished({ ...run, tenantId }),
         logger,
       });
+      orchestrators.set(tenantId, orchestrator);
+      orchestrator.start();
     } catch (error) {
-      await store.close?.().catch(() => {});
+      await closeStores();
       throw error;
     }
-    orchestrator.start();
   }
-  const { server, runs, resume, notifyFinished: onTerminal } = createApi({
-    token,
-    workerToken,
-    apiPrincipals,
-    tenantId,
-    store,
-    githubInstallationId: github?.installationId ?? null,
-    execute: executeRun,
-    cancelExecution,
-    onQueued: notifyQueued,
-    onCreated: orchestrator ? (run) => orchestrator.startRun(run) : null,
-    onFinished: notifyFinished,
-    maxAttempts,
-    retryDelayMs,
-    scheduleRuns: !durable,
-    logger,
-  });
-  await restoreRuns(store, runs, { recoverRunning: !durable });
-  const stopArtifactReconciliation = startArtifactReconciliation({
-    store,
+  let api;
+  try {
+    api = createApi({
+      token,
+      workerToken,
+      apiPrincipals,
+      tenantId,
+      stores,
+      githubInstallationId: github?.installationId ?? null,
+      execute: executeRun,
+      cancelExecution,
+      onQueued: notifyQueued,
+      onCreated: (run) => orchestrators.get(run.tenantId)?.startRun(run),
+      onFinished: notifyFinished,
+      maxAttempts,
+      retryDelayMs,
+      scheduleRuns: !durable,
+      logger,
+    });
+  } catch (error) {
+    await Promise.all([...orchestrators.values()].map(async (orchestrator) => {
+      try { await orchestrator.stop(); } catch {}
+    }));
+    await closeStores();
+    throw error;
+  }
+  const { server, runs, resume, notifyFinished: onTerminal } = api;
+  try {
+    for (const [scopedTenantId, scopedStore] of stores) {
+      await restoreRuns(scopedStore, runs, { recoverRunning: !durable, tenantId: scopedTenantId });
+    }
+  } catch (error) {
+    await Promise.all([...orchestrators.values()].map(async (orchestrator) => {
+      try { await orchestrator.stop(); } catch {}
+    }));
+    await closeStores();
+    throw error;
+  }
+  const stopArtifactReconciliation = [...stores].map(([scopedTenantId, scopedStore]) => startArtifactReconciliation({
+    store: scopedStore,
     runs,
+    tenantId: scopedTenantId,
     artifactDir: process.env.ARTIFACT_DIR || './data/artifacts',
-    intervalMs: envInteger('ARTIFACT_RECONCILE_MS', 300_000, 60_000, 3_600_000),
+    intervalMs: artifactReconcileMs,
     logger,
-  });
-  const dispatcher = durable && !orchestrator
-    ? createDispatcher({
-        store,
-        execute: executeRun,
-        onClaim: (run) => runs.set(run.id, run),
+  }));
+  const dispatchers = new Map();
+  if (durable && orchestrators.size === 0) {
+    for (const [scopedTenantId, scopedStore] of stores) {
+      dispatchers.set(scopedTenantId, createDispatcher({
+        store: scopedStore,
+        execute: (run, signal) => {
+          run.tenantId = scopedTenantId;
+          return executeRun(run, signal);
+        },
+        onClaim: (run) => { run.tenantId = scopedTenantId; runs.set(run.id, run); },
         onRecovered: (run) => {
+          run.tenantId = scopedTenantId;
           runs.set(run.id, run);
           if (TERMINAL.has(run.status)) void onTerminal(run);
         },
-        onFinished: onTerminal,
-        onCancelRequested: cancelExecution,
+        onFinished: (run) => onTerminal({ ...run, tenantId: scopedTenantId }),
+        onCancelRequested: (runId) => cancelExecution(runId, scopedTenantId),
+        claimGate: dispatcherGate,
         retryDelayMs,
         heartbeatIntervalMs: heartbeatMs,
         concurrency: runConcurrency,
         logger,
-      })
-    : null;
-  let stopCancellationListener = null;
-  if (durable && typeof store.subscribeCancellations === 'function') {
-    try { stopCancellationListener = await store.subscribeCancellations(cancelExecution); }
-    catch (error) { logger.error('Cancellation listener unavailable', { error }); }
+      }));
+    }
+  }
+  const stopCancellationListeners = [];
+  if (durable) {
+    for (const [scopedTenantId, scopedStore] of stores) {
+      if (typeof scopedStore.subscribeCancellations !== 'function') continue;
+      try { stopCancellationListeners.push(await scopedStore.subscribeCancellations((runId) => cancelExecution(runId, scopedTenantId))); }
+      catch (error) { logger.error('Cancellation listener unavailable', { error }); }
+    }
   }
   const startQueuedWorkflow = (run) => {
     if (run.status !== 'queued') return;
-    void orchestrator.startRun(run).catch((error) => logger.error(`Run ${run.id} workflow start failed`, { error }));
+    const orchestrator = orchestrators.get(run.tenantId || tenantId);
+    if (orchestrator) void orchestrator.startRun(run).catch((error) => logger.error(`Run ${run.id} workflow start failed`, { error }));
   };
-  if (dispatcher) dispatcher.start();
-  else if (orchestrator) for (const run of runs.values()) startQueuedWorkflow(run);
-  else for (const run of runs.values()) if (run.status === 'queued') resume(run);
-  let recoveryTimer = null;
-  if (orchestrator) {
-    recoveryTimer = startTemporalRecovery({
-      store,
+  for (const dispatcher of dispatchers.values()) dispatcher.start();
+  if (orchestrators.size) for (const run of runs.values()) startQueuedWorkflow(run);
+  if (!durable) for (const run of runs.values()) if (run.status === 'queued') resume(run);
+  const recoveryTimers = [];
+  for (const [scopedTenantId, scopedStore] of stores) {
+    const orchestrator = orchestrators.get(scopedTenantId);
+    if (!orchestrator) continue;
+    recoveryTimers.push(startTemporalRecovery({
+      store: scopedStore,
       runs,
-      onTerminal,
-      startRun: startQueuedWorkflow,
-      intervalMs: envInteger('TEMPORAL_RECOVERY_MS', 30_000, 5_000, 3_600_000),
+      onTerminal: (run) => onTerminal({ ...run, tenantId: scopedTenantId }),
+      startRun: (run) => startQueuedWorkflow({ ...run, tenantId: scopedTenantId }),
+      intervalMs: temporalRecoveryMs,
       logger,
-    });
+    }));
   }
   let reconcileTimer = null;
   if (github) {
@@ -1104,21 +1204,21 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
         .finally(() => { reconciling = false; });
     };
     reconcile();
-    reconcileTimer = setInterval(reconcile, envInteger('GITHUB_RECONCILE_MS', 300_000, 60_000, 3_600_000));
+    reconcileTimer = setInterval(reconcile, githubReconcileMs);
     reconcileTimer.unref?.();
   }
   workerPool.start();
   server.listen(Number(process.env.PORT || 4000), host, () => logger.info('API listening', { host, port: Number(process.env.PORT || 4000) }));
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => {
-    stopCancellationListener?.();
+    for (const stop of stopCancellationListeners) stop();
     workerPool.stop();
-    dispatcher?.stop();
-    stopArtifactReconciliation();
-    recoveryTimer?.stop();
+    for (const dispatcher of dispatchers.values()) dispatcher.stop();
+    for (const timer of stopArtifactReconciliation) timer.stop();
+    for (const timer of recoveryTimers) timer.stop();
     if (reconcileTimer) clearInterval(reconcileTimer);
     server.close(async () => {
-      if (orchestrator) await orchestrator.stop().catch((error) => logger.error(error));
-      if (store.close) await store.close().catch((error) => logger.error(error));
+      await Promise.all([...orchestrators.values()].map((orchestrator) => orchestrator.stop().catch((error) => logger.error(error))));
+      await Promise.all([...stores.values()].map((scopedStore) => scopedStore.close?.().catch((error) => logger.error(error))));
       process.exit(0);
     });
   });

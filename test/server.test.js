@@ -47,7 +47,7 @@ test('parses tenant-bound API principals and preserves the local fallback', () =
   assert.throws(() => parseApiPrincipals('{', null), /valid JSON/);
   assert.throws(() => parseApiPrincipals('[]', token, 'local'), /non-empty/);
   assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other tenant', role: 'admin' }]), null), /invalid/);
-  assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other', role: 'admin' }]), null, 'local'), /must match TENANT_ID/);
+  assert.deepEqual(parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other', role: 'admin' }]), null, 'local').get('t'.repeat(32)), { tenantId: 'other', role: 'admin' });
   assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'local', role: 'owner' }]), null), /invalid/);
   assert.throws(() => parseApiPrincipals(JSON.stringify([
     { token: 't'.repeat(32), tenantId: 'local', role: 'operator' },
@@ -77,7 +77,20 @@ test('validates API principal maps and rejects shared service credentials', () =
     ...options,
     tenantId: 'local',
     apiPrincipals: new Map([['p'.repeat(64), { tenantId: 'other', role: 'admin' }]]),
-  }), /does not match the configured tenant/);
+  }), /has no configured store/);
+  assert.throws(() => createApi({
+    ...options,
+    tenantId: 'local',
+    store: null,
+    stores: new Map([['other', options.store]]),
+    apiPrincipals: new Map([['p'.repeat(64), { tenantId: 'other', role: 'admin' }]]),
+  }), /Configured default tenant local has no store/);
+  assert.doesNotThrow(() => createApi({
+    ...options,
+    tenantId: 'local',
+    stores: new Map([['local', options.store], ['other', options.store]]),
+    apiPrincipals: new Map([['p'.repeat(64), { tenantId: 'other', role: 'admin' }]]),
+  }));
   assert.throws(() => createApi({
     ...options,
     tenantId: 'local',
@@ -107,16 +120,50 @@ test('enforces write access for read-only principals', async (t) => {
   }
 });
 
-test('rejects a principal map bound to another tenant during API setup', () => {
-  const principalToken = 'p'.repeat(64);
-  assert.throws(() => createApi({
-    token,
-    workerToken: 'b'.repeat(64),
-    tenantId: 'acme',
-    apiPrincipals: new Map([[principalToken, { tenantId: 'other', role: 'admin' }]]),
-    store: { persist: async () => {} },
-    execute: async () => {},
-  }), /does not match the configured tenant/);
+test('isolates run creation, listing, and lookup by API principal tenant', async (t) => {
+  const localToken = 'l'.repeat(64);
+  const acmeToken = 'a'.repeat(64);
+  const persisted = new Map([['local', []], ['acme', []]]);
+  const cancellations = [];
+  const stores = new Map([...persisted].map(([tenant]) => [tenant, {
+    persist: async (run) => persisted.get(tenant).push(structuredClone(run)),
+  }]));
+  const { base } = await withApi(t, {
+    tenantId: 'local',
+    stores,
+    cancelExecution: (runId, tenant) => cancellations.push([runId, tenant]),
+    apiPrincipals: new Map([
+      [localToken, { tenantId: 'local', role: 'operator' }],
+      [acmeToken, { tenantId: 'acme', role: 'operator' }],
+    ]),
+    scheduleRuns: false,
+  });
+  const create = async (principalToken) => {
+    const response = await fetch(`${base}/runs`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ suite }),
+    });
+    assert.equal(response.status, 202);
+    return response.json();
+  };
+  const localRun = await create(localToken);
+  const acmeRun = await create(acmeToken);
+  const list = async (principalToken) => fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  }).then((response) => response.json());
+  assert.deepEqual((await list(localToken)).map((run) => run.id), [localRun.id]);
+  assert.deepEqual((await list(acmeToken)).map((run) => run.id), [acmeRun.id]);
+  assert.equal((await fetch(`${base}/runs/${localRun.id}`, { headers: { authorization: `Bearer ${localToken}` } })).status, 200);
+  assert.equal((await fetch(`${base}/runs/${localRun.id}`, { headers: { authorization: `Bearer ${acmeToken}` } })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${acmeRun.id}`, { headers: { authorization: `Bearer ${acmeToken}` } })).status, 200);
+  assert.equal((await fetch(`${base}/runs/${acmeRun.id}`, { headers: { authorization: `Bearer ${localToken}` } })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${localRun.id}/cancel`, { method: 'POST', headers: { authorization: `Bearer ${acmeToken}` } })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${acmeRun.id}/cancel`, { method: 'POST', headers: { authorization: `Bearer ${acmeToken}` } })).status, 202);
+  assert.deepEqual(cancellations, [[acmeRun.id, 'acme']]);
+  assert.deepEqual(persisted.get('local').map((run) => run.tenantId), ['local']);
+  assert.deepEqual(persisted.get('acme').map((run) => run.tenantId), ['acme', 'acme']);
+  assert.equal(persisted.get('acme').at(-1).status, 'canceled');
 });
 
 test('parses a worker fleet URL list and rejects unsafe entries', () => {
@@ -1264,14 +1311,23 @@ test('marks running runs interrupted and keeps queued runs for resume on restore
     persist: async (run) => persisted.push(structuredClone(run)),
   }, runs);
   assert.equal(runs.get('running').status, 'interrupted');
+  assert.equal(runs.get('running').tenantId, 'local');
   assert.equal(runs.get('cancel-requested').status, 'canceled');
   assert.equal(runs.get('cancel-requested').error, 'Canceled');
   assert.equal(runs.get('queued').status, 'queued');
+  assert.equal(runs.get('queued').tenantId, 'local');
   assert.equal(runs.get('passed').status, 'passed');
   assert.equal(persisted.length, 2);
   assert.equal(persisted[0].id, 'running');
   assert.ok(persisted[0].finishedAt);
   assert.equal(persisted[1].id, 'cancel-requested');
+});
+
+test('rejects restored runs assigned to a different tenant store', async () => {
+  await assert.rejects(restoreRuns({
+    restore: async () => [{ id: 'misbound', tenantId: 'tenant-a', status: 'queued' }],
+    persist: async () => {},
+  }, new Map(), { tenantId: 'tenant-b' }), /Restored run tenant does not match its store/);
 });
 
 test('resumes queued runs through the serialized dispatch queue', async (t) => {

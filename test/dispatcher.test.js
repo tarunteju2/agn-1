@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
+import { createConcurrencyGate, createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
 
 const logger = { error() {}, info() {} };
 
@@ -112,6 +112,33 @@ async function waitFor(check, timeout = 500) {
   }
   throw new Error('Timed out waiting for dispatcher');
 }
+
+test('tenant dispatchers share one process-wide concurrency gate', async (t) => {
+  const firstStore = createStore([queuedRun({ id: '00000000-0000-4000-8000-000000000001' })]);
+  const secondStore = createStore([queuedRun({ id: '00000000-0000-4000-8000-000000000002' })]);
+  const gate = createConcurrencyGate(1);
+  let active = 0;
+  let peak = 0;
+  const dispatchers = [firstStore, secondStore].map((store) => createDispatcher({
+    store,
+    claimGate: gate,
+    logger,
+    pollIntervalMs: 5,
+    execute: async (run) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      run.status = 'passed';
+      active -= 1;
+    },
+  }));
+  t.after(() => dispatchers.forEach((dispatcher) => dispatcher.stop()));
+  for (const dispatcher of dispatchers) dispatcher.start();
+  await waitFor(() => firstStore.completions.length === 1 && secondStore.completions.length === 1);
+  assert.equal(peak, 1);
+  assert.equal(firstStore.runs.values().next().value.status, 'passed');
+  assert.equal(secondStore.runs.values().next().value.status, 'passed');
+});
 
 test('dispatcher retries transient failures and completes the run', async (t) => {
   const run = queuedRun();

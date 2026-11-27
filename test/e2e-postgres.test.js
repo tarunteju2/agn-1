@@ -110,6 +110,62 @@ async function postRun(base) {
   return run;
 }
 
+test('e2e API routes multiple principals through isolated PostgreSQL tenant stores', { skip }, async (t) => {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const tenantA = `e2e-a-${suffix}`;
+  const tenantB = `e2e-b-${suffix}`;
+  const tokenB = 'c'.repeat(64);
+  const storeA = createPostgresStore({ connectionString: databaseUrl, tenantId: tenantA, max: 4 });
+  const storeB = createPostgresStore({ connectionString: databaseUrl, tenantId: tenantB, max: 4 });
+  const stores = new Map([[tenantA, storeA], [tenantB, storeB]]);
+  const api = createApi({
+    token,
+    workerToken,
+    tenantId: tenantA,
+    stores,
+    apiPrincipals: new Map([
+      [token, { tenantId: tenantA, role: 'operator' }],
+      [tokenB, { tenantId: tenantB, role: 'operator' }],
+    ]),
+    execute: async () => {},
+    scheduleRuns: false,
+    logger: { error() {}, info() {} },
+  });
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  const { port } = api.server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+    await Promise.all([storeA.close(), storeB.close()]);
+    await Promise.all([clearTenant(tenantA), clearTenant(tenantB)]);
+  });
+  const create = async (principalToken) => {
+    const response = await fetch(`${base}/runs`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ suite: 'smoke' }),
+    });
+    assert.equal(response.status, 202);
+    return response.json();
+  };
+  const runA = await create(token);
+  const runB = await create(tokenB);
+  const list = async (principalToken) => {
+    const response = await fetch(`${base}/runs`, { headers: { authorization: `Bearer ${principalToken}` } });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+  assert.deepEqual((await list(token)).map((run) => run.id), [runA.id]);
+  assert.deepEqual((await list(tokenB)).map((run) => run.id), [runB.id]);
+  assert.equal((await storeA.get(runA.id)).id, runA.id);
+  assert.equal(await storeA.get(runB.id), null);
+  assert.equal((await storeB.get(runB.id)).id, runB.id);
+  assert.equal(await storeB.get(runA.id), null);
+  assert.equal((await fetch(`${base}/runs/${runA.id}`, { headers: { authorization: `Bearer ${tokenB}` } })).status, 404);
+  assert.equal((await fetch(`${base}/runs/${runB.id}`, { headers: { authorization: `Bearer ${token}` } })).status, 404);
+});
+
 test('e2e API + PostgreSQL dispatcher completes a queued run', { skip }, async (t) => {
   const executions = [];
   const { store, dispatcher, finished, base } = await setup(t, {
