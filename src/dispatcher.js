@@ -18,10 +18,32 @@ export class CapacityError extends RetryableError {
   }
 }
 
-export function createDispatcher({ store, execute, onClaim, onRecovered, onFinished, onCancelRequested = null, logger = console, retryDelayMs = 1_000, pollIntervalMs = 500, heartbeatIntervalMs = 30_000, concurrency = 1 }) {
+export function createConcurrencyGate(limit) {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 64) throw new Error('Concurrency gate limit must be an integer from 1 to 64');
+  let active = 0;
+  const waiters = [];
+  return {
+    async acquire() {
+      if (active < limit) {
+        active += 1;
+        return;
+      }
+      await new Promise((resolve) => waiters.push(resolve));
+    },
+    release() {
+      if (active < 1) throw new Error('Concurrency gate released without an active slot');
+      const next = waiters.shift();
+      if (next) next();
+      else active -= 1;
+    },
+  };
+}
+
+export function createDispatcher({ store, execute, onClaim, onRecovered, onFinished, onCancelRequested = null, claimGate = null, logger = console, retryDelayMs = 1_000, pollIntervalMs = 500, heartbeatIntervalMs = 30_000, concurrency = 1 }) {
   if (!store || typeof store.claimNext !== 'function' || typeof store.complete !== 'function' || typeof store.requeue !== 'function') throw new Error('Durable run store is required');
   if (typeof execute !== 'function') throw new Error('Run executor is required');
   if (onCancelRequested !== null && typeof onCancelRequested !== 'function') throw new Error('onCancelRequested must be a function');
+  if (claimGate !== null && (typeof claimGate.acquire !== 'function' || typeof claimGate.release !== 'function')) throw new Error('claimGate must provide acquire and release functions');
   if (!Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0) throw new Error('retryDelayMs must be a non-negative integer');
   if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 1) throw new Error('pollIntervalMs must be a positive integer');
   if (!Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1) throw new Error('heartbeatIntervalMs must be a positive integer');
@@ -183,6 +205,7 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
       await fail(run, error);
     } finally {
       inFlight -= 1;
+      claimGate?.release();
       if (!stopped) tick();
     }
   }
@@ -198,11 +221,19 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
         if (Array.isArray(recovered)) for (const run of recovered) onRecovered?.(run);
       }
       while (!stopped && inFlight < concurrency) {
-        const run = await store.claimNext();
-        if (!run) break;
-        inFlight += 1;
-        try { onClaim?.(run); } catch (error) { logger.error(error); }
-        void runClaimed(run).catch((error) => logger.error(error));
+        if (claimGate) await claimGate.acquire();
+        let slotTransferred = false;
+        try {
+          if (stopped) break;
+          const run = await store.claimNext();
+          if (!run) break;
+          inFlight += 1;
+          slotTransferred = true;
+          try { onClaim?.(run); } catch (error) { logger.error(error); }
+          void runClaimed(run).catch((error) => logger.error(error));
+        } finally {
+          if (claimGate && !slotTransferred) claimGate.release();
+        }
       }
       if (!stopped && inFlight < concurrency) later(pollIntervalMs);
     } catch (error) {

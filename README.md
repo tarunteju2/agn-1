@@ -11,12 +11,14 @@ cp .env.example .env
 # Replace both placeholders with distinct secrets:
 # API_TOKEN=$(openssl rand -hex 32)
 # WORKER_TOKEN=$(openssl rand -hex 32)
-# Alternatively, replace API_TOKEN with tenant-bound role principals (JSON; all tenantId values must match TENANT_ID):
+# Alternatively, replace API_TOKEN with tenant-bound role principals (JSON; tenantId may vary by principal):
 # API_TOKEN=
 # API_TOKENS='[{"token":"<64-hex-token>","tenantId":"local","role":"read-only"}]'
 npm ci
 npx playwright install chromium
 ```
+
+`API_TOKENS` may contain principals for multiple tenant IDs. The API creates a tenant-bound store for each configured tenant and scopes authenticated run, audit, metric, and cancellation operations to the principal's tenant. In JSONL mode, `TENANT_ID` uses `STATE_FILE`; other tenant IDs use `STATE_FILE.<tenantId>`. GitHub webhooks remain assigned to the default `TENANT_ID`, and `RUN_ORCHESTRATOR=temporal` still supports one tenant per API process. Tenant membership lifecycle and per-tenant GitHub installation mapping are not implemented.
 
 In three terminals from project directory, start fixture, worker, and API. Scope worker environment to worker settings only; do not pass API, database, GitHub, or provider credentials to it:
 
