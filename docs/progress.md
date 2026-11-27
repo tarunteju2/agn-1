@@ -3,7 +3,7 @@
 ## Current Session
 
 **Date:** 2026-11-27
-**Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check. Phase 1 per-tenant API store routing is in progress on `phase1-tenant-context`; local CI passes, while the PostgreSQL multi-tenant end-to-end test requires `TEST_DATABASE_URL` and is assigned to the PostgreSQL CI job.
+**Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check. Phase 1 per-tenant API store routing was merged in PR #7; local CI and all eight GitHub CI jobs passed, including PostgreSQL multi-tenant end-to-end coverage.
 
 ### 2026-11-27
 - Fixed the Compose runtime smoke failure caused by migration scripts missing from the API image.
@@ -16,6 +16,7 @@
 - Added per-tenant API stores for configured principals and routed run, audit, metrics, artifact, restore, and cancellation operations through the authenticated tenant. JSONL tenants use `STATE_FILE` for `TENANT_ID` and a tenant-suffixed path for other IDs; PostgreSQL stores bind their own tenant context.
 - Added two-tenant API isolation tests for creation, listing, single-run lookup, and cancellation, plus PostgreSQL multi-tenant end-to-end coverage. Added a shared dispatcher gate to keep `RUN_CONCURRENCY` process-wide; GitHub webhooks remain on the default tenant and Temporal remains single-tenant.
 - `npm run ci:local` passed, including typecheck, frontend build, 12 console browser tests, syntax checks, dependency audit, unit tests (175 passed), and Compose validation. PostgreSQL and standalone worker-browser tests were skipped locally because their environment variables were not configured.
+- Merged PR #7 after GitHub Actions run `46021659324` passed all eight jobs; its PostgreSQL job executed the new multi-tenant API integration test successfully.
 
 ## Completed
 
