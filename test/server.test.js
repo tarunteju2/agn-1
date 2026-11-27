@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApi, executeOnWorker, parseWorkerUrls, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
+import { createApi, createConfiguredStore, executeOnWorker, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
 import { RetryableError } from '../src/dispatcher.js';
 
 const token = 'a'.repeat(64);
@@ -49,6 +49,41 @@ test('parses a worker fleet URL list and rejects unsafe entries', () => {
   assert.throws(() => parseWorkerUrls('http://user:pass@127.0.0.1:4100'));
   assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100/?x=1'));
   assert.throws(() => parseWorkerUrls('not a url'));
+});
+
+test('rejects plain HTTP worker URLs in production but allows HTTPS', () => {
+  assert.deepEqual(parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'production'), ['https://worker.internal:4100']);
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'production'), /HTTPS in production/);
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100,https://worker.internal:4100', 'http://ignored', 'production'), /HTTPS in production/);
+});
+
+test('allows plain HTTP worker URLs outside production', () => {
+  assert.deepEqual(parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'test'), ['http://127.0.0.1:4100']);
+  assert.deepEqual(parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', undefined), ['http://127.0.0.1:4100']);
+});
+
+test('explicitly allows HTTP worker URLs in a trusted local production stack', () => {
+  assert.deepEqual(parseWorkerUrls('http://worker:4100', 'http://ignored', 'production', false), ['http://worker:4100']);
+});
+
+test('WORKER_REQUIRE_HTTPS=1 enforces HTTPS and invalid overrides are rejected', () => {
+  assert.throws(() => parseWorkerUrls('http://127.0.0.1:4100', 'http://ignored', 'test', '1'), /HTTPS in production/);
+  assert.deepEqual(parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'test', '1'), ['https://worker.internal:4100']);
+  assert.throws(() => parseWorkerUrls('https://worker.internal:4100', 'http://ignored', 'test', 'true'), /WORKER_REQUIRE_HTTPS/);
+});
+
+test('executeOnWorker refuses plain HTTP worker URLs in production', async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    await assert.rejects(
+      executeOnWorker({ id: '44444444-4444-4444-8444-444444444444', suite }, 'w'.repeat(64), null, 'http://127.0.0.1:4100', 5_000),
+      /HTTPS in production/,
+    );
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
 });
 
 test('audits run creation, cancellation, and artifact access', async (t) => {
@@ -229,16 +264,42 @@ test('rejects missing and weak API tokens', () => {
   assert.throws(() => createApi({ token: 'short', workerToken: 'b'.repeat(64), store: {}, execute() {} }));
 });
 
-test('rejects production mode at startup', () => {
-  const previous = process.env.NODE_ENV;
+test('production storage requires a nonblank PostgreSQL URL', () => {
+  let fileSelections = 0;
+  const file = () => { fileSelections += 1; return { type: 'jsonl' }; };
+  const postgres = (connectionString) => ({ type: 'postgres', connectionString });
+
+  for (const databaseUrl of [undefined, '', '   ']) {
+    assert.throws(
+      () => createConfiguredStore(databaseUrl, { postgres, file }, 'production'),
+      /production/,
+    );
+  }
+  assert.equal(fileSelections, 0);
+
+  assert.equal(createConfiguredStore(undefined, { postgres, file }, 'test').type, 'jsonl');
+  assert.equal(createConfiguredStore('', { postgres, file }, 'test').type, 'jsonl');
+  assert.equal(createConfiguredStore('   ', { postgres, file }, 'test').type, 'jsonl');
+
+  const store = createConfiguredStore(' postgres://user:password@db.invalid/agnos ', { postgres, file }, 'production');
+  assert.deepEqual(store, { type: 'postgres', connectionString: 'postgres://user:password@db.invalid/agnos' });
+});
+
+test('createApi rejects production mode without a nonblank PostgreSQL URL', () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousDatabaseUrl = process.env.DATABASE_URL;
   process.env.NODE_ENV = 'production';
+  process.env.DATABASE_URL = '   ';
   try {
     assert.throws(
       () => createApi({ token, workerToken: 'b'.repeat(64), store: { persist: async () => {} }, execute: async () => {} }),
       /production/,
     );
   } finally {
-    process.env.NODE_ENV = previous ?? 'test';
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousDatabaseUrl;
   }
 });
 
@@ -282,6 +343,7 @@ test('accepts authorized health check', async (t) => {
   const response = await fetch(`${base}/health`, { headers: auth });
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { status: 'ok' });
+  assert.equal(response.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
 });
 
 test('reports degraded health when the durable store is unavailable', async (t) => {
@@ -390,21 +452,24 @@ test('serves process metrics when durable queue stats are unavailable', async (t
 test('serves public landing, login, and console assets without exposing authenticated routes', async (t) => {
   const publicDir = await mkdtemp(join(tmpdir(), 'Agnos-public-'));
   t.after(() => rm(publicDir, { recursive: true, force: true }));
-  await writeFile(join(publicDir, 'index.html'), '<!doctype html><title>Agnos</title>');
-  await writeFile(join(publicDir, 'login.html'), '<!doctype html><title>Sign in</title>');
-  await writeFile(join(publicDir, 'console.html'), '<!doctype html><title>Console</title>');
+  const pageShell = '<!doctype html><title>Agnos Console</title><body><div id="app-root"></div><script type="module" src="/client.js"></script></body>';
+  await writeFile(join(publicDir, 'index.html'), pageShell);
+  await writeFile(join(publicDir, 'login.html'), pageShell);
+  await writeFile(join(publicDir, 'console.html'), pageShell);
   await writeFile(join(publicDir, 'styles.css'), 'body{}');
   await writeFile(join(publicDir, 'theme.css'), ':root{}');
-  await writeFile(join(publicDir, 'app.js'), 'void 0;');
-  await writeFile(join(publicDir, 'console.js'), 'void 0;');
-  await writeFile(join(publicDir, 'session.js'), 'export {};');
+  await writeFile(join(publicDir, 'client.js'), 'void 0;');
+  await writeFile(join(publicDir, 'tailwind.generated.css'), 'body{}');
   const { base } = await withApi(t, { publicDir });
 
   const landing = await fetch(`${base}/`);
   assert.equal(landing.status, 200);
   assert.equal(landing.headers.get('content-type'), 'text/html; charset=utf-8');
   assert.match(landing.headers.get('content-security-policy'), /script-src 'self'/);
-  assert.match(await landing.text(), /Agnos/);
+  assert.equal(landing.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=()');
+  const landingHtml = await landing.text();
+  assert.match(landingHtml, /id="app-root"/);
+  assert.match(landingHtml, /src="\/client\.js"/);
   assert.equal((await fetch(`${base}/login`)).status, 200);
   const consolePage = await fetch(`${base}/console`);
   assert.equal(consolePage.status, 200);
@@ -414,9 +479,13 @@ test('serves public landing, login, and console assets without exposing authenti
   const theme = await fetch(`${base}/theme.css`);
   assert.equal(theme.status, 200);
   assert.equal(theme.headers.get('content-type'), 'text/css; charset=utf-8');
-  assert.equal((await fetch(`${base}/app.js`)).status, 200);
-  assert.equal((await fetch(`${base}/console.js`)).status, 200);
-  assert.equal((await fetch(`${base}/session.js`)).status, 200);
+  const client = await fetch(`${base}/client.js`);
+  assert.equal(client.status, 200);
+  assert.equal(client.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  const tailwind = await fetch(`${base}/tailwind.generated.css`);
+  assert.equal(tailwind.status, 200);
+  assert.equal(tailwind.headers.get('content-type'), 'text/css; charset=utf-8');
+  assert.equal((await fetch(`${base}/app.js`)).status, 401);
   assert.equal((await fetch(`${base}/health`)).status, 401);
 });
 
@@ -428,6 +497,39 @@ test('rejects arbitrary target URLs and unsupported suites', async (t) => {
   assert.equal(unsupported.status, 400);
 });
 
+test('accepts bounded conversation context without exposing raw text', async (t) => {
+  const persisted = [];
+  const events = [];
+  const store = {
+    persist: async (run) => persisted.push(structuredClone(run)),
+    recordAudit: async (event) => events.push(structuredClone(event)),
+  };
+  const { base } = await withApi(t, { store, scheduleRuns: false });
+  const response = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite, conversationContext: `  first line\r\nsecond line  ` }),
+  });
+  assert.equal(response.status, 202);
+  const publicRun = await response.json();
+  assert.equal(publicRun.conversationContextPresent, true);
+  assert.equal('conversationContext' in publicRun, false);
+  assert.equal(persisted[0].conversationContext, `first line\nsecond line`);
+  assert.deepEqual(events[0].detail, { trigger: 'api', contextProvided: true, contextLength: 22 });
+});
+
+test('rejects invalid conversation context values', async (t) => {
+  const { base } = await withApi(t, { scheduleRuns: false });
+  for (const conversationContext of [{ text: 'x' }, ['x'], 3, true, 'x\u0000y', 'x'.repeat(8001)]) {
+    const response = await fetch(`${base}/runs`, {
+      method: 'POST',
+      headers: { ...auth, 'content-type': 'application/json' },
+      body: JSON.stringify({ suite, conversationContext }),
+    });
+    assert.equal(response.status, 400);
+  }
+});
+
 test('accepts only checked-in smoke suite', async (t) => {
   const { base, persisted } = await withApi(t);
   const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
@@ -435,6 +537,50 @@ test('accepts only checked-in smoke suite', async (t) => {
   assert.equal((await response.json()).suite, suite);
   assert.ok(persisted.length >= 1);
   assert.equal(new Set(persisted.map((run) => run.id)).size, 1);
+});
+
+test('rate limits run creation with bounded per-client memory and deterministic expiry', async (t) => {
+  let clock = 1_000;
+  const persisted = [];
+  const { base } = await withApi(t, {
+    store: { persist: async (run) => persisted.push(run.id) },
+    scheduleRuns: false,
+    runCreateRateLimit: 1,
+    rateLimitWindowMs: 1_000,
+    now: () => clock,
+  });
+  const create = () => fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal((await create()).status, 202);
+  clock += 250;
+  const limited = await create();
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '1');
+  assert.equal(persisted.length, 1);
+  clock += 750;
+  assert.equal((await create()).status, 202);
+  assert.equal(persisted.length, 2);
+});
+
+test('rate limits signed GitHub webhook ingress before body processing', async (t) => {
+  let clock = 1_000;
+  const { base, api } = await withApi(t, {
+    githubWebhookSecret: webhookSecret,
+    webhookRateLimit: 1,
+    rateLimitWindowMs: 1_000,
+    now: () => clock,
+  });
+  assert.equal((await postWebhook(base)).status, 202);
+  const limited = await postWebhook(base, { delivery: 'second' });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '1');
+  assert.equal(api.runs.size, 1);
+  clock += 1_000;
+  assert.equal((await postWebhook(base, { delivery: 'third' })).status, 202);
+  assert.equal(api.runs.size, 2);
+});
+
+test('rejects invalid rate-limit configuration', () => {
+  assert.throws(() => createApi({ token, workerToken: 'b'.repeat(64), store: { persist: async () => {} }, execute() {}, runCreateRateLimit: 0 }), /Rate limit settings/);
 });
 
 test('rejects oversized request body', async (t) => {
@@ -632,6 +778,86 @@ test('reads and cancels runs through a durable store', async (t) => {
   assert.deepEqual(calls, [external.id]);
 });
 
+test('cancels and audits in one store transaction when the store supports it', async (t) => {
+  const external = {
+    id: '22222222-2222-4222-8222-222222222222',
+    suite,
+    status: 'running',
+    createdAt: new Date().toISOString(),
+    attempts: 1,
+    maxAttempts: 2,
+  };
+  const calls = [];
+  let failure = null;
+  const store = {
+    persist: async () => {},
+    async get(id) { return id === external.id ? structuredClone(external) : null; },
+    async cancelRunWithAudit(id, event) {
+      calls.push({ id, event });
+      if (failure === 'audit') throw new Error('audit store unavailable');
+      if (failure === 'missing') return null;
+      return { ...structuredClone(external), cancelRequestedAt: new Date().toISOString() };
+    },
+    recordAudit: async () => { throw new Error('server must not write a second audit outside the transaction'); },
+  };
+  const { base } = await withApi(t, { store, scheduleRuns: false });
+
+  const canceled = await fetch(`${base}/runs/${external.id}/cancel`, { method: 'POST', headers: { ...auth, 'x-request-id': 'req_atomic_0001' } });
+  assert.equal(canceled.status, 202);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].event.operation, 'run.cancel');
+  assert.equal(calls[0].event.outcome, 'accepted');
+  assert.equal(calls[0].event.requestId, 'req_atomic_0001');
+  assert.deepEqual(calls[0].event.detail, { previousStatus: 'running' });
+
+  failure = 'audit';
+  const failed = await fetch(`${base}/runs/${external.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(failed.status, 503);
+  assert.deepEqual(await failed.json(), { error: 'Audit unavailable' });
+
+  failure = 'missing';
+  const missing = await fetch(`${base}/runs/${external.id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(missing.status, 409);
+});
+
+test('retries and audits a dead-lettered status report in one store transaction when supported', async (t) => {
+  const dead = {
+    id: '33333333-3333-4333-8333-333333333333',
+    status: 'failed',
+    repository: 'acme/app',
+    pullNumber: 7,
+    headSha: 'a'.repeat(40),
+    finishedAt: new Date().toISOString(),
+    statusReportAttempts: 5,
+    statusReportDeadLetteredAt: new Date().toISOString(),
+    statusReportLastError: 'GitHub status failed with HTTP 504',
+  };
+  const calls = [];
+  let failure = null;
+  const store = {
+    persist: async () => {},
+    async get(runId) { return runId === dead.id ? structuredClone(dead) : null; },
+    async retryStatusReportWithAudit(runId, event) {
+      calls.push({ runId, event });
+      if (failure === 'audit') throw new Error('audit store unavailable');
+      return true;
+    },
+    recordAudit: async () => { throw new Error('server must not write a second audit outside the transaction'); },
+  };
+  const { base } = await withApi(t, { store });
+
+  const retried = await fetch(`${base}/runs/${dead.id}/status-report/retry`, { method: 'POST', headers: { ...auth, 'x-request-id': 'req_atomic_0002' } });
+  assert.equal(retried.status, 202);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].event.operation, 'status_report.retry');
+  assert.equal(calls[0].event.outcome, 'accepted');
+  assert.equal(calls[0].event.requestId, 'req_atomic_0002');
+
+  failure = 'audit';
+  const failed = await fetch(`${base}/runs/${dead.id}/status-report/retry`, { method: 'POST', headers: auth });
+  assert.equal(failed.status, 503);
+});
+
 test('cooperatively cancels and aborts a running run', async (t) => {
   let signalRef;
   const { base, api, persisted } = await withApi(t, {
@@ -781,8 +1007,14 @@ test('fails closed when the webhook run creation audit fails and deduplicates af
   const persisted = [];
   const events = [];
   let auditFails = true;
+  const deliveryMarkers = new Set();
   const store = {
     persist: async (run) => { persisted.push(structuredClone(run)); },
+    seenDeliveryId: async (delivery) => {
+      if (deliveryMarkers.has(delivery)) return false;
+      deliveryMarkers.add(delivery);
+      return true;
+    },
     recordAudit: async (event) => {
       if (auditFails) throw new Error('audit store unavailable');
       events.push(structuredClone(event));
@@ -999,4 +1231,120 @@ test('rejects malformed JSON and unknown run IDs', async (t) => {
   assert.equal(badJson.status, 400);
   const missing = await fetch(`${base}/runs/00000000-0000-0000-0000-000000000000`, { headers: auth });
   assert.equal(missing.status, 404);
+});
+
+test('rejects run creation when the queue is at capacity', async (t) => {
+  const { base, persisted } = await withApi(t, {
+    store: {
+      persist: async (run) => persisted.push(run.id),
+      queueStats: async () => ({ counts: { queued: 2 } }),
+    },
+    maxQueuedRuns: 2,
+    scheduleRuns: false,
+  });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(response.status, 429);
+  assert.equal(response.headers.get('retry-after'), '60');
+  assert.deepEqual(await response.json(), { error: 'Too many queued runs' });
+  assert.equal(persisted.length, 0);
+});
+
+test('does not echo unexpected error statuses', async (t) => {
+  const { base } = await withApi(t, {
+    store: { persist: async () => { throw Object.assign(new Error('sensitive detail'), { status: 418 }); } },
+  });
+  const response = await fetch(`${base}/runs`, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ suite }) });
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'Internal server error' });
+});
+
+test('sets HSTS only when TLS termination is expected', async (t) => {
+  process.env.TRUST_TLS_PROXY = '1';
+  const mod = await import(`../src/server.js?hsts=${Date.now()}`);
+  const secure = mod.createApi({
+    token,
+    workerToken: 'b'.repeat(64),
+    store: { persist: async () => {} },
+    execute: async () => {},
+    logger: { error() {} },
+  });
+  await new Promise((resolve) => secure.server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => secure.server.close(resolve)));
+  delete process.env.TRUST_TLS_PROXY;
+  const port = secure.server.address().port;
+  const response = await fetch(`http://127.0.0.1:${port}/health`, { headers: auth });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('strict-transport-security'), 'max-age=31536000; includeSubDomains');
+});
+
+test('artifact quota rejects oversized files and cumulative budget, and blocks traversal', async (t) => {
+  const { MAX_ARTIFACT_FILE_BYTES, MAX_ARTIFACT_RUN_BYTES, enforceArtifactQuota, safeRunDir } = await import('../src/artifact-quota.js');
+  const dir = await mkdtemp(join(tmpdir(), 'artifact-quota-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const runId = 'run-1';
+  await mkdir(join(dir, runId), { recursive: true });
+
+  // Traversal rejected in safeRunDir.
+  assert.throws(() => safeRunDir(dir, join('..', 'escape')));
+  assert.throws(() => safeRunDir(dir, '/etc'));
+  assert.equal(safeRunDir(dir, runId), join(dir, runId));
+
+  // File over per-file limit rejected and removed.
+  const bigPath = join(dir, runId, 'big.bin');
+  await writeFile(bigPath, Buffer.alloc(MAX_ARTIFACT_FILE_BYTES + 1));
+  let result = await enforceArtifactQuota(dir, runId, 'big.bin');
+  assert.equal(result.kept, false);
+  assert.equal(result.reason, 'file_over_limit');
+  await assert.rejects(() => stat(bigPath));
+
+  // Under-limit file kept.
+  const okPath = join(dir, runId, 'ok.bin');
+  await writeFile(okPath, Buffer.alloc(10));
+  result = await enforceArtifactQuota(dir, runId, 'ok.bin');
+  assert.equal(result.kept, true);
+
+  // Cumulative budget exceeded: trim oldest/smallest until under budget.
+  const filler = Buffer.alloc(MAX_ARTIFACT_RUN_BYTES - 10 + 1);
+  await writeFile(join(dir, runId, 'filler.bin'), filler);
+  result = await enforceArtifactQuota(dir, runId, 'ok.bin');
+  assert.equal(result.kept, false);
+  assert.equal(result.reason, 'run_over_budget');
+  const remaining = (await readdir(join(dir, runId))).reduce(async (sum, name) => {
+    const info = await stat(join(dir, runId, name));
+    return (await sum) + info.size;
+  }, Promise.resolve(0));
+  assert.ok((await remaining) <= MAX_ARTIFACT_RUN_BYTES, 'run dir back under budget');
+});
+
+test('rateLimitKey ignores X-Forwarded-For when proxy not trusted', () => {
+  const request = { socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '203.0.113.5, 70.41.3.18' } };
+  assert.equal(rateLimitKey(request, false), '10.0.0.1');
+  assert.equal(rateLimitKey(request, undefined), '10.0.0.1');
+});
+
+test('rateLimitKey uses first X-Forwarded-For hop when TRUST_PROXY=1', () => {
+  const request = { socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '203.0.113.5, 70.41.3.18' } };
+  assert.equal(rateLimitKey(request, true), '203.0.113.5');
+});
+
+test('rateLimitKey falls back to remoteAddress on malformed or missing XFF', () => {
+  const remote = { socket: { remoteAddress: '10.0.0.1' } };
+  assert.equal(rateLimitKey(remote, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': '   ' } }, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': ', 70.41.3.18' } }, true), '10.0.0.1');
+  assert.equal(rateLimitKey({ socket: { remoteAddress: '10.0.0.1' }, headers: { 'x-forwarded-for': 42 } }, true), '10.0.0.1');
+});
+
+test('request log omits query string', async (t) => {
+  const entries = [];
+  const { base } = await withApi(t, { logger: { error() {}, info: (message, fields) => entries.push({ message, ...fields }) } });
+  const response = await fetch(`${base}/health?token=secret-value`);
+  await response.arrayBuffer();
+  const logged = entries.filter((entry) => entry.message === 'request');
+  assert.ok(logged.length > 0, 'request log entry emitted');
+  for (const entry of logged) {
+    assert.ok(!entry.path.includes('?'), 'path logged without query string');
+    assert.ok(!entry.path.includes('secret-value'), 'token absent from log');
+    assert.ok(entry.requestId, 'request id present');
+  }
 });

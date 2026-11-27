@@ -24,6 +24,7 @@ async function clearTenant(pool, tenant) {
     await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenant]);
     await client.query('DELETE FROM runs WHERE tenant_id = $1', [tenant]);
     await client.query('DELETE FROM audit_events WHERE tenant_id = $1', [tenant]);
+    await client.query('DELETE FROM webhook_deliveries WHERE tenant_id = $1', [tenant]);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
@@ -91,18 +92,42 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
       maxAttempts: 2,
     };
     await storeA.persist(run);
+    const shortestDelivery = { ...run, id: randomUUID(), delivery: 'x', status: 'passed', finishedAt: new Date().toISOString(), createdAt: new Date(Date.now() + 1).toISOString() };
+    const longestDelivery = { ...run, id: randomUUID(), delivery: 'x'.repeat(100), status: 'passed', finishedAt: new Date().toISOString(), createdAt: new Date(Date.now() + 2).toISOString() };
+    await storeA.persist(shortestDelivery);
+    await storeA.persist(longestDelivery);
+    await assert.rejects(
+      storeA.persist({ ...run, id: randomUUID(), delivery: '' }),
+      /Delivery ID must be a non-empty string of at most 100 characters/,
+    );
+    await assert.rejects(
+      storeA.persist({ ...run, id: randomUUID(), delivery: 'x'.repeat(101) }),
+      /Delivery ID must be a non-empty string of at most 100 characters/,
+    );
+    await assert.rejects(
+      storeA.persist({ ...run, id: randomUUID(), delivery: 123 }),
+      /Delivery ID must be a non-empty string of at most 100 characters/,
+    );
+    await assert.rejects(
+      admin.query(
+        `INSERT INTO runs (id, tenant_id, suite, status, created_at, delivery)
+         VALUES ($1, $2, 'smoke', 'queued', now(), $3)`,
+        [randomUUID(), tenantA, 'x'.repeat(101)],
+      ),
+      /runs_delivery_length_check/,
+    );
     const statsA = await storeA.queueStats();
     assert.equal(statsA.counts.queued, 1);
     assert.ok(statsA.oldestQueuedAt);
     assert.deepEqual((await storeB.queueStats()).counts, {});
-    assert.deepEqual(await storeA.restore(), [run]);
+    assert.deepEqual((await storeA.restore()).map((entry) => entry.id), [run.id, shortestDelivery.id, longestDelivery.id]);
     assert.deepEqual(await storeB.restore(), []);
 
     const runB = { ...run, id: randomUUID(), delivery: `delivery-b-${suffix}` };
     await storeB.persist(runB);
     assert.equal((await storeB.restore()).length, 1);
-    assert.equal((await storeA.restore()).length, 1);
-    assert.deepEqual((await storeA.listRuns(100)).map((entry) => entry.id), [run.id]);
+    assert.equal((await storeA.restore()).length, 3);
+    assert.deepEqual((await storeA.listRuns(100)).map((entry) => entry.id), [run.id, shortestDelivery.id, longestDelivery.id]);
     assert.deepEqual((await storeB.listRuns(100)).map((entry) => entry.id), [runB.id]);
     assert.equal((await storeA.findByDelivery(run.delivery)).id, run.id);
     assert.equal(await storeB.findByDelivery(run.delivery), null);
@@ -123,10 +148,10 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
     assert.deepEqual(updated.result, { status: 'passed' });
     assert.deepEqual(updated.artifacts, ['result.json']);
     assert.ok((await storeA.listRunsNeedingStatusReport(10)).some((entry) => entry.id === finished.id));
-    assert.equal((await storeA.queueStats()).statusReports.pending, 1);
+    assert.equal((await storeA.queueStats()).statusReports.pending, 3);
     assert.equal(await storeA.markStatusReported(finished.id), true);
     assert.equal((await storeA.listRunsNeedingStatusReport(10)).some((entry) => entry.id === finished.id), false);
-    assert.equal((await storeA.queueStats()).statusReports.pending, 0);
+    assert.equal((await storeA.queueStats()).statusReports.pending, 2);
     assert.deepEqual(await storeB.listRunsNeedingStatusReport(10), []);
 
     await assert.rejects(storeA.persist({ ...run, id: randomUUID() }), /duplicate key|unique/i);
@@ -283,6 +308,28 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
     await admin.query("UPDATE runs SET lease_expires_at = now() - interval '1 second' WHERE id = $1", [expiredCancel.id]);
     const recoveredCancel = await storeA.recoverExpiredLeases();
     assert.ok(recoveredCancel.some((entry) => entry.id === expiredCancel.id && entry.status === 'canceled'));
+
+    const auditedCancel = { ...run, id: randomUUID(), delivery: `delivery-audited-cancel-${suffix}`, attempts: 0, maxAttempts: 2 };
+    await storeA.persist(auditedCancel);
+    const canceledAudited = await storeA.cancelRunWithAudit(auditedCancel.id, { operation: 'run.cancel', resourceType: 'run', resourceId: auditedCancel.id, outcome: 'accepted', requestId: 'audit_req_cancel', detail: { previousStatus: 'queued' } });
+    assert.equal(canceledAudited.status, 'canceled');
+    assert.ok((await storeA.listAuditEvents(10)).some((event) => event.resourceId === auditedCancel.id && event.operation === 'run.cancel' && event.requestId === 'audit_req_cancel'));
+
+    const rollbackCancel = { ...run, id: randomUUID(), delivery: `delivery-rollback-cancel-${suffix}`, attempts: 0, maxAttempts: 2 };
+    await storeA.persist(rollbackCancel);
+    await assert.rejects(storeA.cancelRunWithAudit(rollbackCancel.id, { operation: 'run.cancel', resourceType: 'run', outcome: 'bogus' }), /outcome/);
+    const rolledBack = await storeA.get(rollbackCancel.id);
+    assert.equal(rolledBack.status, 'queued');
+    assert.equal(rolledBack.cancelRequestedAt, undefined);
+
+    const auditedRetry = { ...run, id: randomUUID(), status: 'failed', delivery: `delivery-audited-retry-${suffix}`, finishedAt: new Date().toISOString(), error: 'smoke failed' };
+    await storeA.persist(auditedRetry);
+    for (let attempt = 1; attempt <= 5; attempt += 1) assert.equal(await storeA.recordStatusReportFailure(auditedRetry.id, `HTTP ${500 + attempt}`), true);
+    await assert.rejects(storeA.retryStatusReportWithAudit(auditedRetry.id, { operation: 'status_report.retry', resourceType: 'status_report', outcome: 'bogus' }), /outcome/);
+    assert.ok((await storeA.get(auditedRetry.id)).statusReportDeadLetteredAt);
+    assert.equal(await storeA.retryStatusReportWithAudit(auditedRetry.id, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: auditedRetry.id, outcome: 'accepted', requestId: 'audit_req_retry' }), true);
+    assert.equal((await storeA.get(auditedRetry.id)).statusReportDeadLetteredAt, undefined);
+    assert.ok((await storeA.listAuditEvents(10)).some((event) => event.resourceId === auditedRetry.id && event.operation === 'status_report.retry'));
   } finally {
     stopNotificationsA?.();
     stopNotificationsB?.();
@@ -296,11 +343,12 @@ test('postgres store persists, updates, deduplicates, and isolates tenants', { s
 
 test('postgres app role enforces tenant RLS without superuser bypass', { skip: databaseUrl ? false : 'TEST_DATABASE_URL not set' }, async () => {
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`.replace(/[^a-z0-9]/g, '');
+  const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+  await applyMigrations(admin, { logger: { log() {} } });
   const tenantA = `rls-a-${suffix}`;
   const tenantB = `rls-b-${suffix}`;
   const role = `agnos_rls_${suffix}`;
   const password = randomBytes(24).toString('base64url');
-  const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
   let appUrl;
   let appClient;
   let storeA;
@@ -335,6 +383,11 @@ test('postgres app role enforces tenant RLS without superuser bypass', { skip: d
       [role],
     );
     assert.deepEqual(auditGrants.rows, [{ privilege_type: 'INSERT' }, { privilege_type: 'SELECT' }]);
+    const deliveryGrants = await admin.query(
+      "SELECT privilege_type FROM information_schema.role_table_grants WHERE grantee = $1 AND table_schema = 'public' AND table_name = 'webhook_deliveries' ORDER BY privilege_type",
+      [role],
+    );
+    assert.deepEqual(deliveryGrants.rows, [{ privilege_type: 'DELETE' }, { privilege_type: 'INSERT' }, { privilege_type: 'SELECT' }]);
 
     appUrl = new URL(databaseUrl);
     appUrl.username = role;
@@ -343,11 +396,21 @@ test('postgres app role enforces tenant RLS without superuser bypass', { skip: d
     storeA = createPostgresStore({ connectionString, tenantId: tenantA, max: 2, workerId: 'rls-worker-a', logger: { error() {} } });
     storeB = createPostgresStore({ connectionString, tenantId: tenantB, max: 2, workerId: 'rls-worker-b', logger: { error() {} } });
     assert.deepEqual(await storeA.assertSafeRole(), { role });
+    const deliveryId = `webhook-delivery-${suffix}`;
+    assert.equal(await storeA.seenDeliveryId(deliveryId), true);
+    assert.equal(await storeA.seenDeliveryId(deliveryId), false);
+    assert.equal(await storeB.seenDeliveryId(deliveryId), true);
     await admin.query('ALTER TABLE runs NO FORCE ROW LEVEL SECURITY');
     try {
       await assert.rejects(storeA.assertSafeRole(), /runs is missing FORCE ROW LEVEL SECURITY/);
     } finally {
       await admin.query('ALTER TABLE runs FORCE ROW LEVEL SECURITY');
+    }
+    await admin.query('ALTER TABLE webhook_deliveries NO FORCE ROW LEVEL SECURITY');
+    try {
+      await assert.rejects(storeA.assertSafeRole(), /webhook_deliveries is missing FORCE ROW LEVEL SECURITY/);
+    } finally {
+      await admin.query('ALTER TABLE webhook_deliveries FORCE ROW LEVEL SECURITY');
     }
     const runA = { id: randomUUID(), suite: 'smoke', status: 'queued', createdAt: new Date().toISOString(), artifacts: [], attempts: 0, maxAttempts: 2 };
     await storeA.persist(runA);

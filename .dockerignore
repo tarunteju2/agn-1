@@ -5,3 +5,17 @@ node_modules
 !.env.example
 data
 artifacts
+*.pem
+*.key
+*.p12
+*service-account*.json
+*service_account*.json
+*serviceaccount*.json
+.vscode
+.arena
+graphify-out
+playwright-report
+test-results
+coverage
+*.log
+.DS_Store

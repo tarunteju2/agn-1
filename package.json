@@ -7,12 +7,19 @@
     "node": ">=22"
   },
   "scripts": {
+    "build:frontend": "node scripts/build-frontend.js",
+    "predev": "npm run build:css && npm run build:frontend",
     "dev": "node --watch src/server.js",
+    "prestart": "npm run build:css && npm run build:frontend",
     "start": "node src/server.js",
     "worker": "node src/worker.js",
     "fixture": "node src/fixture.js",
     "test": "node --test",
     "test:browser": "playwright test",
+    "test:console": "npm run build:css && npm run build:frontend && playwright test --config playwright.console.config.js",
+    "test:footer": "npm run build:css && npm run build:frontend && playwright test --config playwright.footer.config.js",
+    "typecheck": "tsc --noEmit",
+    "build:css": "tailwindcss -i ./public/tailwind.css -o ./public/tailwind.generated.css --minify",
     "ci:local": "bash scripts/ci-local.sh",
     "db:init": "node scripts/init-db.js",
     "db:role": "node scripts/create-app-role.js",
@@ -25,6 +32,21 @@
     "@temporalio/client": "1.25.0",
     "@temporalio/worker": "1.25.0",
     "@temporalio/workflow": "1.25.0",
-    "pg": "^8.23.1"
+    "clsx": "^2.1.1",
+    "framer-motion": "^14.14.0",
+    "pg": "^8.23.1",
+    "tailwind-merge": "^3.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.28.2",
+    "postcss": "^8.5.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.9.3"
   }
 }

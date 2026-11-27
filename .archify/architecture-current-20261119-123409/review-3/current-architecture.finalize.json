@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "startedAt": "2026-11-19T18:47:24.392Z",
+  "specification": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+    "sha256": "ab1b4d4b9202bc36d669146e5779287922bd5f9a7ab2ab8c72fff2fa4e1de0e9",
+    "bytes": 12189
+  },
+  "artifact": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+    "sha256": "b03dfcacbf48a234afaaef39c712dd44f62046235776800ef4253de209880453",
+    "bytes": 865817
+  },
+  "stages": {
+    "validate": {
+      "status": "fail",
+      "exitCode": 1,
+      "durationMs": null,
+      "command": [
+        "/opt/homebrew/Cellar/node/26.12.1_1/bin/node",
+        "/Users/tarun/.claude/skills/archify/bin/archify.mjs",
+        "deliver",
+        "architecture",
+        "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+        "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+        "--quality",
+        "showcase",
+        "--repo-root",
+        "/Users/tarun/Desktop/agn-1",
+        "--json"
+      ],
+      "receipt": {
+        "schemaVersion": 1,
+        "ok": false,
+        "command": "deliver",
+        "receiptId": "891936bb-b9ee-4d37-951f-407c0bca0729",
+        "stage": "render",
+        "type": "architecture",
+        "input": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/candidate.json",
+        "output": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/current-architecture.html",
+        "error": "Architecture layout validation failed:\n- Label \"Authenticated allowlisted download\" overlaps component \"dispatcher\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"dispatcher\" rect: [450, 220, 205, 76]\n  Suggested fix: set labelAt [678, 310] or set labelDy 36 (below); or set labelAt [678, 212] or set labelDy -62 (above)\n- Label \"Authenticated allowlisted download\" overlaps component \"pool\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"pool\" rect: [690, 220, 205, 68]\n  Suggested fix: set labelAt [678, 212] or set labelDy -62 (above)",
+        "diagnostics": [
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Label \"Authenticated allowlisted download\" overlaps component \"dispatcher\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"dispatcher\" rect: [450, 220, 205, 76]\n  Suggested fix: set labelAt [678, 310] or set labelDy 36 (below); or set labelAt [678, 212] or set labelDy -62 (above)",
+            "subject": {
+              "diagramType": "architecture"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          },
+          {
+            "code": "layout/constraint",
+            "severity": "error",
+            "message": "Label \"Authenticated allowlisted download\" overlaps component \"pool\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"pool\" rect: [690, 220, 205, 68]\n  Suggested fix: set labelAt [678, 212] or set labelDy -62 (above)",
+            "subject": {
+              "diagramType": "architecture"
+            },
+            "evidence": {},
+            "supportedFixes": []
+          }
+        ],
+        "provenance": "failed",
+        "update": {
+          "status": "unavailable",
+          "installedVersion": null,
+          "availableVersion": null,
+          "releaseNotes": null,
+          "checkedAt": null,
+          "source": null,
+          "noticeRequired": false,
+          "noticeText": null,
+          "reason": "disabled"
+        }
+      },
+      "execution": "embedded-in-deliver"
+    },
+    "deliver": {
+      "status": "not-run",
+      "execution": "blocked-by-validate"
+    }
+  },
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "diagnostics": [
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Authenticated allowlisted download\" overlaps component \"dispatcher\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"dispatcher\" rect: [450, 220, 205, 76]\n  Suggested fix: set labelAt [678, 310] or set labelDy 36 (below); or set labelAt [678, 212] or set labelDy -62 (above)",
+      "subject": {
+        "diagramType": "architecture"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Authenticated allowlisted download\" overlaps component \"pool\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [591, 264, 173, 14]\n  component \"pool\" rect: [690, 220, 205, 68]\n  Suggested fix: set labelAt [678, 212] or set labelDy -62 (above)",
+      "subject": {
+        "diagramType": "architecture"
+      },
+      "evidence": {},
+      "supportedFixes": []
+    }
+  ],
+  "evidence": {
+    "receipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-3/current-architecture.finalize.json",
+    "summaryReceipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-current-20261119-123409/review-3/current-architecture.finalize-summary.json"
+  },
+  "visualReview": "not-requested",
+  "failedStage": "validate",
+  "finishedAt": "2026-11-19T18:47:25.015Z",
+  "durationMs": 622,
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-19T17:54:34.068Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  }
+}

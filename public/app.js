@@ -160,8 +160,137 @@ function initLogin() {
   });
 }
 
-if (document.body && document.body.getAttribute("data-page") === "landing") {
-  initLanding();
-} else if (document.body && document.body.getAttribute("data-page") === "login") {
-  initLogin();
+function initJourney() {
+  var root = document.documentElement;
+  var revealables = Array.prototype.slice.call(
+    document.querySelectorAll(".loop-step, .evidence-card, [data-reveal]")
+  );
+  var railNodes = Array.prototype.slice.call(document.querySelectorAll(".rail-node"));
+  var stations = railNodes
+    .map(function (node) {
+      return document.getElementById(node.getAttribute("data-station"));
+    })
+    .filter(function (station) {
+      return station !== null;
+    });
+
+  if (!revealables.length || !stations.length) {
+    return;
+  }
+
+  /* Reduced motion and no JS both leave every element fully visible and the
+     rail in its resting state; the choreography never gates content. */
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    return;
+  }
+
+  if (!("IntersectionObserver" in window)) {
+    revealables.forEach(function (el) {
+      el.classList.add("in");
+    });
+    return;
+  }
+
+  /* Anchor jumps and back/forward navigation can move elements across the
+     viewport without any observer threshold crossing, which would leave
+     their reveals pending and the rail stale. Reconcile on a rAF-throttled
+     scroll/resize pass; observers stay primary for ordinary scrolling. */
+  function reconcile() {
+    var viewportBottom = window.innerHeight * 0.92;
+    revealables.forEach(function (el) {
+      if (!el.classList.contains("in") && el.getBoundingClientRect().top < viewportBottom) {
+        el.classList.add("in");
+        revealer.unobserve(el);
+      }
+    });
+
+    var bandTop = window.innerHeight * 0.2;
+    var bandBottom = window.innerHeight * 0.45;
+    var activeId = null;
+    stations.forEach(function (station) {
+      var rect = station.getBoundingClientRect();
+      if (rect.top < bandBottom && rect.bottom > bandTop) {
+        activeId = station.id;
+      }
+    });
+    railNodes.forEach(function (node) {
+      var station = document.getElementById(node.getAttribute("data-station"));
+      if (!station) {
+        return;
+      }
+      if (activeId === station.id) {
+        node.classList.add("is-active");
+        node.classList.remove("is-done");
+        node.setAttribute("aria-current", "step");
+      } else if (station.getBoundingClientRect().top < 0) {
+        node.classList.remove("is-active");
+        node.classList.add("is-done");
+        node.removeAttribute("aria-current");
+      } else {
+        node.classList.remove("is-active", "is-done");
+        node.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  var reconcileQueued = false;
+  function queueReconcile() {
+    if (reconcileQueued) {
+      return;
+    }
+    reconcileQueued = true;
+    requestAnimationFrame(function () {
+      reconcileQueued = false;
+      reconcile();
+    });
+  }
+
+  /* Once-only staggered reveal per element. */
+  var revealer = new IntersectionObserver(
+    function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting || entry.boundingClientRect.top < 0) {
+          entry.target.classList.add("in");
+          revealer.unobserve(entry.target);
+        }
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
+  );
+
+  /* Rail node advancement trigger: active while a station is in view, done
+     once passed. Purely presentational; content stays readable either way.
+     The callback defers to the reconciler above so band crossings from
+     observers and from jumps resolve to one deterministic state. */
+  var tracker = new IntersectionObserver(
+    function () {
+      queueReconcile();
+    },
+    { rootMargin: "-20% 0px -55% 0px", threshold: 0 }
+  );
+
+  /* Enable the CSS choreography only now that both observers exist, so a
+     constructor failure leaves the page fully visible. */
+  root.setAttribute("data-journey-reveal", "ready");
+
+  revealables.forEach(function (el) {
+    revealer.observe(el);
+  });
+
+  stations.forEach(function (station) {
+    tracker.observe(station);
+  });
+
+  window.addEventListener("scroll", queueReconcile, { passive: true });
+  window.addEventListener("resize", queueReconcile, { passive: true });
+  queueReconcile();
+}
+
+export function mountPage(page) {
+  if (page === "landing") {
+    initJourney();
+    initLanding();
+  } else if (page === "login") {
+    initLogin();
+  }
 }

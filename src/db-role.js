@@ -23,7 +23,7 @@ export async function ensureAppRole(client, options = {}) {
   const attributes = `LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS PASSWORD ${literal(password)}`;
   if (existing.rowCount) await client.query(`ALTER ROLE ${identifier(role)} WITH ${attributes}`);
   else await client.query(`CREATE ROLE ${identifier(role)} WITH ${attributes}`);
-  for (const tableName of ['runs', 'audit_events']) {
+  for (const tableName of ['runs', 'audit_events', 'webhook_deliveries']) {
     const table = await client.query(
       `SELECT pg_get_userbyid(c.relowner) AS owner, c.relrowsecurity, c.relforcerowsecurity
          FROM pg_class c WHERE c.oid = to_regclass('public.${tableName}')`,
@@ -38,6 +38,9 @@ export async function ensureAppRole(client, options = {}) {
   await client.query(`GRANT SELECT, INSERT, UPDATE ON TABLE public.runs TO ${identifier(role)}`);
   await client.query(`REVOKE ALL PRIVILEGES ON TABLE public.audit_events FROM ${identifier(role)}`);
   await client.query(`GRANT SELECT, INSERT ON TABLE public.audit_events TO ${identifier(role)}`);
+  await client.query(`REVOKE ALL PRIVILEGES ON TABLE public.webhook_deliveries FROM ${identifier(role)}`);
+  await client.query(`GRANT SELECT, INSERT, DELETE ON TABLE public.webhook_deliveries TO ${identifier(role)}`);
+  await client.query(`REVOKE ALL PRIVILEGES ON TABLE public.schema_migrations FROM ${identifier(role)}`);
   return role;
 }
 

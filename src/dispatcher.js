@@ -1,3 +1,5 @@
+import { markCanceled } from './run-state.js';
+
 const TERMINAL = new Set(['passed', 'failed', 'interrupted', 'canceled']);
 
 export class RetryableError extends Error {
@@ -74,13 +76,6 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
     }
   };
 
-  const markCanceled = (run) => {
-    run.status = 'canceled';
-    run.error = 'Canceled';
-    run.result = undefined;
-    run.finishedAt ||= new Date().toISOString();
-  };
-
   const cancel = async (run) => {
     if (!TERMINAL.has(run.status)) markCanceled(run);
     if (!run.finishedAt) run.finishedAt = new Date().toISOString();
@@ -129,7 +124,7 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
     await complete(run);
   }
 
-  const startHeartbeat = (run) => {
+  const startHeartbeat = (run, controller) => {
     if (typeof store.heartbeat !== 'function') return () => {};
     let active = true;
     let inFlight = false;
@@ -141,6 +136,7 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
         if (!active) return;
         if (!stored) {
           logger.error(`Run ${run.id} heartbeat lost; lease may have expired`);
+          controller.abort(new Error('Run lease lost'));
           return;
         }
         run.leaseExpiresAt = stored.leaseExpiresAt;
@@ -157,7 +153,6 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
         inFlight = false;
       }
     }, heartbeatIntervalMs);
-    heartbeat.unref?.();
     return () => {
       active = false;
       clearInterval(heartbeat);
@@ -165,9 +160,10 @@ export function createDispatcher({ store, execute, onClaim, onRecovered, onFinis
   };
 
   async function executeRun(run) {
-    const stopHeartbeat = startHeartbeat(run);
+    const controller = new AbortController();
+    const stopHeartbeat = startHeartbeat(run, controller);
     try {
-      await execute(run);
+      await execute(run, controller.signal);
     } finally {
       stopHeartbeat();
     }

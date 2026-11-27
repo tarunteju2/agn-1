@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "ok": false,
+  "command": "finalize",
+  "status": "fail",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/candidate.json",
+    "sha256": "07b3be0d8bf2d66edf2e27d0ce0dd896ac988e5459fd6002bca02f0db60700a1",
+    "bytes": 17769
+  },
+  "artifact": {
+    "path": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/target-architecture.html"
+  },
+  "gates": {
+    "validate": "fail",
+    "deliver": "not-run",
+    "check": "not-run",
+    "browser-check": "not-run"
+  },
+  "failedStage": "validate",
+  "diagnostics": [
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Verified identity · tenant · idempotency\" on connections[1] id \"ingress-api\" \"ingress\" -> \"api\" label \"Verified identity · tenant · idempotency\" is 0px from connections[4] id \"api-redis\" \"api\" -> \"redis\" label \"Distributed coordination / limits\" segment 0 [305, 292] -> [305, 531] (label rect [190, 337, 202, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 1,
+        "id": "ingress-api",
+        "from": "ingress",
+        "to": "api"
+      },
+      "evidence": {
+        "label": "Verified identity · tenant · idempotency",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 4,
+          "id": "api-redis",
+          "from": "api",
+          "to": "redis"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "ingress-api",
+            "from": "ingress",
+            "to": "api",
+            "label": "Verified identity · tenant · idempotency",
+            "variant": "security"
+          },
+          "relationIndex": 1,
+          "label": "Verified identity · tenant · idempotency",
+          "x": 190,
+          "y": 336.5,
+          "width": 202,
+          "height": 14,
+          "lx": 291,
+          "ly": 346.5
+        },
+        "from": [
+          305,
+          292
+        ],
+        "to": [
+          305,
+          531
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    },
+    {
+      "code": "layout/component-overlap",
+      "severity": "error",
+      "message": "Components \"factory\" and \"sut\" are less than 8px apart — move one or shrink its size.\n  \"factory\" [690, 220, 235, 78]; \"sut\" [930, 220, 250, 82]\n  Suggested fix: move \"sut\" pos to [933, 220] (right of \"factory\") or [930, 306] (below)",
+      "subject": {
+        "diagramType": "architecture",
+        "nodeId": "factory"
+      },
+      "evidence": {
+        "otherId": "sut",
+        "minimumGapPx": 8,
+        "boxes": [
+          {
+            "id": "factory",
+            "type": "backend",
+            "label": "Ephemeral environment factory",
+            "x": 690,
+            "y": 220,
+            "width": 235,
+            "height": 78,
+            "pos": [
+              690,
+              220
+            ]
+          },
+          {
+            "id": "sut",
+            "type": "cloud",
+            "label": "Isolated preview app + CoW data",
+            "x": 930,
+            "y": 220,
+            "width": 250,
+            "height": 82,
+            "pos": [
+              930,
+              220
+            ]
+          }
+        ]
+      },
+      "supportedFixes": [
+        "move component \"sut\" pos to [933, 220] (right of \"factory\")",
+        "or move component \"sut\" pos to [930, 306] (below)",
+        "or shrink \"factory\" or \"sut\" while keeping every label and sublabel readable"
+      ]
+    },
+    {
+      "code": "composition/label-gap",
+      "severity": "error",
+      "message": "Label \"Persist run · start durable workflow\" has only 40px between \"api\" and \"temporal\"; it needs at least 199px to stay beside its route — increase that clear gap or place the connected nodes on another readable row, preserving the label.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "id": "api-temporal",
+        "from": "api",
+        "to": "temporal"
+      },
+      "evidence": {
+        "clearGapPx": 40,
+        "minimumGapPx": 199,
+        "labelWidthPx": 182.79999999999998,
+        "obstacles": [
+          "api",
+          "temporal"
+        ]
+      },
+      "supportedFixes": [
+        "increase the clear gap between the connected nodes to at least 199px",
+        "reposition the connected nodes together while preserving the full relationship label"
+      ]
+    },
+    {
+      "code": "layout/constraint",
+      "severity": "error",
+      "message": "Label \"Create / reconcile run environment\" overlaps component \"temporal\" — adjust labelDx/labelDy/labelSegment or set labelAt.\n  label rect: [588, 242, 173, 14]\n  component \"temporal\" rect: [440, 220, 220, 76]\n  Suggested fix: set labelAt [675, 310] or set labelDy 58 (below); or set labelAt [675, 212] or set labelDy -40 (above)",
+      "subject": {
+        "diagramType": "architecture"
+      }
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Persist run · start durable workflow\" on connections[2] id \"api-temporal\" \"api\" -> \"temporal\" label \"Persist run · start durable workflow\" is 0px from connections[6] id \"planner-state\" \"planner\" -> \"controlData\" label \"Read App Graph + test metadata\" segment 2 [403, 168] -> [403, 366] (label rect [329, 228, 183, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 2,
+        "id": "api-temporal",
+        "from": "api",
+        "to": "temporal"
+      },
+      "evidence": {
+        "label": "Persist run · start durable workflow",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 6,
+          "id": "planner-state",
+          "from": "planner",
+          "to": "controlData"
+        },
+        "segmentIndex": 2,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "api-temporal",
+            "from": "api",
+            "to": "temporal",
+            "label": "Persist run · start durable workflow",
+            "variant": "emphasis"
+          },
+          "relationIndex": 2,
+          "label": "Persist run · start durable workflow",
+          "x": 328.6,
+          "y": 227.95,
+          "width": 182.79999999999998,
+          "height": 14,
+          "lx": 420,
+          "ly": 237.95
+        },
+        "from": [
+          403,
+          168
+        ],
+        "to": [
+          403,
+          366
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Create / reconcile run environment\" on connections[8] id \"temporal-factory\" \"temporal\" -> \"factory\" label \"Create / reconcile run environment\" is 0px from connections[7] id \"planner-factory\" \"planner\" -> \"factory\" label \"Provision only when covered journey is impacted\" segment 1 [675, 107] -> [675, 245] (label rect [588, 242, 173, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 8,
+        "id": "temporal-factory",
+        "from": "temporal",
+        "to": "factory"
+      },
+      "evidence": {
+        "label": "Create / reconcile run environment",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 7,
+          "id": "planner-factory",
+          "from": "planner",
+          "to": "factory"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "temporal-factory",
+            "from": "temporal",
+            "to": "factory",
+            "label": "Create / reconcile run environment",
+            "variant": "default"
+          },
+          "relationIndex": 8,
+          "label": "Create / reconcile run environment",
+          "x": 588.4,
+          "y": 242,
+          "width": 173.2,
+          "height": 14,
+          "lx": 675,
+          "ly": 252
+        },
+        "from": [
+          675,
+          107
+        ],
+        "to": [
+          675,
+          245
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Pass only after scrub succeeds\" on connections[10] id \"scrub-sut\" \"scrub\" -> \"sut\" label \"Pass only after scrub succeeds\" is 3px from connections[12] id \"temporal-runner\" \"temporal\" -> \"runner\" label \"Claim isolated runner · execute impacted suite\" segment 1 [550, 343] -> [1033, 343] (label rect [851, 346, 154, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 10,
+        "id": "scrub-sut",
+        "from": "scrub",
+        "to": "sut"
+      },
+      "evidence": {
+        "label": "Pass only after scrub succeeds",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 12,
+          "id": "temporal-runner",
+          "from": "temporal",
+          "to": "runner"
+        },
+        "segmentIndex": 1,
+        "clearancePx": 3,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "scrub-sut",
+            "from": "scrub",
+            "to": "sut",
+            "label": "Pass only after scrub succeeds",
+            "variant": "security"
+          },
+          "relationIndex": 10,
+          "label": "Pass only after scrub succeeds",
+          "x": 850.75,
+          "y": 346,
+          "width": 154,
+          "height": 14,
+          "lx": 927.75,
+          "ly": 356
+        },
+        "from": [
+          550,
+          343
+        ],
+        "to": [
+          1032.95,
+          343
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    },
+    {
+      "code": "composition/label-route-clearance",
+      "severity": "error",
+      "message": "[composition/label-route-clearance] showcase architecture label \"Claim isolated runner · execute impacted suite\" on connections[12] id \"temporal-runner\" \"temporal\" -> \"runner\" label \"Claim isolated runner · execute impacted suite\" is 0px from connections[9] id \"factory-scrub\" \"factory\" -> \"scrub\" label \"Prepare approved data branch\" segment 0 [807.5, 298] -> [807.5, 390] (label rect [676, 323, 231, 14]; minimum 4px) — adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel.",
+      "subject": {
+        "diagramType": "architecture",
+        "collection": "connections",
+        "index": 12,
+        "id": "temporal-runner",
+        "from": "temporal",
+        "to": "runner"
+      },
+      "evidence": {
+        "label": "Claim isolated runner · execute impacted suite",
+        "otherRelationship": {
+          "diagramType": "architecture",
+          "collection": "connections",
+          "index": 9,
+          "id": "factory-scrub",
+          "from": "factory",
+          "to": "scrub"
+        },
+        "segmentIndex": 0,
+        "clearancePx": 0,
+        "minimumPx": 4,
+        "labelRect": {
+          "relation": {
+            "id": "temporal-runner",
+            "from": "temporal",
+            "to": "runner",
+            "label": "Claim isolated runner · execute impacted suite",
+            "variant": "emphasis"
+          },
+          "relationIndex": 12,
+          "label": "Claim isolated runner · execute impacted suite",
+          "x": 676.075,
+          "y": 323,
+          "width": 230.79999999999998,
+          "height": 14,
+          "lx": 791.475,
+          "ly": 333
+        },
+        "from": [
+          807.5,
+          298
+        ],
+        "to": [
+          807.5,
+          390
+        ]
+      },
+      "supportedFixes": [
+        "adjust labelAt, labelDx, labelDy, or labelSegment; otherwise adjust the other relationship route/via/channel"
+      ]
+    }
+  ],
+  "diagnosticSummary": {
+    "total": 18,
+    "shown": 8,
+    "truncated": true,
+    "omittedByCode": {
+      "composition/label-route-clearance": 4,
+      "layout/component-overlap": 5,
+      "layout/constraint": 1
+    }
+  },
+  "evidence": {
+    "receipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/review-2/target-architecture.finalize.json",
+    "summaryReceipt": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/review-2/target-architecture.finalize-summary.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-19T17:54:34.068Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 761,
+  "browserCheck": {
+    "requested": true,
+    "ran": false
+  },
+  "nextAction": {
+    "action": "edit-in-place",
+    "candidate": "/Users/tarun/Desktop/agn-1/.archify/architecture-target-20261119-123409/candidate.json",
+    "constraint": "Preserve unaffected semantics and geometry; apply each diagnostic's supportedFixes, or the fix its message names, and do not replace the whole candidate.",
+    "then": "finalize-once"
+  }
+}

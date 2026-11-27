@@ -9,6 +9,8 @@ import { createDispatcher, RetryableError, CapacityError } from './dispatcher.js
 import { createWorkerPool } from './worker-pool.js';
 import { createTemporalOrchestrator } from './temporal/orchestrator.js';
 import { createLogger } from './log.js';
+import { markCanceled } from './run-state.js';
+import { conversationContextLength, normalizeConversationContext } from './run-context.js';
 
 const ARTIFACT_TYPES = new Map([
   ['.json', 'application/json; charset=utf-8'],
@@ -31,25 +33,53 @@ const STATIC_FILES = new Map([
   ['/console', ['console.html', 'text/html; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
   ['/theme.css', ['theme.css', 'text/css; charset=utf-8']],
-  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
-  ['/console.js', ['console.js', 'text/javascript; charset=utf-8']],
-  ['/session.js', ['session.js', 'text/javascript; charset=utf-8']],
+  ['/client.js', ['client.js', 'text/javascript; charset=utf-8']],
+  ['/tailwind.generated.css', ['tailwind.generated.css', 'text/css; charset=utf-8']],
 ]);
+const HSTS_HEADERS = process.env.TRUST_TLS_PROXY === '1' || (process.env.PUBLIC_BASE_URL || '').startsWith('https://')
+  ? { 'strict-transport-security': 'max-age=31536000; includeSubDomains' }
+  : {};
 const STATIC_HEADERS = {
   'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'x-frame-options': 'DENY',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
+  ...HSTS_HEADERS,
 };
+const ECHOED_ERROR_STATUSES = new Set([400, 404, 409, 413, 429, 503]);
 
-export function createApi({ token, workerToken, store, execute, cancelExecution = null, logger = console, githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null }) {
+function normalizeDatabaseUrl(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function assertProductionDatabaseUrl(databaseUrl, nodeEnv = process.env.NODE_ENV) {
+  if (nodeEnv === 'production' && !databaseUrl) throw new Error('Local file store cannot be used in production');
+}
+
+export function rateLimitKey(request, trustProxy = process.env.TRUST_PROXY === '1') {
+  const remote = request.socket?.remoteAddress || 'unknown';
+  if (!trustProxy) return remote;
+  const forwarded = request.headers?.['x-forwarded-for'];
+  if (typeof forwarded !== 'string') return remote;
+  const first = forwarded.split(',')[0].trim();
+  return first || remote;
+}
+
+export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv = process.env.NODE_ENV) {
+  const normalizedUrl = normalizeDatabaseUrl(databaseUrl);
+  assertProductionDatabaseUrl(normalizedUrl, nodeEnv);
+  return normalizedUrl ? postgres(normalizedUrl) : file();
+}
+
+export function createApi({ token, workerToken, store, execute, cancelExecution = null, logger = console, githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
   if (!token || token.length < 32 || token === 'replace-with-a-random-secret-token') throw new Error('API_TOKEN must be a random secret of at least 32 characters');
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
   if (githubWebhookSecret && (githubWebhookSecret.length < 32 || [token, workerToken].includes(githubWebhookSecret))) throw new Error('GITHUB_WEBHOOK_SECRET must be a distinct random secret of at least 32 characters');
   if (githubInstallationId !== null && (!Number.isSafeInteger(githubInstallationId) || githubInstallationId < 1)) throw new Error('GitHub installation ID must be a positive integer');
-  if (process.env.NODE_ENV === 'production') throw new Error('Local file store cannot be used in production');
+  assertProductionDatabaseUrl(normalizeDatabaseUrl(process.env.DATABASE_URL));
   if (!store || typeof store.persist !== 'function') throw new Error('Run store is required');
   if (typeof execute !== 'function') throw new Error('Run executor is required');
   if (cancelExecution !== null && typeof cancelExecution !== 'function') throw new Error('cancelExecution must be a function');
@@ -57,7 +87,29 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
   if (onCreated !== null && typeof onCreated !== 'function') throw new Error('onCreated must be a function');
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) throw new Error('maxAttempts must be an integer from 1 to 10');
   if (!Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0) throw new Error('retryDelayMs must be a non-negative integer');
+  if (!Number.isSafeInteger(rateLimitWindowMs) || rateLimitWindowMs < 1 || !Number.isSafeInteger(runCreateRateLimit) || runCreateRateLimit < 1 || !Number.isSafeInteger(webhookRateLimit) || webhookRateLimit < 1 || !Number.isSafeInteger(rateLimitMaxKeys) || rateLimitMaxKeys < 1) throw new Error('Rate limit settings must be positive integers');
+  if (!Number.isSafeInteger(maxQueuedRuns) || maxQueuedRuns < 1) throw new Error('maxQueuedRuns must be a positive integer');
+  if (typeof now !== 'function') throw new Error('now must be a function');
   parseWorkerUrls(process.env.WORKER_URLS, process.env.WORKER_URL);
+  const rateLimits = new Map();
+  const allowRateLimited = (scope, request, limit) => {
+    const key = `${scope}:${rateLimitKey(request)}`;
+    const timestamp = now();
+    for (const [entry, bucket] of rateLimits) if (timestamp - bucket.startedAt >= rateLimitWindowMs) rateLimits.delete(entry);
+    let bucket = rateLimits.get(key);
+    if (!bucket) {
+      if (rateLimits.size >= rateLimitMaxKeys) return { allowed: false, retryAfter: rateLimitWindowMs };
+      bucket = { startedAt: timestamp, count: 0 };
+      rateLimits.set(key, bucket);
+    }
+    if (bucket.count >= limit) return { allowed: false, retryAfter: Math.max(1, Math.ceil((bucket.startedAt + rateLimitWindowMs - timestamp) / 1000)) * 1000 };
+    bucket.count += 1;
+    return { allowed: true };
+  };
+  const rateLimitResponse = (response, retryAfterMs) => {
+    response.setHeader('retry-after', String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
+    return respond(response, 429, { error: 'Too many requests' });
+  };
   const artifactRoot = resolve(artifactDir);
   const publicRoot = resolve(publicDir);
   const runs = new Map();
@@ -112,12 +164,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     if (!onFinished) return;
     try { await onFinished(run); } catch (error) { logger.error(error); }
   };
-  const finishCanceled = (run) => {
-    run.status = 'canceled';
-    run.error = 'Canceled';
-    run.result = undefined;
-    run.finishedAt ||= new Date().toISOString();
-  };
+  const finishCanceled = markCanceled;
   const applyCancellation = (run, updated) => {
     run.cancelRequestedAt = updated.cancelRequestedAt;
     if (TERMINAL.has(updated.status)) {
@@ -228,12 +275,14 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
     response.setHeader('x-request-id', requestId);
     const requestStarted = Date.now();
     response.once('finish', () => {
-      logger.info?.('request', { requestId, method: request.method, path: request.url, status: response.statusCode, durationMs: Date.now() - requestStarted });
+      logger.info?.('request', { requestId, method: request.method, path: request.url.split('?')[0], status: response.statusCode, durationMs: Date.now() - requestStarted });
     });
     try {
       const url = new URL(request.url, 'http://localhost');
       if (request.method === 'POST' && url.pathname === '/webhooks/github') {
         if (!githubWebhookSecret) return respond(response, 404, { error: 'Not found' });
+        const rateLimit = allowRateLimited('webhook', request, webhookRateLimit);
+        if (!rateLimit.allowed) return rateLimitResponse(response, rateLimit.retryAfter);
         const raw = await bodyRaw(request, 1_048_576);
         if (!verifyGitHubSignature(githubWebhookSecret, raw, request.headers['x-hub-signature-256'])) return respond(response, 401, { error: 'Unauthorized' });
         const delivery = request.headers['x-github-delivery'];
@@ -258,9 +307,15 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         try {
           const runId = randomUUID();
           if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: { trigger: 'github', repository, pullNumber } }, response)) return;
+          const seen = typeof store.seenDeliveryId === 'function' ? await store.seenDeliveryId(delivery) : true;
+          if (seen === false) {
+            const replay = await findByDelivery(delivery);
+            return replay ? respond(response, 202, publicRun(replay)) : respond(response, 202, { status: 'accepted' });
+          }
           run = await createRun({ id: runId, trigger: 'github', delivery, event: 'pull_request', action: payload.action, installationId, repository, pullNumber, headSha });
         }
         catch (error) {
+          if (typeof store.removeDeliveryId === 'function') await store.removeDeliveryId(delivery).catch(() => {});
           if (error.status === 503) throw error;
           const replay = await findByDelivery(delivery).catch(() => null);
           if (!replay) throw error;
@@ -310,20 +365,36 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
             : null,
         ]);
         response.writeHead(200, {
+          ...STATIC_HEADERS,
           'content-type': 'text/plain; version=0.0.4; charset=utf-8',
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
         });
         response.end(renderMetrics(metrics, startedAt, queue, listener));
         return;
       }
       if (request.method === 'POST' && url.pathname === '/runs') {
+        const rateLimit = allowRateLimited('run-create', request, runCreateRateLimit);
+        if (!rateLimit.allowed) return rateLimitResponse(response, rateLimit.retryAfter);
         const data = await bodyJson(request);
         if (!data || typeof data !== 'object' || Array.isArray(data)) return respond(response, 400, { error: 'Expected JSON object' });
-        if (data.suite !== 'smoke' || Object.keys(data).some((key) => key !== 'suite')) return respond(response, 400, { error: 'Only the checked-in smoke suite is enabled' });
+        if (data.suite !== 'smoke' || Object.keys(data).some((key) => !['suite', 'conversationContext'].includes(key))) return respond(response, 400, { error: 'Only the checked-in smoke suite and optional conversation context are enabled' });
+        let conversationContext;
+        try { conversationContext = normalizeConversationContext(data.conversationContext); }
+        catch (error) { return respond(response, 400, { error: error.message }); }
+        let queueDepth = queue.length;
+        const contextDetail = conversationContext === undefined
+          ? { trigger: 'api' }
+          : { trigger: 'api', contextProvided: true, contextLength: conversationContextLength(conversationContext) };
+        if (typeof store.queueStats === 'function') {
+          const stats = await store.queueStats();
+          queueDepth = (stats?.counts?.queued ?? 0) + (stats?.counts?.running ?? 0);
+        }
+        if (queueDepth >= maxQueuedRuns) {
+          response.setHeader('retry-after', '60');
+          return respond(response, 429, { error: 'Too many queued runs' });
+        }
         const runId = randomUUID();
-        if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: { trigger: 'api' } }, response)) return;
-        const run = await createRun({ id: runId });
+        if (!await auditOrUnavailable(requestId, { operation: 'run.create', resourceType: 'run', resourceId: runId, outcome: 'accepted', detail: contextDetail }, response)) return;
+        const run = await createRun({ id: runId, ...(conversationContext === undefined ? {} : { conversationContext }) });
         return respond(response, 202, publicRun(run));
       }
       const cancelMatch = url.pathname.match(CANCEL_PATH);
@@ -338,10 +409,21 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
           return respond(response, 409, { error: 'Run is already finished' });
         }
         const previousStatus = run.status;
-        if (typeof store.requestCancel === 'function') {
+        const cancelEvent = { operation: 'run.cancel', resourceType: 'run', resourceId: run.id, outcome: 'accepted', detail: { previousStatus } };
+        const auditedCancel = typeof store.cancelRunWithAudit === 'function';
+        if (auditedCancel) {
+          let updated = null;
+          try { updated = await store.cancelRunWithAudit(run.id, { ...cancelEvent, requestId }); }
+          catch (error) { logger.error(error); return respond(response, 503, { error: 'Audit unavailable' }); }
+          if (!updated) {
+            await audit(requestId, { ...cancelEvent, outcome: 'denied', detail: { reason: 'finished_during_request' } });
+            return respond(response, 409, { error: 'Run is already finished' });
+          }
+          applyCancellation(run, updated);
+        } else if (typeof store.requestCancel === 'function') {
           const updated = await store.requestCancel(run.id);
           if (!updated) {
-            await audit(requestId, { operation: 'run.cancel', resourceType: 'run', resourceId: run.id, outcome: 'denied', detail: { reason: 'finished_during_request' } });
+            await audit(requestId, { ...cancelEvent, outcome: 'denied', detail: { reason: 'finished_during_request' } });
             return respond(response, 409, { error: 'Run is already finished' });
           }
           applyCancellation(run, updated);
@@ -358,7 +440,7 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         activeExecutions.get(run.id)?.abort(new Error('Run canceled'));
         if (TERMINAL.has(run.status)) void notifyFinished(run);
         const payload = publicRun(run);
-        await audit(requestId, { operation: 'run.cancel', resourceType: 'run', resourceId: run.id, outcome: 'accepted', detail: { previousStatus } });
+        if (!auditedCancel && !await auditOrUnavailable(requestId, cancelEvent, response)) return;
         return respond(response, 202, payload);
       }
       const statusRetryMatch = url.pathname.match(STATUS_RETRY_PATH);
@@ -368,19 +450,30 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
           await audit(requestId, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: statusRetryMatch[1], outcome: 'denied', detail: { reason: 'not_found' } });
           return respond(response, 404, { error: 'Run not found' });
         }
-        if (typeof store.retryStatusReport !== 'function') {
-          await audit(requestId, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: run.id, outcome: 'denied', detail: { reason: 'unsupported' } });
+        const retryEvent = { operation: 'status_report.retry', resourceType: 'status_report', resourceId: run.id, outcome: 'accepted' };
+        const auditedRetry = typeof store.retryStatusReportWithAudit === 'function';
+        if (!auditedRetry && typeof store.retryStatusReport !== 'function') {
+          await audit(requestId, { ...retryEvent, outcome: 'denied', detail: { reason: 'unsupported' } });
           return respond(response, 404, { error: 'Not found' });
         }
-        if (!await store.retryStatusReport(run.id)) {
-          await audit(requestId, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: run.id, outcome: 'denied', detail: { reason: 'not_dead_lettered' } });
+        let retried = false;
+        try {
+          retried = auditedRetry
+            ? await store.retryStatusReportWithAudit(run.id, { ...retryEvent, requestId })
+            : await store.retryStatusReport(run.id);
+        } catch (error) {
+          logger.error(error);
+          return respond(response, 503, { error: 'Audit unavailable' });
+        }
+        if (!retried) {
+          await audit(requestId, { ...retryEvent, outcome: 'denied', detail: { reason: 'not_dead_lettered' } });
           return respond(response, 409, { error: 'Run has no dead-lettered status report' });
         }
         const updated = await loadRun(run.id) ?? run;
         if (onFinished) {
           try { await onFinished(updated); } catch (error) { logger.error(error); }
         }
-        await audit(requestId, { operation: 'status_report.retry', resourceType: 'status_report', resourceId: run.id, outcome: 'accepted' });
+        if (!auditedRetry && !await auditOrUnavailable(requestId, retryEvent, response)) return;
         return respond(response, 202, publicRun(await loadRun(run.id) ?? updated));
       }
       const artifactMatch = url.pathname.match(ARTIFACT_PATH);
@@ -420,11 +513,10 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         }
         const extension = name.slice(name.lastIndexOf('.'));
         response.writeHead(200, {
+          ...STATIC_HEADERS,
           'content-type': ARTIFACT_TYPES.get(extension) || 'application/octet-stream',
           'content-length': info.size,
           'content-disposition': `attachment; filename="${name}"`,
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
         });
         handle.createReadStream().on('error', () => response.destroy()).pipe(response);
         return;
@@ -438,7 +530,8 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       return respond(response, 404, { error: 'Not found' });
     } catch (error) {
       logger.error(`Request ${requestId} ${request.method} ${request.url} failed: ${error.message}`);
-      return respond(response, error.status || 500, { error: error.status ? error.message : 'Internal server error' });
+      if (ECHOED_ERROR_STATUSES.has(error.status)) return respond(response, error.status, { error: error.message });
+      return respond(response, 500, { error: 'Internal server error' });
     }
   });
   return { server, runs, resume: scheduleRuns ? schedule : () => {}, notifyFinished };
@@ -514,8 +607,12 @@ export async function reconcileStatusReports({ store, report, logger = console, 
   return reported;
 }
 
-function publicRun({ id, suite, status, createdAt, startedAt, finishedAt, result, error, trigger, repository, pullNumber, headSha, artifacts, cancelRequestedAt }) {
-  return { id, suite, status, createdAt, startedAt, finishedAt, result, error, trigger, repository, pullNumber, headSha, artifacts, cancelRequestedAt };
+function publicRun({ id, suite, status, createdAt, startedAt, finishedAt, result, error, trigger, repository, pullNumber, headSha, artifacts, cancelRequestedAt, conversationContext }) {
+  return {
+    id, suite, status, createdAt, startedAt, finishedAt, result, error, trigger, repository,
+    pullNumber, headSha, artifacts, cancelRequestedAt,
+    ...(conversationContext ? { conversationContextPresent: true } : {}),
+  };
 }
 
 function deadLetterRun({ id, status, repository, pullNumber, headSha, finishedAt, statusReportAttempts, statusReportDeadLetteredAt, statusReportLastError }) {
@@ -631,7 +728,15 @@ export function createFileStore(stateFile) {
     async restore() {
       try {
         const rows = (await readFile(stateFile, 'utf8')).trim().split('\n').filter(Boolean);
-        return rows.map((row) => JSON.parse(row)).filter((run) => run && typeof run.id === 'string');
+        return rows.map((row) => JSON.parse(row)).filter((run) => {
+        if (!run || typeof run.id !== 'string') return false;
+        try {
+          if (run.conversationContext !== undefined) run.conversationContext = normalizeConversationContext(run.conversationContext);
+          return true;
+        } catch {
+          return false;
+        }
+      });
       } catch (error) {
         if (error.code === 'ENOENT') return [];
         throw error;
@@ -641,10 +746,40 @@ export function createFileStore(stateFile) {
       await mkdir(dirname(stateFile), { recursive: true, mode: 0o700 });
       await appendFile(stateFile, `${JSON.stringify(run)}\n`, { mode: 0o600 });
     },
+    async seenDeliveryId(delivery) {
+      if (typeof delivery !== 'string' || !delivery) throw new Error('Delivery ID is required');
+      if (delivery.length > 100) throw new Error('Delivery ID must be at most 100 characters');
+      const deliveriesFile = `${stateFile}.deliveries`;
+      let seen = [];
+      try {
+        seen = (await readFile(deliveriesFile, 'utf8')).trim().split('\n').filter(Boolean);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+      if (seen.includes(delivery)) return false;
+      await mkdir(dirname(stateFile), { recursive: true, mode: 0o700 });
+      await appendFile(deliveriesFile, `${delivery}\n`, { mode: 0o600 });
+      return true;
+    },
   };
 }
 
-export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100') {
+function workerHttpsRequired(nodeEnv, override) {
+  if (override === undefined || override === '') return nodeEnv === 'production';
+  if (override === true || override === '1') return true;
+  if (override === false || override === '0') return false;
+  throw new Error('WORKER_REQUIRE_HTTPS must be 0 or 1');
+}
+
+export function assertWorkerTransportSecure(workerUrl, nodeEnv = process.env.NODE_ENV, requireHttps = process.env.WORKER_REQUIRE_HTTPS) {
+  if (!workerHttpsRequired(nodeEnv, requireHttps)) return;
+  let url;
+  try { url = new URL(String(workerUrl)); }
+  catch { return; }
+  if (url.protocol === 'http:') throw new Error('WORKER_URLS must use HTTPS in production unless WORKER_REQUIRE_HTTPS=0 is explicitly set for a trusted network');
+}
+
+export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100', nodeEnv = process.env.NODE_ENV, requireHttps = process.env.WORKER_REQUIRE_HTTPS) {
   const values = String(raw ?? '').split(',').map((value) => value.trim()).filter(Boolean);
   const candidates = values.length ? values : [fallback];
   const normalized = candidates.map((value) => {
@@ -652,12 +787,14 @@ export function parseWorkerUrls(raw, fallback = 'http://127.0.0.1:4100') {
     try { url = new URL(value); }
     catch { throw new Error('WORKER_URLS must contain valid HTTP endpoints'); }
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('WORKER_URLS must contain valid HTTP endpoints without credentials, query, or fragment');
+    assertWorkerTransportSecure(value, nodeEnv, requireHttps);
     return url.href.replace(/\/+$/, '');
   });
   return [...new Set(normalized)];
 }
 
 export async function executeOnWorker(run, workerToken, signal = null, workerUrl = process.env.WORKER_URL || 'http://127.0.0.1:4100', timeoutMs = 120_000) {
+  assertWorkerTransportSecure(workerUrl);
   const timeout = AbortSignal.timeout(timeoutMs);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let response;
@@ -678,14 +815,27 @@ export async function executeOnWorker(run, workerToken, signal = null, workerUrl
     if (response.status === 408 || response.status >= 500) throw new RetryableError(message);
     throw new Error(message);
   }
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > 1_048_576) throw new RetryableError('Worker response too large');
+      chunks.push(chunk);
+    }
+  } catch (error) {
+    if (error?.retryable) throw error;
+    if (signal?.aborted) throw new Error('Run canceled');
+    throw new RetryableError('Worker returned invalid JSON');
+  }
   let result;
-  try { result = await response.json(); }
+  try { result = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
   catch {
     if (signal?.aborted) throw new Error('Run canceled');
     throw new RetryableError('Worker returned invalid JSON');
   }
   if (!['passed', 'failed'].includes(result.status)) throw new RetryableError('Worker returned invalid result');
-  run.artifacts = Array.isArray(result.artifacts) ? result.artifacts.filter((name) => typeof name === 'string' && ARTIFACT_NAME.test(name) && name !== '.' && name !== '..') : [];
+  run.artifacts = Array.isArray(result.artifacts) ? result.artifacts.filter((name) => typeof name === 'string' && ARTIFACT_NAME.test(name) && name !== '.' && name !== '..').slice(0, 200) : [];
   run.status = result.status;
   if (result.status === 'passed') {
     run.result = result;
@@ -754,7 +904,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     } catch {}
   }
   const logger = createLogger({ service: 'agnos-api', secrets: secretValues.filter((value) => typeof value === 'string' && value.length >= 8) });
-  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const databaseUrl = normalizeDatabaseUrl(process.env.DATABASE_URL);
   const orchestratorMode = process.env.RUN_ORCHESTRATOR?.trim() || 'postgres';
   if (!['postgres', 'temporal'].includes(orchestratorMode)) throw new Error('RUN_ORCHESTRATOR must be postgres or temporal');
   if (orchestratorMode === 'temporal') {
@@ -773,16 +923,17 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     token: workerToken,
     refreshMs: envInteger('WORKER_HEALTH_MS', 10_000, 1_000, 3_600_000),
   });
-  const store = databaseUrl
-    ? createPostgresStore({
-        connectionString: databaseUrl,
-        tenantId: process.env.TENANT_ID?.trim() || 'local',
-        leaseMs,
-        connectionTimeoutMs: envInteger('DB_CONNECTION_TIMEOUT_MS', 5_000, 1_000, 30_000),
-        statementTimeoutMs: envInteger('DB_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 300_000),
-        idleTimeoutMs: envInteger('DB_IDLE_TIMEOUT_MS', 30_000, 1_000, 600_000),
-      })
-    : createFileStore(resolve(process.env.STATE_FILE || './data/runs.jsonl'));
+  const store = createConfiguredStore(databaseUrl, {
+    postgres: (connectionString) => createPostgresStore({
+      connectionString,
+      tenantId: process.env.TENANT_ID?.trim() || 'local',
+      leaseMs,
+      connectionTimeoutMs: envInteger('DB_CONNECTION_TIMEOUT_MS', 5_000, 1_000, 30_000),
+      statementTimeoutMs: envInteger('DB_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 300_000),
+      idleTimeoutMs: envInteger('DB_IDLE_TIMEOUT_MS', 30_000, 1_000, 600_000),
+    }),
+    file: () => createFileStore(resolve(process.env.STATE_FILE || './data/runs.jsonl')),
+  });
   if (typeof store.assertSafeRole === 'function') {
     try { await store.assertSafeRole(); }
     catch (error) { await store.close?.().catch(() => {}); throw error; }
@@ -940,7 +1091,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
 }
 
 function respond(response, status, body) {
-  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' });
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', ...HSTS_HEADERS });
   response.end(JSON.stringify(body));
 }
 

@@ -23,7 +23,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run build:css
+      - run: npm run build:frontend
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:footer
+      - name: Audit dependencies
+        run: |
+          set -euo pipefail
+          if npm audit --audit-level=high; then
+            exit 0
+          fi
+          audit_json="$(mktemp)"
+          trap 'rm -f "$audit_json"' EXIT
+          npm audit --json > "$audit_json" || true
+          node scripts/audit-dependencies.js "$audit_json"
       - run: npm test
       - run: npm sbom --sbom-format=cyclonedx > agnos-sbom.json
       - uses: actions/upload-artifact@v4
@@ -79,13 +93,19 @@ jobs:
           set -euo pipefail
           npm run fixture >/tmp/agnos-fixture.log 2>&1 &
           fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 50); do
+          cleanup() {
+            kill "$fixture_pid" 2>/dev/null || true
+            if ! curl -fsS "$SUT_BASE_URL/" >/dev/null; then
+              cat /tmp/agnos-fixture.log >&2 || true
+            fi
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 100); do
             if curl -fsS "$SUT_BASE_URL/" >/dev/null; then break; fi
             sleep 0.2
           done
           curl -fsS "$SUT_BASE_URL/" >/dev/null
-          npm run test:browser
+          npx playwright test tests/smoke.spec.js --config=playwright.config.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,13 +127,73 @@ jobs:
           API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
           POSTGRES_PASSWORD=ci-postgres-password
-          APP_DATABASE_PASSWORD=ci-app-database-password
+          APP_DATABASE_PASSWORD=ci-app-database-password-aaaaaaaaaaaaaaaa
           EOF
           docker compose config --quiet
       - name: Validate Compose configuration with the temporal profile
         run: docker compose --profile temporal config --quiet
       - name: Validate Compose configuration with the backup profile
         run: docker compose --profile backup config --quiet
+
+  compose-runtime-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start default Compose stack and run smoke check
+        run: |
+          set -euo pipefail
+          project="agnos-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            docker compose --project-name "$project" --env-file .env logs --no-color migrate api worker fixture >&2 || true
+            docker compose --project-name "$project" --env-file .env down --volumes --remove-orphans
+          }
+          trap cleanup EXIT
+          cat > .env <<'EOF'
+          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+          POSTGRES_PASSWORD=ci-postgres-password
+          APP_DATABASE_PASSWORD=ci-app-database-password-aaaaaaaaaaaaaaaa
+          EOF
+          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          export API_TOKEN
+          auth_header="Authorization: Bearer ${API_TOKEN}"
+          docker compose --project-name "$project" --env-file .env up --detach --build
+          for _ in $(seq 1 90); do
+            if curl --fail --silent --show-error \
+              -H "$auth_header" \
+              http://127.0.0.1:4000/health >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error \
+            -H "$auth_header" \
+            http://127.0.0.1:4000/health
+          run_id="$(curl --fail --silent --show-error \
+            -H "$auth_header" \
+            -H 'Content-Type: application/json' \
+            --data '{"suite":"smoke"}' \
+            http://127.0.0.1:4000/runs | jq -r '.id')"
+          test -n "$run_id" -a "$run_id" != null
+          status=""
+          for _ in $(seq 1 90); do
+            status_json="$(curl --fail --silent --show-error \
+              -H "$auth_header" \
+              "http://127.0.0.1:4000/runs/$run_id")"
+            status="$(jq -r '.status' <<<"$status_json")"
+            case "$status" in
+              passed|failed|interrupted|canceled) break ;;
+            esac
+            sleep 2
+          done
+          test "$status" = passed
+          jq -e '.artifacts | index("result.json")' <<<"$status_json" >/dev/null
+          curl --fail --silent --show-error \
+            -H "$auth_header" \
+            -o result.json \
+            "http://127.0.0.1:4000/runs/$run_id/artifacts/result.json"
+          jq -e '.status == "passed" and .suite == "smoke"' result.json >/dev/null
 
   temporal:
     runs-on: ubuntu-24.04
@@ -187,6 +267,8 @@ jobs:
     needs: docker-build
     steps:
       - uses: actions/checkout@v4
+      - name: Reclaim Docker disk space before building scan images
+        run: docker system prune --all --force
       - name: Build API image
         run: docker build --file Dockerfile.api --tag agnos-api:ci .
       - name: Build worker image

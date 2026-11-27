@@ -10,9 +10,11 @@
   <meta name="description" content="Sign in to the Agnos developer preview with the API token configured by your local operator.">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/theme.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="stylesheet" href="/tailwind.generated.css">
+  <script type="module" src="/client.js"></script>
 </head>
 <body data-page="login">
+  <div id="app-root">
   <a class="skip-link" href="#main">Skip to content</a>
 
   <header class="site-header">
@@ -139,67 +141,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="shell">
-      <div class="footer-plate">
-        <span class="footer-screw footer-screw--tl" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--tr" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--bl" aria-hidden="true"></span>
-        <span class="footer-screw footer-screw--br" aria-hidden="true"></span>
-        <span class="footer-vents" aria-hidden="true"></span>
-
-        <div class="footer-top">
-          <div>
-            <a class="footer-brand" href="/" aria-label="Agnos home">
-              <svg class="brand-mark" viewBox="0 0 34 34" width="30" height="30" aria-hidden="true" focusable="false">
-                <rect class="brand-mark__bg" width="34" height="34" rx="9"></rect>
-                <path class="brand-mark__line" d="M10 12l5 5-5 5M18 22h7"></path>
-              </svg>
-              <span class="brand-type">
-                <span class="brand-name">Agnos</span>
-                <span class="brand-sub">Evidence control</span>
-              </span>
-            </a>
-            <p class="footer-tagline">The token stays in this tab. Verification, runs, and artifact downloads all use the same local origin.</p>
-          </div>
-
-          <nav class="footer-nav" aria-label="Footer">
-            <div class="footer-col">
-              <h2>Product</h2>
-              <ul>
-                <li><a href="/">Overview</a></li>
-                <li><a href="/console">Console</a></li>
-                <li><a href="/#evidence">Evidence</a></li>
-              </ul>
-            </div>
-            <div class="footer-col">
-              <h2>Security</h2>
-              <ul>
-                <li><a href="/#boundary">Limits</a></li>
-                <li><a href="/login?next=/console">Sign in</a></li>
-                <li><a href="/#loop">The loop</a></li>
-              </ul>
-            </div>
-          </nav>
-        </div>
-
-        <div class="footer-status">
-          <div class="footer-status__group">
-            <span class="lamp" aria-hidden="true"></span>
-            <span class="footer-status__strong">Local control plane</span>
-            <span class="footer-status__detail">Loopback-bound · development software</span>
-          </div>
-          <a class="footer-status__link" href="/">Back to overview <span aria-hidden="true">→</span></a>
-        </div>
-
-        <p class="footer-monogram" aria-hidden="true">Agnos</p>
-
-        <div class="footer-base">
-          <p class="footer-legal">Phase 0 developer preview. Not production-ready. Use only operator-controlled systems and synthetic data; do not expose the API or worker publicly.</p>
-          <span class="footer-stamp">Rev 0.1 · Local</span>
-        </div>
-      </div>
-    </div>
-  </footer>
+  <div id="agnos-footer-root"></div>
+  </div>
 </body>
 </html>
