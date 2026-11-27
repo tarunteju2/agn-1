@@ -11,6 +11,8 @@
 - Merged PR #1 into `phase-0-baseline`; GitHub Actions run `45937400583` passed all eight jobs.
 - Started the Phase 1 foundation branch from the merged baseline. Added tenant-bound API principals through `API_TOKENS` JSON configuration while retaining the single-token local fallback; mismatched tenant principals are rejected before authenticated routes execute.
 - Added API role enforcement for write operations: `read-only` principals can use read routes, while `operator` and `admin` may create runs, cancel runs, and retry GitHub status reports.
+- Hardened principal configuration: `API_TOKENS` must be a non-empty JSON array of supported roles for the process `TENANT_ID`; configured principals replace the legacy `API_TOKEN` principal, and their secrets are included in logger redaction.
+- Updated Compose to allow `API_TOKENS`-only deployments and select a configured principal for the API healthcheck. Expanded the Compose runtime CI smoke test to exercise an explicit operator principal.
 
 ## Completed
 

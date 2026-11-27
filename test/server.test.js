@@ -42,11 +42,52 @@ async function waitFor(check, timeout = 500) {
 }
 
 test('parses tenant-bound API principals and preserves the local fallback', () => {
-  const parsed = parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'acme', role: 'admin' }]), null);
+  const parsed = parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'acme', role: 'admin' }]), null, 'acme');
   assert.deepEqual(parsed.get('t'.repeat(32)), { tenantId: 'acme', role: 'admin' });
   assert.throws(() => parseApiPrincipals('{', null), /valid JSON/);
+  assert.throws(() => parseApiPrincipals('[]', token, 'local'), /non-empty/);
   assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other tenant', role: 'admin' }]), null), /invalid/);
+  assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other', role: 'admin' }]), null, 'local'), /must match TENANT_ID/);
+  assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'local', role: 'owner' }]), null), /invalid/);
+  assert.throws(() => parseApiPrincipals(JSON.stringify([
+    { token: 't'.repeat(32), tenantId: 'local', role: 'operator' },
+    { token: 't'.repeat(32), tenantId: 'local', role: 'read-only' },
+  ]), null), /duplicate tokens/);
   assert.deepEqual(parseApiPrincipals(null, token, 'local').get(token), { tenantId: 'local', role: 'operator' });
+});
+
+test('uses configured API principals instead of the legacy fallback token', async (t) => {
+  const principalToken = 'p'.repeat(64);
+  const { base } = await withApi(t, {
+    tenantId: 'local',
+    apiPrincipals: new Map([[principalToken, { tenantId: 'local', role: 'operator' }]]),
+  });
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer ${principalToken}` } })).status, 200);
+  assert.equal((await fetch(`${base}/health`, { headers: auth })).status, 401);
+});
+
+test('validates API principal maps and rejects shared service credentials', () => {
+  const options = {
+    token,
+    workerToken: 'b'.repeat(64),
+    store: { persist: async () => {} },
+    execute: async () => {},
+  };
+  assert.throws(() => createApi({
+    ...options,
+    tenantId: 'local',
+    apiPrincipals: new Map([['p'.repeat(64), { tenantId: 'other', role: 'admin' }]]),
+  }), /does not match the configured tenant/);
+  assert.throws(() => createApi({
+    ...options,
+    tenantId: 'local',
+    apiPrincipals: new Map([['b'.repeat(64), { tenantId: 'local', role: 'operator' }]]),
+  }), /must be distinct/);
+  assert.throws(() => createApi({
+    ...options,
+    tenantId: 'local',
+    apiPrincipals: new Map([['p'.repeat(64), { tenantId: 'local', role: 'owner' }]]),
+  }), /invalid/);
 });
 
 test('enforces write access for read-only principals', async (t) => {
@@ -55,22 +96,27 @@ test('enforces write access for read-only principals', async (t) => {
     tenantId: 'local',
     apiPrincipals: new Map([[principalToken, { tenantId: 'local', role: 'read-only' }]]),
   });
-  const response = await fetch(`${base}/runs`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ suite }),
-  });
-  assert.equal(response.status, 403);
-  assert.deepEqual(JSON.parse(await response.text()), { error: 'Forbidden' });
+  for (const path of ['/runs', '/runs/00000000-0000-4000-8000-000000000001/cancel', '/runs/00000000-0000-4000-8000-000000000001/status-report/retry']) {
+    const response = await fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+      ...(path === '/runs' ? { body: JSON.stringify({ suite }) } : {}),
+    });
+    assert.equal(response.status, 403, `${path} should require a write-capable role`);
+    assert.deepEqual(JSON.parse(await response.text()), { error: 'Forbidden' });
+  }
 });
 
-test('rejects a valid principal bound to another tenant', async (t) => {
+test('rejects a principal map bound to another tenant during API setup', () => {
   const principalToken = 'p'.repeat(64);
-  const { base } = await withApi(t, {
+  assert.throws(() => createApi({
+    token,
+    workerToken: 'b'.repeat(64),
     tenantId: 'acme',
     apiPrincipals: new Map([[principalToken, { tenantId: 'other', role: 'admin' }]]),
-  });
-  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer ${principalToken}` } })).status, 401);
+    store: { persist: async () => {} },
+    execute: async () => {},
+  }), /does not match the configured tenant/);
 });
 
 test('parses a worker fleet URL list and rejects unsafe entries', () => {
