@@ -11,6 +11,8 @@ cp .env.example .env
 # Replace both placeholders with distinct secrets:
 # API_TOKEN=$(openssl rand -hex 32)
 # WORKER_TOKEN=$(openssl rand -hex 32)
+# Optional Phase 1 principals for the configured TENANT_ID (JSON, keep secrets out of source control):
+# API_TOKENS='[{"token":"<64-hex-token>","tenantId":"local","role":"read-only"}]'
 npm ci
 npx playwright install chromium
 ```
