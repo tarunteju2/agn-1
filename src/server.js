@@ -120,7 +120,7 @@ export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv =
   return normalizedUrl ? postgres(normalizedUrl) : file();
 }
 
-export function createApi({ token, workerToken, store = null, stores = null, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, githubRepositories = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
+export function createApi({ token, workerToken, store = null, stores = null, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, githubRepositories = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, authRateLimit = 300, rateLimitMaxKeys = 10_000, now = Date.now }) {
   if (!token || token.length < 32 || token === 'replace-with-a-random-secret-token') throw new Error('API_TOKEN must be a random secret of at least 32 characters');
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
@@ -154,7 +154,7 @@ export function createApi({ token, workerToken, store = null, stores = null, exe
   if (onCreated !== null && typeof onCreated !== 'function') throw new Error('onCreated must be a function');
   if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 10) throw new Error('maxAttempts must be an integer from 1 to 10');
   if (!Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0) throw new Error('retryDelayMs must be a non-negative integer');
-  if (!Number.isSafeInteger(rateLimitWindowMs) || rateLimitWindowMs < 1 || !Number.isSafeInteger(runCreateRateLimit) || runCreateRateLimit < 1 || !Number.isSafeInteger(webhookRateLimit) || webhookRateLimit < 1 || !Number.isSafeInteger(rateLimitMaxKeys) || rateLimitMaxKeys < 1) throw new Error('Rate limit settings must be positive integers');
+  if (!Number.isSafeInteger(rateLimitWindowMs) || rateLimitWindowMs < 1 || !Number.isSafeInteger(runCreateRateLimit) || runCreateRateLimit < 1 || !Number.isSafeInteger(webhookRateLimit) || webhookRateLimit < 1 || !Number.isSafeInteger(authRateLimit) || authRateLimit < 1 || !Number.isSafeInteger(rateLimitMaxKeys) || rateLimitMaxKeys < 1) throw new Error('Rate limit settings must be positive integers');
   if (!Number.isSafeInteger(maxQueuedRuns) || maxQueuedRuns < 1) throw new Error('maxQueuedRuns must be a positive integer');
   if (typeof now !== 'function') throw new Error('now must be a function');
   parseWorkerUrls(process.env.WORKER_URLS, process.env.WORKER_URL);
@@ -439,6 +439,11 @@ export function createApi({ token, workerToken, store = null, stores = null, exe
       if (!principal) return respond(response, 401, { error: 'Unauthorized' });
       requestTenantId = principal.tenantId;
       requestStore = storeFor(requestTenantId);
+      const authExempt = request.method === 'GET' && (url.pathname === '/health' || url.pathname === '/runs' || RUN_PATH.test(url.pathname));
+      if (!authExempt) {
+        const authLimit = allowRateLimited('auth', request, authRateLimit);
+        if (!authLimit.allowed) return rateLimitResponse(response, authLimit.retryAfter);
+      }
       const canWrite = principal.role === 'operator' || principal.role === 'admin';
       const requiresWrite = request.method === 'POST' && (url.pathname === '/runs' || CANCEL_PATH.test(url.pathname) || STATUS_RETRY_PATH.test(url.pathname));
       if (requiresWrite && !canWrite) return respond(response, 403, { error: 'Forbidden' });
@@ -1037,6 +1042,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const leaseMs = envInteger('RUN_LEASE_MS', 120_000, 60_000, 3_600_000);
   const heartbeatMs = envInteger('RUN_HEARTBEAT_MS', Math.max(1_000, Math.floor(leaseMs / 4)), 1_000, 3_600_000);
   const runConcurrency = envInteger('RUN_CONCURRENCY', 1, 1, 64);
+  const rateLimitWindowMs = envInteger('RATE_LIMIT_WINDOW_MS', 60_000, 1_000, 3_600_000);
+  const runCreateRateLimit = envInteger('RUN_CREATE_RATE_LIMIT', 10, 1, 10_000);
+  const webhookRateLimit = envInteger('WEBHOOK_RATE_LIMIT', 60, 1, 60_000);
+  const authRateLimit = envInteger('AUTH_RATE_LIMIT', 300, 1, 600_000);
+  const rateLimitMaxKeys = envInteger('RATE_LIMIT_MAX_KEYS', 10_000, 1_000, 1_000_000);
   if (heartbeatMs >= leaseMs) throw new Error('RUN_HEARTBEAT_MS must be less than RUN_LEASE_MS');
   const workerUrls = parseWorkerUrls(process.env.WORKER_URLS, process.env.WORKER_URL);
   const workerPool = createWorkerPool(workerUrls, {
@@ -1161,6 +1171,11 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       maxAttempts,
       retryDelayMs,
       scheduleRuns: !durable,
+      rateLimitWindowMs,
+      runCreateRateLimit,
+      webhookRateLimit,
+      authRateLimit,
+      rateLimitMaxKeys,
       logger,
     });
   } catch (error) {

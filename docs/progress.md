@@ -21,6 +21,7 @@
 - Allowed starting with only the GitHub App credentials plus per-route installation IDs when no global installation applies, and made pending/final status reporting cover every routed tenant through its own resolved installation token.
 - Covered routing, route-level/global installation enforcement, default-tenant fallback, cross-tenant delivery handling, and constructor rejection of routes without a configured tenant store in webhook unit tests alongside configuration parse tests. Local validation: full unit suite 198 tests / 179 passed / 19 environment-dependent skips; the PostgreSQL integration file also ran against a disposable local PostgreSQL 17 cluster (5/5 passing), and `npm run ci:local` finished RESULT: PASS.
 - Merged PR #9 (`d07a04e`) after GitHub Actions run `46045905512` passed all eight jobs, with its unit job covering the new repository-tenant webhook routing suite.
+- Added `AUTH_RATE_LIMIT` for process-local fixed-window throttling of costly authenticated routes while preserving unauthenticated, static, health, and run polling behavior. Added configuration wiring, focused route-budget tests, Compose/.env documentation, and updated S9 documentation. Local validation: `npm test` passed 180 with 19 environment-dependent skips; `npm run ci:local` passed.
 
 ## Completed
 

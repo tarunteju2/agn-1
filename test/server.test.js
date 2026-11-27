@@ -761,8 +761,75 @@ test('rate limits signed GitHub webhook ingress before body processing', async (
   assert.equal(api.runs.size, 2);
 });
 
+test('rate limits costly authenticated routes while exempting unauthenticated, static, and polling paths', async (t) => {
+  let clock = 60_000;
+  const persisted = [];
+  const { base, api } = await withApi(t, {
+    store: { persist: async (run) => persisted.push(run.id) },
+    scheduleRuns: false,
+    authRateLimit: 3,
+    runCreateRateLimit: 100,
+    rateLimitWindowMs: 10_000,
+    now: () => clock,
+  });
+  const health = () => fetch(`${base}/health`, { headers: auth });
+  const list = () => fetch(`${base}/runs`, { headers: auth });
+
+  // Unauthenticated calls and the public landing shell do not consume the bucket.
+  assert.equal((await fetch(`${base}/runs`)).status, 401);
+  assert.equal((await fetch(`${base}/audit-events`)).status, 401);
+  assert.equal((await fetch(`${base}/`)).status, 200);
+
+  // Console-polling routes (health and run listing/lookup) stay outside the budget.
+  // Lookup exemption covers well-formed run ids; anything else stays throttled.
+  for (let index = 0; index < 5; index += 1) assert.equal((await health()).status, 200);
+  for (let index = 0; index < 5; index += 1) assert.equal((await list()).status, 200);
+  const unknownRunId = '00000000-0000-4000-8000-000000000000';
+  assert.equal((await fetch(`${base}/runs/${unknownRunId}`, { headers: auth })).status, 404);
+
+  // Costly authenticated reads share one bounded budget across methods and routes.
+  const metrics = () => fetch(`${base}/metrics`, { headers: auth });
+  assert.equal((await metrics()).status, 200);
+  assert.equal((await metrics()).status, 200);
+  assert.equal((await metrics()).status, 200);
+  const limited = await metrics();
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '10');
+  assert.equal(api.runs.size, 0);
+
+  // The same budget covers every remaining authenticated route across methods.
+  clock += 10_000;
+  const created = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(created.status, 202);
+  const { id } = await created.json();
+  assert.equal((await fetch(`${base}/audit-events`, { headers: auth })).status, 200);
+  assert.equal((await fetch(`${base}/github/status-reports/dead-letters`, { headers: auth })).status, 200);
+  const throttledRead = await fetch(`${base}/runs/${id}/artifacts/result.json`, { headers: auth });
+  assert.equal(throttledRead.status, 429);
+  assert.equal(throttledRead.headers.get('retry-after'), '10');
+  const throttledCancel = await fetch(`${base}/runs/${id}/cancel`, { method: 'POST', headers: auth });
+  assert.equal(throttledCancel.status, 429);
+
+  // Polling paths remain untouched even while the write budget is exhausted...
+  assert.equal((await health()).status, 200);
+  assert.equal((await list()).status, 200);
+
+  // ...and the budget resets deterministically when its window expires.
+  clock += 10_000;
+  assert.equal(persisted.length, 1);
+  assert.equal((await fetch(`${base}/runs/${id}/cancel`, { method: 'POST', headers: auth })).status, 202);
+});
+
 test('rejects invalid rate-limit configuration', () => {
-  assert.throws(() => createApi({ token, workerToken: 'b'.repeat(64), store: { persist: async () => {} }, execute() {}, runCreateRateLimit: 0 }), /Rate limit settings/);
+  const baseOptions = { token, workerToken: 'b'.repeat(64), store: { persist: async () => {} }, execute() {} };
+  assert.throws(() => createApi({ ...baseOptions, runCreateRateLimit: 0 }), /Rate limit settings/);
+  assert.throws(() => createApi({ ...baseOptions, webhookRateLimit: 0 }), /Rate limit settings/);
+  assert.throws(() => createApi({ ...baseOptions, authRateLimit: 0 }), /Rate limit settings/);
+  assert.throws(() => createApi({ ...baseOptions, authRateLimit: 1.5 }), /Rate limit settings/);
 });
 
 test('rejects oversized request body', async (t) => {
