@@ -5,7 +5,7 @@
 | # | Issue | Severity | Status |
 |---|---|---|---|
 | 1 | Live GitHub App installation unverified | High | Open |
-| 2 | No tenant identity (single `TENANT_ID`, shared bearer auth) | High | Open — Phase 1 boundary, do not start Phase 1 |
+| 2 | Storage remains deployment-scoped to one `TENANT_ID` | High | Open — Phase 1 foundation now has tenant-bound principals and roles; per-request multi-tenant storage context is not implemented |
 | 3 | Live third-party API key in `.vscode/mcp.json` (file now gitignored) | High | Open — **user action: rotate the key, move it to an environment variable** |
 | 4 | No CSRF protection on console actions | High | Open — mitigated by bearer header auth (no cookies) |
 | 5 | No HTTPS/mTLS shipped; HSTS only when `TRUST_TLS_PROXY=1` or https `PUBLIC_BASE_URL` | High | Open — TLS termination is deployment work |
