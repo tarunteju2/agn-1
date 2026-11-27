@@ -151,13 +151,13 @@ jobs:
           trap cleanup EXIT
           cat > .env <<'EOF'
           API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          API_TOKENS=[{"token":"ci-operator-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tenantId":"local","role":"operator"}]
           WORKER_TOKEN=ci-worker-token-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
           POSTGRES_PASSWORD=ci-postgres-password
           APP_DATABASE_PASSWORD=ci-app-database-password-aaaaaaaaaaaaaaaa
           EOF
-          API_TOKEN=ci-api-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-          export API_TOKEN
-          auth_header="Authorization: Bearer ${API_TOKEN}"
+          api_token=ci-operator-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          auth_header="Authorization: Bearer ${api_token}"
           docker compose --project-name "$project" --env-file .env up --detach --build
           for _ in $(seq 1 90); do
             if curl --fail --silent --show-error \

@@ -49,6 +49,7 @@ const STATIC_HEADERS = {
   ...HSTS_HEADERS,
 };
 const ECHOED_ERROR_STATUSES = new Set([400, 404, 409, 413, 429, 503]);
+const API_ROLES = new Set(['read-only', 'operator', 'admin']);
 
 function normalizeDatabaseUrl(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -63,10 +64,11 @@ export function parseApiPrincipals(raw, fallbackToken, fallbackTenant = 'local')
   if (raw !== undefined && raw !== null && raw !== '') {
     let entries;
     try { entries = JSON.parse(raw); } catch { throw new Error('API_TOKENS must be valid JSON'); }
-    if (!Array.isArray(entries)) throw new Error('API_TOKENS must be a JSON array');
+    if (!Array.isArray(entries) || entries.length === 0) throw new Error('API_TOKENS must be a non-empty JSON array');
     for (const entry of entries) {
       if (!entry || typeof entry !== 'object' || typeof entry.token !== 'string' || typeof entry.tenantId !== 'string' || typeof entry.role !== 'string') throw new Error('API_TOKENS entries require token, tenantId, and role');
-      if (entry.token.length < 32 || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(entry.tenantId) || !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(entry.role)) throw new Error('API_TOKENS entry is invalid');
+      if (entry.token.length < 32 || !/^[^\s]{32,}$/.test(entry.token) || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(entry.tenantId) || !API_ROLES.has(entry.role)) throw new Error('API_TOKENS entry is invalid');
+      if (entry.tenantId !== fallbackTenant) throw new Error('API_TOKENS tenantId must match TENANT_ID; one tenant context per API process is supported');
       if (principals.has(entry.token)) throw new Error('API_TOKENS contains duplicate tokens');
       principals.set(entry.token, { tenantId: entry.tenantId, role: entry.role });
     }
@@ -95,8 +97,12 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
   if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(tenantId)) throw new Error('tenantId is invalid');
-  const principals = apiPrincipals instanceof Map ? apiPrincipals : parseApiPrincipals(null, token, tenantId);
+  const principals = new Map(apiPrincipals instanceof Map ? apiPrincipals : parseApiPrincipals(null, token, tenantId));
   if (principals.size === 0) throw new Error('At least one API principal is required');
+  for (const [principalToken, principal] of principals) {
+    if (typeof principalToken !== 'string' || principalToken.length < 32 || /\s/.test(principalToken) || !principal || typeof principal !== 'object' || principal.tenantId !== tenantId || !API_ROLES.has(principal.role)) throw new Error('API principal is invalid or does not match the configured tenant');
+    if (principalToken === workerToken || (githubWebhookSecret && principalToken === githubWebhookSecret)) throw new Error('API principal secrets must be distinct from worker and webhook secrets');
+  }
   if (githubWebhookSecret && (githubWebhookSecret.length < 32 || [token, workerToken].includes(githubWebhookSecret))) throw new Error('GITHUB_WEBHOOK_SECRET must be a distinct random secret of at least 32 characters');
   if (githubInstallationId !== null && (!Number.isSafeInteger(githubInstallationId) || githubInstallationId < 1)) throw new Error('GitHub installation ID must be a positive integer');
   assertProductionDatabaseUrl(normalizeDatabaseUrl(process.env.DATABASE_URL));
@@ -914,11 +920,12 @@ function envInteger(name, fallback, minimum, maximum) {
 }
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
-  const token = process.env.API_TOKEN;
+  const configuredToken = process.env.API_TOKEN;
   const tenantId = process.env.TENANT_ID?.trim() || 'local';
-  const apiPrincipals = parseApiPrincipals(process.env.API_TOKENS, token, tenantId);
+  const apiPrincipals = parseApiPrincipals(process.env.API_TOKENS, configuredToken, tenantId);
+  const token = apiPrincipals.keys().next().value;
   const workerToken = process.env.WORKER_TOKEN;
-  const secretValues = [token, workerToken, process.env.GITHUB_WEBHOOK_SECRET, process.env.APP_DATABASE_PASSWORD, process.env.POSTGRES_PASSWORD];
+  const secretValues = [token, workerToken, process.env.GITHUB_WEBHOOK_SECRET, process.env.APP_DATABASE_PASSWORD, process.env.POSTGRES_PASSWORD, ...apiPrincipals.keys()];
   for (const key of ['DATABASE_URL', 'ADMIN_DATABASE_URL', 'BACKUP_DATABASE_URL', 'RESTORE_DATABASE_URL']) {
     const raw = process.env[key];
     if (!raw) continue;
