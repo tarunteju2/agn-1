@@ -360,6 +360,9 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
       const suppliedToken = typeof authorization === 'string' && /^Bearer [^ ]+$/i.test(authorization) ? authorization.slice(7) : null;
       const principal = suppliedToken ? principals.get(suppliedToken) : null;
       if (!principal || principal.tenantId !== tenantId) return respond(response, 401, { error: 'Unauthorized' });
+      const canWrite = principal.role === 'operator' || principal.role === 'admin';
+      const requiresWrite = request.method === 'POST' && (url.pathname === '/runs' || CANCEL_PATH.test(url.pathname) || STATUS_RETRY_PATH.test(url.pathname));
+      if (requiresWrite && !canWrite) return respond(response, 403, { error: 'Forbidden' });
       if (request.method === 'GET' && url.pathname === '/health') {
         if (typeof store.ping === 'function') {
           try { await store.ping(); }

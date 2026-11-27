@@ -49,6 +49,21 @@ test('parses tenant-bound API principals and preserves the local fallback', () =
   assert.deepEqual(parseApiPrincipals(null, token, 'local').get(token), { tenantId: 'local', role: 'operator' });
 });
 
+test('enforces write access for read-only principals', async (t) => {
+  const principalToken = 'r'.repeat(64);
+  const { base } = await withApi(t, {
+    tenantId: 'local',
+    apiPrincipals: new Map([[principalToken, { tenantId: 'local', role: 'read-only' }]]),
+  });
+  const response = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(response.status, 403);
+  assert.deepEqual(JSON.parse(await response.text()), { error: 'Forbidden' });
+});
+
 test('rejects a valid principal bound to another tenant', async (t) => {
   const principalToken = 'p'.repeat(64);
   const { base } = await withApi(t, {
