@@ -2,8 +2,13 @@
 
 ## Current Session
 
-**Date:** 2026-11-17
-**Status:** Full 148-test matrix passed with PostgreSQL, Temporal, and Chromium. Docker Desktop later became unavailable; final CI rerun blocked by filesystem resource-deadlock errors. Dependency audit flags Tailwind 3 transitive Picomatch advisory; scoped audit exception added, uncommitted.
+**Date:** 2026-11-27
+**Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check.
+
+### 2026-11-27
+- Fixed the Compose runtime smoke failure caused by migration scripts missing from the API image.
+- Fixed the image-scan runner's disk exhaustion by reclaiming Docker space before building scan images.
+- Merged PR #1 into `phase-0-baseline`; GitHub Actions run `45937400583` passed all eight jobs.
 
 ## Completed
 
