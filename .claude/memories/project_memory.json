@@ -1,0 +1,62 @@
+{
+  "memories": [],
+  "manual_memories": [],
+  "realtime_memories": [
+    {
+      "type": "message",
+      "content": "could you check current progress of the project",
+      "added_at": "2026-11-25T22:42:31.390977",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "&#x20;so you are orchestrater/highest level knowledgeable backend engineer with all the skills , get any needded\\ &#x20; skills from any source or allowed to create skill , utilize cheaper subagent li",
+      "added_at": "2026-11-25T22:46:48.527080",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "Act as backend lead sidecar. Inspect current Agnos checkout and docs, focusing only backend gaps after Phase 0. Identify one highest-value, minimally scoped backend improvement that is safe to impleme",
+      "added_at": "2026-11-25T22:48:32.345084",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "Baseline npm test exposed cancelled test/dispatcher-fencing.test.js: heartbeat interval is unref'ed, event loop exits while execute waits. Please prioritize diagnosing this concrete backend test/runti",
+      "added_at": "2026-11-25T22:55:30.961378",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "Stop broad audit. Report current findings immediately; if no patch yet, state that clearly.",
+      "added_at": "2026-11-25T22:58:43.231558",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "continue working",
+      "added_at": "2026-11-25T23:50:18.579077",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "Continue backend work. Perform a focused read-only audit of PostgreSQL durable execution and API boundary for one concrete correctness/security gap not already fixed in src/dispatcher.js. Inspect src/",
+      "added_at": "2026-11-25T23:52:40.535568",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "Please stop and report current audit findings now. Implement only if already identified a small high-confidence fix.",
+      "added_at": "2026-11-25T23:57:13.141158",
+      "source": "realtime_capture"
+    },
+    {
+      "type": "message",
+      "content": "continue",
+      "added_at": "2026-11-26T15:28:26.995824",
+      "source": "realtime_capture"
+    }
+  ],
+  "created_at": "2026-11-25T22:42:31.386039",
+  "updated_at": "2026-11-26T15:28:26.995873"
+}
