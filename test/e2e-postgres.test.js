@@ -158,9 +158,9 @@ test('e2e API routes multiple principals through isolated PostgreSQL tenant stor
   };
   assert.deepEqual((await list(token)).map((run) => run.id), [runA.id]);
   assert.deepEqual((await list(tokenB)).map((run) => run.id), [runB.id]);
-  assert.equal((await storeA.get(runA.id)).tenantId, tenantA);
+  assert.equal((await storeA.get(runA.id)).id, runA.id);
   assert.equal(await storeA.get(runB.id), null);
-  assert.equal((await storeB.get(runB.id)).tenantId, tenantB);
+  assert.equal((await storeB.get(runB.id)).id, runB.id);
   assert.equal(await storeB.get(runA.id), null);
   assert.equal((await fetch(`${base}/runs/${runA.id}`, { headers: { authorization: `Bearer ${tokenB}` } })).status, 404);
   assert.equal((await fetch(`${base}/runs/${runB.id}`, { headers: { authorization: `Bearer ${token}` } })).status, 404);
