@@ -76,6 +76,35 @@ export function parseApiPrincipals(raw, fallbackToken, fallbackTenant = 'local')
   return principals;
 }
 
+export function parseGithubTenants(raw) {
+  if (raw === undefined || raw === null || raw === '') return null;
+  let entries;
+  try { entries = JSON.parse(raw); } catch { throw new Error('GITHUB_TENANTS must be valid JSON'); }
+  if (!Array.isArray(entries) || entries.length === 0) throw new Error('GITHUB_TENANTS must be a non-empty JSON array');
+  const routes = new Map();
+  const tenants = new Set();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error('GITHUB_TENANTS entries require tenantId and repositories arrays');
+    if (typeof entry.tenantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(entry.tenantId)) throw new Error('GITHUB_TENANTS entry tenantId is invalid');
+    if (!Array.isArray(entry.repositories) || entry.repositories.length === 0) throw new Error('GITHUB_TENANTS entry requires a non-empty repositories array');
+    if (entry.installationId != null && (!Number.isSafeInteger(entry.installationId) || entry.installationId < 1)) throw new Error('GITHUB_TENANTS installationId must be a positive integer');
+    for (const repository of entry.repositories) {
+      if (!validGithubRepository(repository)) throw new Error('GITHUB_TENANTS repository name is invalid');
+    }
+    if (tenants.has(entry.tenantId)) throw new Error('GITHUB_TENANTS contains duplicate tenant entries');
+    tenants.add(entry.tenantId);
+    for (const repository of entry.repositories) {
+      if (routes.has(repository)) throw new Error('GITHUB_TENANTS contains duplicate repositories');
+      routes.set(repository, { tenantId: entry.tenantId, ...(entry.installationId == null ? {} : { installationId: entry.installationId }) });
+    }
+  }
+  return routes;
+}
+
+function validGithubRepository(repository) {
+  return /^[\w.-]+\/[\w.-]+$/.test(repository) && repository.split('/').every((part) => part !== '.' && part !== '..');
+}
+
 export function rateLimitKey(request, trustProxy = process.env.TRUST_PROXY === '1') {
   const remote = request.socket?.remoteAddress || 'unknown';
   if (!trustProxy) return remote;
@@ -91,7 +120,7 @@ export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv =
   return normalizedUrl ? postgres(normalizedUrl) : file();
 }
 
-export function createApi({ token, workerToken, store = null, stores = null, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
+export function createApi({ token, workerToken, store = null, stores = null, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, githubRepositories = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
   if (!token || token.length < 32 || token === 'replace-with-a-random-secret-token') throw new Error('API_TOKEN must be a random secret of at least 32 characters');
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
@@ -109,6 +138,15 @@ export function createApi({ token, workerToken, store = null, stores = null, exe
   }
   if (githubWebhookSecret && (githubWebhookSecret.length < 32 || [token, workerToken].includes(githubWebhookSecret))) throw new Error('GITHUB_WEBHOOK_SECRET must be a distinct random secret of at least 32 characters');
   if (githubInstallationId !== null && (!Number.isSafeInteger(githubInstallationId) || githubInstallationId < 1)) throw new Error('GitHub installation ID must be a positive integer');
+  if (githubRepositories !== null && !(githubRepositories instanceof Map)) throw new Error('GitHub repositories must be a repository-to-tenant map');
+  if (githubRepositories instanceof Map && githubRepositories.size > 0) {
+    for (const [repository, route] of githubRepositories) {
+      if (typeof repository !== 'string' || !validGithubRepository(repository)) throw new Error('GitHub repository mapping is invalid');
+      if (!route || typeof route !== 'object' || typeof route.tenantId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(route.tenantId)) throw new Error(`GitHub repository ${repository} route is invalid`);
+      if (route.installationId != null && (!Number.isSafeInteger(route.installationId) || route.installationId < 1)) throw new Error(`GitHub repository ${repository} installation ID must be a positive integer`);
+      if (!storeFor(route.tenantId)) throw new Error(`GitHub repository ${repository} routes to tenant ${route.tenantId}, which has no configured store`);
+    }
+  }
   assertProductionDatabaseUrl(normalizeDatabaseUrl(process.env.DATABASE_URL));
   if (typeof execute !== 'function') throw new Error('Run executor is required');
   if (cancelExecution !== null && typeof cancelExecution !== 'function') throw new Error('cancelExecution must be a function');
@@ -346,12 +384,18 @@ export function createApi({ token, workerToken, store = null, stores = null, exe
         catch { return respond(response, 400, { error: 'Invalid JSON' }); }
         if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return respond(response, 400, { error: 'Expected JSON object' });
         const installationId = Number.isSafeInteger(payload.installation?.id) && payload.installation.id > 0 ? payload.installation.id : undefined;
-        if (githubInstallationId !== null && installationId !== githubInstallationId) return respond(response, 403, { error: 'Forbidden' });
         if (!['opened', 'reopened', 'synchronize'].includes(payload.action)) return respond(response, 202, { status: 'ignored' });
         const repository = payload.repository?.full_name;
         const pullNumber = payload.pull_request?.number;
         const headSha = payload.pull_request?.head?.sha;
-        if (typeof repository !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(repository) || repository.split('/').some((part) => part === '.' || part === '..') || !Number.isSafeInteger(pullNumber) || pullNumber < 1 || typeof headSha !== 'string' || !/^[0-9a-f]{40}$/i.test(headSha)) return respond(response, 400, { error: 'Invalid pull request payload' });
+        if (typeof repository !== 'string' || !validGithubRepository(repository) || !Number.isSafeInteger(pullNumber) || pullNumber < 1 || typeof headSha !== 'string' || !/^[0-9a-f]{40}$/i.test(headSha)) return respond(response, 400, { error: 'Invalid pull request payload' });
+        const githubRoute = githubRepositories instanceof Map ? githubRepositories.get(repository) ?? null : null;
+        const expectedInstallationId = githubRoute?.installationId ?? githubInstallationId;
+        if (expectedInstallationId != null && installationId !== expectedInstallationId) return respond(response, 403, { error: 'Forbidden' });
+        if (githubRoute) {
+          requestTenantId = githubRoute.tenantId;
+          requestStore = storeFor(requestTenantId);
+        }
         const existing = await findByDelivery(delivery, requestTenantId);
         if (existing) return respond(response, 202, publicRun(existing));
         if (pendingDeliveries.has(delivery)) return respond(response, 202, { status: 'accepted' });
@@ -910,15 +954,21 @@ export async function executeOnWorker(run, workerToken, signal = null, workerUrl
   }
 }
 
-async function createGitHubReporter() {
+async function createGitHubReporter(githubRepositories = null) {
   const appId = process.env.GITHUB_APP_ID?.trim();
   const privateKeyFile = process.env.GITHUB_APP_PRIVATE_KEY_FILE?.trim();
   const installationValue = process.env.GITHUB_INSTALLATION_ID?.trim();
   const configured = [appId, privateKeyFile, installationValue].filter(Boolean);
+  const routeInstallationIds = githubRepositories
+    ? [...githubRepositories.values()].map((route) => route.installationId).filter((id) => Number.isSafeInteger(id) && id > 0)
+    : [];
   if (!configured.length) return null;
-  if (configured.length !== 3) throw new Error('GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY_FILE, and GITHUB_INSTALLATION_ID must be set together');
-  const installationId = Number(installationValue);
-  if (!Number.isSafeInteger(installationId) || installationId < 1) throw new Error('GITHUB_INSTALLATION_ID must be a positive integer');
+  if (configured.length !== 3 && !(configured.length === 2 && !installationValue && routeInstallationIds.length > 0)) throw new Error('GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY_FILE, and GITHUB_INSTALLATION_ID must be set together');
+  let installationId = null;
+  if (installationValue) {
+    installationId = Number(installationValue);
+    if (!Number.isSafeInteger(installationId) || installationId < 1) throw new Error('GITHUB_INSTALLATION_ID must be a positive integer');
+  }
   const privateKey = await readFile(resolve(privateKeyFile), 'utf8');
   const app = createGitHubApp({ appId, privateKey });
   const publicBaseUrl = process.env.PUBLIC_BASE_URL?.trim();
@@ -958,6 +1008,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const configuredToken = process.env.API_TOKEN;
   const tenantId = process.env.TENANT_ID?.trim() || 'local';
   const apiPrincipals = parseApiPrincipals(process.env.API_TOKENS, configuredToken, tenantId);
+  const githubRepositories = parseGithubTenants(process.env.GITHUB_TENANTS);
   const token = apiPrincipals.keys().next().value;
   const workerToken = process.env.WORKER_TOKEN;
   const secretValues = [token, workerToken, process.env.GITHUB_WEBHOOK_SECRET, process.env.APP_DATABASE_PASSWORD, process.env.POSTGRES_PASSWORD, ...apiPrincipals.keys()];
@@ -992,7 +1043,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     token: workerToken,
     refreshMs: envInteger('WORKER_HEALTH_MS', 10_000, 1_000, 3_600_000),
   });
-  const tenantIds = [...new Set([tenantId, ...[...apiPrincipals.values()].map((principal) => principal.tenantId)])];
+  const tenantIds = [...new Set([tenantId, ...[...apiPrincipals.values()].map((principal) => principal.tenantId), ...(githubRepositories ? [...githubRepositories.values()].map((route) => route.tenantId) : [])])];
   if (orchestratorMode === 'temporal' && tenantIds.length > 1) throw new Error('RUN_ORCHESTRATOR=temporal currently supports one tenant per API process');
   const stateFile = resolve(process.env.STATE_FILE || './data/runs.jsonl');
   const stores = new Map();
@@ -1029,7 +1080,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   let github;
   let githubReconcileMs = null;
   try {
-    github = await createGitHubReporter();
+    github = await createGitHubReporter(githubRepositories);
     if (github) githubReconcileMs = envInteger('GITHUB_RECONCILE_MS', 300_000, 60_000, 3_600_000);
   } catch (error) {
     await closeStores();
@@ -1056,12 +1107,12 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     if (orchestrator) void orchestrator.cancelRun(runId);
   };
   const notifyQueued = async (run) => {
-    if (!github || run.trigger !== 'github' || (run.tenantId || tenantId) !== tenantId) return;
+    if (!github || run.trigger !== 'github') return;
     await github.pending(run).catch((error) => logger.error('GitHub pending status failed', { error }));
   };
   const notifyFinished = async (run) => {
-    if (!github || run.trigger !== 'github' || (run.tenantId || tenantId) !== tenantId) return;
-    const scopedStore = stores.get(tenantId);
+    if (!github || run.trigger !== 'github') return;
+    const scopedStore = stores.get(run.tenantId || tenantId);
     try {
       await github.report(run);
       try { await scopedStore.markStatusReported?.(run.id); }
@@ -1101,6 +1152,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       tenantId,
       stores,
       githubInstallationId: github?.installationId ?? null,
+      githubRepositories,
       execute: executeRun,
       cancelExecution,
       onQueued: notifyQueued,
@@ -1198,8 +1250,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     const reconcile = () => {
       if (reconciling) return;
       reconciling = true;
-      void reconcileStatusReports({ store, report: (run) => github.report(run), logger })
-        .then((count) => { if (count) logger.info('Reconciled GitHub status reports', { reports: count }); })
+      void Promise.all([...stores.values()].map((scopedStore) => reconcileStatusReports({ store: scopedStore, report: (run) => github.report(run), logger })))
+        .then((counts) => { const count = counts.reduce((total, current) => total + current, 0); if (count) logger.info('Reconciled GitHub status reports', { reports: count }); })
         .catch((error) => logger.error('GitHub status reconciliation failed', { error }))
         .finally(() => { reconciling = false; });
     };
