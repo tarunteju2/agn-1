@@ -17,6 +17,7 @@ RUN npm ci --omit=dev && chown -R node:node /app
 RUN mkdir -p /state /artifacts && chown -R 1001:1001 /state /artifacts
 COPY --chown=node:node src ./src
 COPY --chown=node:node db ./db
+COPY --chown=node:node scripts/init-db.js scripts/create-app-role.js ./scripts/
 COPY --from=build --chown=node:node /app/public ./public
 RUN chmod -R a+rX /app
 USER 1001:1001
