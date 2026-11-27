@@ -3,7 +3,7 @@
 ## Current Session
 
 **Date:** 2026-11-27
-**Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check. Phase 1 per-tenant API store routing was merged in PR #7; local CI and all eight GitHub CI jobs passed, including PostgreSQL multi-tenant end-to-end coverage.
+**Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check. Phase 1 per-tenant API store routing was merged in PR #7; local CI and all eight GitHub CI jobs passed, including PostgreSQL multi-tenant end-to-end coverage. Phase 1 work then continued on GitHub ingestion tenancy: branch `phase1-github-tenants` adds `GITHUB_TENANTS` repository-to-tenant mapping with per-route or global installation binding and default-tenant fallback; local validation passes and nothing is committed yet.
 
 ### 2026-11-27
 - Fixed the Compose runtime smoke failure caused by migration scripts missing from the API image.
@@ -17,6 +17,9 @@
 - Added two-tenant API isolation tests for creation, listing, single-run lookup, and cancellation, plus PostgreSQL multi-tenant end-to-end coverage. Added a shared dispatcher gate to keep `RUN_CONCURRENCY` process-wide; GitHub webhooks remain on the default tenant and Temporal remains single-tenant.
 - `npm run ci:local` passed, including typecheck, frontend build, 12 console browser tests, syntax checks, dependency audit, unit tests (175 passed), and Compose validation. PostgreSQL and standalone worker-browser tests were skipped locally because their environment variables were not configured.
 - Merged PR #7 after GitHub Actions run `46021659324` passed all eight jobs; its PostgreSQL job executed the new multi-tenant API integration test successfully.
+- Added `GITHUB_TENANTS` as static JSON configuration mapping repositories to tenants with an optional per-route installation ID. Pull-request webhooks now route each repository through its mapped tenant store instead of always using the default tenant; a route's installation ID is enforced for its repositories and falls back to the global `GITHUB_INSTALLATION_ID`, while unmapped repositories keep using the default tenant. Delivery deduplication stays tenant-scoped so one replayed delivery can still create runs for different tenants.
+- Allowed starting with only the GitHub App credentials plus per-route installation IDs when no global installation applies, and made pending/final status reporting cover every routed tenant through its own resolved installation token.
+- Covered routing, route-level/global installation enforcement, default-tenant fallback, cross-tenant delivery handling, and constructor rejection of routes without a configured tenant store in webhook unit tests alongside configuration parse tests. Local validation: full unit suite 198 tests / 179 passed / 19 environment-dependent skips; the PostgreSQL integration file also ran against a disposable local PostgreSQL 17 cluster (5/5 passing), and `npm run ci:local` finished RESULT: PASS.
 
 ## Completed
 

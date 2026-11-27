@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApi, createConfiguredStore, executeOnWorker, parseApiPrincipals, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
+import { createApi, createConfiguredStore, executeOnWorker, parseApiPrincipals, parseGithubTenants, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
 import { RetryableError } from '../src/dispatcher.js';
 
 const token = 'a'.repeat(64);
@@ -54,6 +54,63 @@ test('parses tenant-bound API principals and preserves the local fallback', () =
     { token: 't'.repeat(32), tenantId: 'local', role: 'read-only' },
   ]), null), /duplicate tokens/);
   assert.deepEqual(parseApiPrincipals(null, token, 'local').get(token), { tenantId: 'local', role: 'operator' });
+});
+
+test('parses GitHub tenant repository mappings and rejects invalid configuration', () => {
+  assert.equal(parseGithubTenants(undefined), null);
+  assert.equal(parseGithubTenants(''), null);
+  const parsed = parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: ['acme/app', 'acme/web'], installationId: 77 },
+    { tenantId: 'beta', repositories: ['beta/site'] },
+  ]));
+  assert.equal(parsed.size, 3);
+  assert.deepEqual(parsed.get('acme/app'), { tenantId: 'acme', installationId: 77 });
+  assert.deepEqual(parsed.get('acme/web'), { tenantId: 'acme', installationId: 77 });
+  assert.deepEqual(parsed.get('beta/site'), { tenantId: 'beta' });
+  assert.throws(() => parseGithubTenants('{'), /valid JSON/);
+  assert.throws(() => parseGithubTenants('[]'), /non-empty/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'acme' }])), /non-empty repositories/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'acme', repositories: [] }])), /non-empty repositories/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'a cme', repositories: ['acme/app'] }])), /tenantId is invalid/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'acme', repositories: ['acme/a b'] }])), /repository name is invalid/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'acme', repositories: ['../app'] }])), /repository name is invalid/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([{ tenantId: 'acme', repositories: ['acme/app'], installationId: 0 }])), /installationId must be a positive integer/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: ['acme/app'] },
+    { tenantId: 'acme', repositories: ['acme/web'] },
+  ])), /duplicate tenant entries/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: ['acme/app', 'acme/app'] },
+  ])), /duplicate repositories/);
+});
+
+test('rejects GitHub repository routes without a configured tenant store', () => {
+  const baseOptions = {
+    token,
+    workerToken: 'b'.repeat(64),
+    execute: async () => {},
+    logger: { error() {} },
+  };
+  assert.throws(() => createApi({
+    ...baseOptions,
+    stores: new Map([['local', { persist: async () => {} }]]),
+    githubRepositories: new Map([['acme/app', { tenantId: 'acme' }]]),
+  }), /GitHub repository acme\/app routes to tenant acme, which has no configured store/);
+  assert.throws(() => createApi({
+    ...baseOptions,
+    stores: new Map([['local', { persist: async () => {} }]]),
+    githubRepositories: new Map([['../escape', { tenantId: 'local' }]]),
+  }), /GitHub repository mapping is invalid/);
+  assert.throws(() => createApi({
+    ...baseOptions,
+    stores: new Map([['local', { persist: async () => {} }]]),
+    githubRepositories: new Map([['acme/app', { tenantId: 'local', installationId: 0 }]]),
+  }), /installation ID must be a positive integer/);
+  createApi({
+    ...baseOptions,
+    stores: new Map([['local', { persist: async () => {} }]]),
+    githubRepositories: parseGithubTenants(JSON.stringify([{ tenantId: 'local', repositories: ['acme/app'], installationId: 77 }])),
+  });
 });
 
 test('uses configured API principals instead of the legacy fallback token', async (t) => {
@@ -1185,6 +1242,120 @@ test('binds webhook runs to the configured GitHub installation', async (t) => {
   assert.equal(accepted.status, 202);
   const run = await accepted.json();
   assert.equal(api.runs.get(run.id).installationId, 77);
+});
+
+test('routes webhook pull requests through mapped tenant repositories', async (t) => {
+  const persisted = new Map([['local', []], ['acme', []], ['beta', []]]);
+  const stores = new Map([...persisted].map(([tenant]) => [tenant, {
+    persist: async (run) => persisted.get(tenant).push(structuredClone(run)),
+  }]));
+  const { base, api } = await withApi(t, {
+    tenantId: 'local',
+    stores,
+    githubWebhookSecret: webhookSecret,
+    githubRepositories: parseGithubTenants(JSON.stringify([
+      { tenantId: 'acme', repositories: ['acme/app'], installationId: 77 },
+      { tenantId: 'beta', repositories: ['beta/site'] },
+    ])),
+    scheduleRuns: false,
+  });
+  const deliver = async ({ repository, installationId, delivery }) => {
+    const body = JSON.stringify({
+      action: 'opened',
+      repository: { full_name: repository },
+      ...(installationId === undefined ? {} : { installation: { id: installationId } }),
+      pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+    });
+    return postWebhook(base, { delivery, body });
+  };
+  const acmeResponse = await deliver({ repository: 'acme/app', installationId: 77, delivery: 'delivery-acme-route' });
+  assert.equal(acmeResponse.status, 202);
+  const acmeRun = await acmeResponse.json();
+  const betaResponse = await deliver({ repository: 'beta/site', delivery: 'delivery-beta-route' });
+  assert.equal(betaResponse.status, 202);
+  const betaRun = await betaResponse.json();
+  const localResponse = await deliver({ repository: 'other/system', delivery: 'delivery-local-route' });
+  assert.equal(localResponse.status, 202);
+  const localRun = await localResponse.json();
+
+  const routeEntry = ({ tenantId, trigger, repository, installationId }) => ({ tenantId, trigger, repository, ...(installationId === undefined ? {} : { installationId }) });
+  assert.equal(api.runs.size, 3);
+  assert.deepEqual(
+    persisted.get('acme').map(routeEntry),
+    [{ tenantId: 'acme', trigger: 'github', repository: 'acme/app', installationId: 77 }],
+  );
+  assert.deepEqual(
+    persisted.get('beta').map(routeEntry),
+    [{ tenantId: 'beta', trigger: 'github', repository: 'beta/site' }],
+  );
+  assert.deepEqual(
+    persisted.get('local').map(routeEntry),
+    [{ tenantId: 'local', trigger: 'github', repository: 'other/system' }],
+  );
+
+  const wrongInstallation = await deliver({ repository: 'acme/app', installationId: 88, delivery: 'delivery-acme-wrong-installation' });
+  assert.equal(wrongInstallation.status, 403);
+  const missingInstallation = await deliver({ repository: 'acme/app', delivery: 'delivery-acme-missing-installation' });
+  assert.equal(missingInstallation.status, 403);
+  assert.equal(api.runs.size, 3);
+  assert.equal(persisted.get('acme').length, 1);
+
+  const acmeReplay = await deliver({ repository: 'acme/app', installationId: 77, delivery: 'delivery-acme-route' });
+  assert.equal(acmeReplay.status, 202);
+  assert.equal((await acmeReplay.json()).id, acmeRun.id);
+  const sharedAcrossTenants = await deliver({ repository: 'beta/site', delivery: 'delivery-acme-route' });
+  assert.equal(sharedAcrossTenants.status, 202);
+  assert.notEqual((await sharedAcrossTenants.json()).id, acmeRun.id);
+  assert.equal(persisted.get('acme').length, 1);
+  assert.equal(persisted.get('beta').length, 2);
+
+  const unmappedWrongInstallation = await deliver({ repository: 'unmapped/system', installationId: 99, delivery: 'delivery-unmapped-wrong-installation' });
+  assert.equal(unmappedWrongInstallation.status, 202);
+  assert.notEqual((await unmappedWrongInstallation.json()).id, localRun.id);
+  assert.deepEqual(
+    persisted.get('local').map(({ tenantId, trigger, repository }) => ({ tenantId, trigger, repository })),
+    [{ tenantId: 'local', trigger: 'github', repository: 'other/system' }, { tenantId: 'local', trigger: 'github', repository: 'unmapped/system' }],
+  );
+});
+
+test('enforces the global GitHub installation for routes without a route-level ID', async (t) => {
+  const persisted = new Map([['local', []], ['acme', []]]);
+  const stores = new Map([...persisted].map(([tenant]) => [tenant, {
+    persist: async (run) => persisted.get(tenant).push(structuredClone(run)),
+  }]));
+  const { base } = await withApi(t, {
+    tenantId: 'local',
+    stores,
+    githubWebhookSecret: webhookSecret,
+    githubInstallationId: 77,
+    githubRepositories: parseGithubTenants(JSON.stringify([{ tenantId: 'acme', repositories: ['acme/app'] }])),
+    scheduleRuns: false,
+  });
+  const post = async ({ payload, delivery }) => postWebhook(base, {
+    delivery,
+    body: JSON.stringify({
+      action: 'opened',
+      pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+      ...payload,
+    }),
+  });
+  const rejected = await post({
+    payload: { repository: { full_name: 'acme/app' }, installation: { id: 88 } },
+    delivery: 'delivery-acme-global-rejected',
+  });
+  assert.equal(rejected.status, 403);
+  const accepted = await post({
+    payload: { repository: { full_name: 'acme/app' }, installation: { id: 77 } },
+    delivery: 'delivery-acme-global-accepted',
+  });
+  assert.equal(accepted.status, 202);
+  await accepted.json();
+  const routeEntry = ({ tenantId, trigger, repository, installationId }) => ({ tenantId, trigger, repository, ...(installationId === undefined ? {} : { installationId }) });
+  assert.deepEqual(
+    persisted.get('acme').map(routeEntry),
+    [{ tenantId: 'acme', trigger: 'github', repository: 'acme/app', installationId: 77 }],
+  );
+  assert.deepEqual([...persisted.values()].map((entries) => entries.length), [0, 1]);
 });
 
 test('deduplicates concurrent webhook deliveries', async (t) => {
