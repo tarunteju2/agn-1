@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createApi, createConfiguredStore, executeOnWorker, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
+import { createApi, createConfiguredStore, executeOnWorker, parseApiPrincipals, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
 import { RetryableError } from '../src/dispatcher.js';
 
 const token = 'a'.repeat(64);
@@ -40,6 +40,23 @@ async function waitFor(check, timeout = 500) {
   }
   throw new Error('Timed out waiting for API state');
 }
+
+test('parses tenant-bound API principals and preserves the local fallback', () => {
+  const parsed = parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'acme', role: 'admin' }]), null);
+  assert.deepEqual(parsed.get('t'.repeat(32)), { tenantId: 'acme', role: 'admin' });
+  assert.throws(() => parseApiPrincipals('{', null), /valid JSON/);
+  assert.throws(() => parseApiPrincipals(JSON.stringify([{ token: 't'.repeat(32), tenantId: 'other tenant', role: 'admin' }]), null), /invalid/);
+  assert.deepEqual(parseApiPrincipals(null, token, 'local').get(token), { tenantId: 'local', role: 'operator' });
+});
+
+test('rejects a valid principal bound to another tenant', async (t) => {
+  const principalToken = 'p'.repeat(64);
+  const { base } = await withApi(t, {
+    tenantId: 'acme',
+    apiPrincipals: new Map([[principalToken, { tenantId: 'other', role: 'admin' }]]),
+  });
+  assert.equal((await fetch(`${base}/health`, { headers: { authorization: `Bearer ${principalToken}` } })).status, 401);
+});
 
 test('parses a worker fleet URL list and rejects unsafe entries', () => {
   assert.deepEqual(parseWorkerUrls(undefined, 'http://127.0.0.1:4100'), ['http://127.0.0.1:4100']);

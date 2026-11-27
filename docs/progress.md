@@ -9,6 +9,7 @@
 - Fixed the Compose runtime smoke failure caused by migration scripts missing from the API image.
 - Fixed the image-scan runner's disk exhaustion by reclaiming Docker space before building scan images.
 - Merged PR #1 into `phase-0-baseline`; GitHub Actions run `45937400583` passed all eight jobs.
+- Started the Phase 1 foundation branch from the merged baseline. Added tenant-bound API principals through `API_TOKENS` JSON configuration while retaining the single-token local fallback; mismatched tenant principals are rejected before authenticated routes execute.
 
 ## Completed
 

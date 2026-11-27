@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { constants } from 'node:fs';
-import { createHash, createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
+import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto';
 import { open, readFile, readdir, mkdir, appendFile, lstat } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { createGitHubApp } from './github.js';
@@ -58,6 +58,23 @@ function assertProductionDatabaseUrl(databaseUrl, nodeEnv = process.env.NODE_ENV
   if (nodeEnv === 'production' && !databaseUrl) throw new Error('Local file store cannot be used in production');
 }
 
+export function parseApiPrincipals(raw, fallbackToken, fallbackTenant = 'local') {
+  const principals = new Map();
+  if (raw !== undefined && raw !== null && raw !== '') {
+    let entries;
+    try { entries = JSON.parse(raw); } catch { throw new Error('API_TOKENS must be valid JSON'); }
+    if (!Array.isArray(entries)) throw new Error('API_TOKENS must be a JSON array');
+    for (const entry of entries) {
+      if (!entry || typeof entry !== 'object' || typeof entry.token !== 'string' || typeof entry.tenantId !== 'string' || typeof entry.role !== 'string') throw new Error('API_TOKENS entries require token, tenantId, and role');
+      if (entry.token.length < 32 || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(entry.tenantId) || !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(entry.role)) throw new Error('API_TOKENS entry is invalid');
+      if (principals.has(entry.token)) throw new Error('API_TOKENS contains duplicate tokens');
+      principals.set(entry.token, { tenantId: entry.tenantId, role: entry.role });
+    }
+  }
+  if (principals.size === 0 && fallbackToken) principals.set(fallbackToken, { tenantId: fallbackTenant, role: 'operator' });
+  return principals;
+}
+
 export function rateLimitKey(request, trustProxy = process.env.TRUST_PROXY === '1') {
   const remote = request.socket?.remoteAddress || 'unknown';
   if (!trustProxy) return remote;
@@ -73,10 +90,13 @@ export function createConfiguredStore(databaseUrl, { postgres, file }, nodeEnv =
   return normalizedUrl ? postgres(normalizedUrl) : file();
 }
 
-export function createApi({ token, workerToken, store, execute, cancelExecution = null, logger = console, githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
+export function createApi({ token, workerToken, store, execute, cancelExecution = null, logger = console, apiPrincipals = null, tenantId = 'local', githubWebhookSecret = process.env.GITHUB_WEBHOOK_SECRET, githubInstallationId = null, artifactDir = process.env.ARTIFACT_DIR || './data/artifacts', publicDir = './public', maxAttempts = 2, retryDelayMs = 1_000, maxQueuedRuns = 100, scheduleRuns = true, onQueued = null, onCreated = null, onFinished = null, rateLimitWindowMs = 60_000, runCreateRateLimit = 10, webhookRateLimit = 60, rateLimitMaxKeys = 10_000, now = Date.now }) {
   if (!token || token.length < 32 || token === 'replace-with-a-random-secret-token') throw new Error('API_TOKEN must be a random secret of at least 32 characters');
   if (!workerToken || workerToken.length < 32 || workerToken === 'replace-with-another-random-secret-token') throw new Error('WORKER_TOKEN must be a random secret of at least 32 characters');
   if (token === workerToken) throw new Error('API_TOKEN and WORKER_TOKEN must differ');
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(tenantId)) throw new Error('tenantId is invalid');
+  const principals = apiPrincipals instanceof Map ? apiPrincipals : parseApiPrincipals(null, token, tenantId);
+  if (principals.size === 0) throw new Error('At least one API principal is required');
   if (githubWebhookSecret && (githubWebhookSecret.length < 32 || [token, workerToken].includes(githubWebhookSecret))) throw new Error('GITHUB_WEBHOOK_SECRET must be a distinct random secret of at least 32 characters');
   if (githubInstallationId !== null && (!Number.isSafeInteger(githubInstallationId) || githubInstallationId < 1)) throw new Error('GitHub installation ID must be a positive integer');
   assertProductionDatabaseUrl(normalizeDatabaseUrl(process.env.DATABASE_URL));
@@ -337,9 +357,9 @@ export function createApi({ token, workerToken, store, execute, cancelExecution 
         return;
       }
       const authorization = request.headers.authorization;
-      const supplied = typeof authorization === 'string' && /^Bearer [^ ]+$/i.test(authorization) ? createHash('sha256').update(authorization.slice(7)).digest() : null;
-      const expected = createHash('sha256').update(token).digest();
-      if (!supplied || !timingSafeEqual(supplied, expected)) return respond(response, 401, { error: 'Unauthorized' });
+      const suppliedToken = typeof authorization === 'string' && /^Bearer [^ ]+$/i.test(authorization) ? authorization.slice(7) : null;
+      const principal = suppliedToken ? principals.get(suppliedToken) : null;
+      if (!principal || principal.tenantId !== tenantId) return respond(response, 401, { error: 'Unauthorized' });
       if (request.method === 'GET' && url.pathname === '/health') {
         if (typeof store.ping === 'function') {
           try { await store.ping(); }
@@ -892,6 +912,8 @@ function envInteger(name, fallback, minimum, maximum) {
 
 if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const token = process.env.API_TOKEN;
+  const tenantId = process.env.TENANT_ID?.trim() || 'local';
+  const apiPrincipals = parseApiPrincipals(process.env.API_TOKENS, token, tenantId);
   const workerToken = process.env.WORKER_TOKEN;
   const secretValues = [token, workerToken, process.env.GITHUB_WEBHOOK_SECRET, process.env.APP_DATABASE_PASSWORD, process.env.POSTGRES_PASSWORD];
   for (const key of ['DATABASE_URL', 'ADMIN_DATABASE_URL', 'BACKUP_DATABASE_URL', 'RESTORE_DATABASE_URL']) {
@@ -926,7 +948,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const store = createConfiguredStore(databaseUrl, {
     postgres: (connectionString) => createPostgresStore({
       connectionString,
-      tenantId: process.env.TENANT_ID?.trim() || 'local',
+      tenantId,
       leaseMs,
       connectionTimeoutMs: envInteger('DB_CONNECTION_TIMEOUT_MS', 5_000, 1_000, 30_000),
       statementTimeoutMs: envInteger('DB_STATEMENT_TIMEOUT_MS', 15_000, 1_000, 300_000),
@@ -998,6 +1020,8 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const { server, runs, resume, notifyFinished: onTerminal } = createApi({
     token,
     workerToken,
+    apiPrincipals,
+    tenantId,
     store,
     githubInstallationId: github?.installationId ?? null,
     execute: executeRun,
