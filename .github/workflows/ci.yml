@@ -26,6 +26,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build:css
       - run: npm run build:frontend
+      - run: npx playwright install --with-deps chromium
       - run: npm run test:footer
       - name: Audit dependencies
         run: |
@@ -92,13 +93,19 @@ jobs:
           set -euo pipefail
           npm run fixture >/tmp/agnos-fixture.log 2>&1 &
           fixture_pid=$!
-          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
-          for _ in $(seq 1 50); do
+          cleanup() {
+            kill "$fixture_pid" 2>/dev/null || true
+            if ! curl -fsS "$SUT_BASE_URL/" >/dev/null; then
+              cat /tmp/agnos-fixture.log >&2 || true
+            fi
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 100); do
             if curl -fsS "$SUT_BASE_URL/" >/dev/null; then break; fi
             sleep 0.2
           done
           curl -fsS "$SUT_BASE_URL/" >/dev/null
-          npm run test:browser
+          npx playwright test tests/smoke.spec.js --config=playwright.config.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -138,6 +145,7 @@ jobs:
           set -euo pipefail
           project="agnos-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           cleanup() {
+            docker compose --project-name "$project" --env-file .env logs --no-color migrate api worker fixture >&2 || true
             docker compose --project-name "$project" --env-file .env down --volumes --remove-orphans
           }
           trap cleanup EXIT
