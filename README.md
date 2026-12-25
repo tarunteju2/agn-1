@@ -1,40 +1,84 @@
 # Agnos
 
-**Know when a change breaks the experience.** Agnos is an early-stage, local-first foundation for autonomous software quality assurance—built to run browser checks, capture useful evidence, and make failures easier to investigate.
+**Know when a change breaks the experience.**
+
+Agnos is a local-first foundation for browser-based software QA. It runs a fixed smoke check against a configured test site, then keeps the result and browser evidence together so failures are easier to inspect.
 
 <p align="center">
-  <img src="docs/screenshots/agnos-demo.gif" width="820" alt="Agnos interface preview cycling through the landing page and browser run console">
+  <img src="docs/screenshots/agnos-demo.gif" width="820" alt="Agnos landing page and browser run console preview">
 </p>
 
 > [!WARNING]
-> **Agnos is not production-ready.** Today’s working slice runs a fixed browser smoke check against a configured test site. AI-driven exploration, self-healing tests, and repair proposals are not implemented.
+> **Early-stage prototype — not production-ready.** Agnos currently runs a fixed browser smoke suite. It does not generate tests, explore applications autonomously, heal tests, or repair application code. **Do not expose the API or worker publicly.**
 
-**Explore:** [What works today](#what-you-can-try-today) · [Run locally](#try-it-locally) · [Project status](#project-status)
+**Get started:** [Run locally](#quick-start) · [What works](#what-works-today) · [Project status](#status-and-safety)
 
 ---
 
-## Why Agnos?
+## At a glance
 
-Browser tests can catch real user-facing regressions, but a failed check is only useful if a team can understand what happened. Agnos is exploring a more evidence-centered workflow: run checks in a controlled browser, preserve the outcome, and give developers a practical place to inspect it.
+| | |
+| --- | --- |
+| **Runtime** | Node.js 22+, Playwright, Chromium |
+| **Default storage** | Local JSONL files and local artifacts |
+| **Optional integrations** | PostgreSQL, Temporal, GitHub webhooks and status reporting |
+| **Current scope** | One fixed smoke suite against a configured target |
 
-The long-term idea is to connect code changes to relevant browser journeys and reduce the manual work of keeping those checks trustworthy. That is the direction of the project—not a description of capabilities that already ship.
+## Quick start
 
-## What you can try today
+This native setup starts the API, browser worker, and bundled local fixture in separate terminals. Docker is not required.
 
-- Start a deterministic smoke run locally or accept a signed GitHub pull-request webhook.
-- Run the check in a separate Playwright worker against a configured target.
-- Follow run status, browse history, and cancel a run from the local console.
-- Inspect a structured result, browser trace, and failure screenshot.
-- Use local JSONL storage, or configure PostgreSQL for durable run and audit data with tenant-scoped access controls.
-- Optionally report results to GitHub and use Temporal orchestration.
+### 1. Configure local secrets
 
-**The boundary today:** this is one fixed smoke suite, not a general-purpose test runner. Agnos does not yet generate tests, autonomously explore applications, heal broken tests, or fix application code. PostgreSQL-backed tenant controls are implemented, but they do not establish production-grade multi-tenant isolation.
+```sh
+cp .env.example .env
+```
 
-## How a run works
+Edit `.env` and set distinct, random values for `API_TOKEN` and `WORKER_TOKEN`. Keep `.env` local and never commit real secrets.
+
+### 2. Install dependencies and Chromium
+
+```sh
+npm ci
+npx playwright install chromium
+```
+
+### 3. Start the app
+
+Run each command in its own terminal from the repository root:
+
+```sh
+npm run fixture
+```
+
+```sh
+npm run worker
+```
+
+```sh
+npm start
+```
+
+The worker prompts for its token without displaying it. Open <http://127.0.0.1:4000/> and run the smoke check against the local fixture.
+
+> **Need another setup?** The [current stage report](docs/current-stage.md) covers environment settings, PostgreSQL, Temporal, GitHub integration, and Docker Compose.
+
+## What works today
+
+- Start a deterministic smoke run from the local console or a signed GitHub pull-request webhook.
+- Execute the browser check in a separate Playwright worker against a configured target.
+- Follow run status, browse history, and cancel runs from the console.
+- Inspect structured results, browser traces, and failure screenshots.
+- Store run and audit data locally, or configure PostgreSQL for durable storage.
+- Optionally orchestrate with Temporal and report results to GitHub.
+
+**Scope matters:** these are foundations and optional modes, not a production service. Tenant-related controls do not establish production-grade multi-tenant isolation; some coordination remains process-local, and Temporal mode supports one tenant per API process.
+
+## How it works
 
 ```mermaid
 flowchart LR
-  A[Operator or GitHub pull request] --> B[Agnos API]
+  A[Operator or GitHub PR] --> B[Agnos API]
   B --> C[Run record]
   B --> D[Playwright worker]
   D --> E[Configured test site]
@@ -42,60 +86,19 @@ flowchart LR
   F --> G[Local console or optional GitHub status]
 ```
 
-The API accepts and tracks a run; the worker performs the browser check and saves its evidence. PostgreSQL and Temporal are optional modes, not prerequisites for the basic local setup. The [architecture document](architecture.md) describes the broader proposed system and clearly includes work that has not been built.
+The API accepts and tracks a run. A separate worker performs the browser check and saves its evidence. PostgreSQL and Temporal are optional; neither is required for the local quick start.
 
-## Try it locally
+The [architecture document](architecture.md) describes the broader proposed system and includes capabilities that have not been built.
 
-**You’ll need:** Node.js 22 or later and Chromium installed through Playwright. Docker is not required for native local mode.
+## Status and safety
 
-1. Create local configuration:
+Agnos is under active development. The Phase 1 foundation is in progress and its exit gate remains open. A live GitHub App integration and an externally deployed multi-tenant environment have not been verified. Tenant membership is not a managed identity lifecycle.
 
-   ```sh
-   cp .env.example .env
-   ```
+Use Agnos only with operator-controlled test applications and synthetic data. Browser traces and screenshots may contain sensitive page content; treat saved artifacts as sensitive. Defensive controls are present, but the project has not been security-reviewed or load-tested for production use.
 
-2. In `.env`, set distinct, random values for `API_TOKEN` and `WORKER_TOKEN`. Keep this file local; do not commit it.
+## Development
 
-3. Install dependencies and the browser:
-
-   ```sh
-   npm ci
-   npx playwright install chromium
-   ```
-
-4. In three terminals, from the repository root, start the fixture, worker, and API:
-
-   ```sh
-   npm run fixture
-   npm run worker
-   npm start
-   ```
-
-   The worker prompts for its token without displaying it.
-
-5. Open <http://127.0.0.1:4000/> and use the local fixture as the smoke-test target.
-
-For the complete environment settings, isolated worker setup, PostgreSQL, Temporal, GitHub integration, and Compose instructions, see the [current stage report](docs/current-stage.md).
-
-## Project status
-
-Agnos is a working foundation under active development. The Phase 1 foundation is in progress; its exit gate is still open. A live GitHub App integration and an externally deployed multi-tenant environment have not been verified. Tenant membership is not a managed identity lifecycle, Temporal mode supports one tenant per API process, and some runtime coordination remains process-local.
-
-Use only operator-controlled test applications and synthetic data. Browser traces and screenshots can contain sensitive page content, so treat saved artifacts as sensitive. The worker has defensive controls, but this project has not been security-reviewed or load-tested for production use. **Do not expose the API or worker publicly.**
-
-## Contributing and project docs
-
-If you’re interested in autonomous QA, browser-test reliability, or making this foundation easier to evaluate, the most useful first step is to run the local smoke check and explore the code. Before proposing changes, check the current limitations and stage evidence:
-
-- [Current stage and validation evidence](docs/current-stage.md)
-- [Known issues](docs/known-issues.md)
-- [Architecture and proposed direction](architecture.md)
-- [Product idea brief](docs/mirofish/startup-idea.md)
-- [Local environment variables](.env.example)
-
-There is no checked-in `CONTRIBUTING.md` or license file, so this README does not claim a formal contribution policy or license. Please open an issue to discuss a substantial change before investing in a large implementation.
-
-## Development checks
+Run the core checks from the repository root:
 
 ```sh
 npm test
@@ -103,14 +106,22 @@ npm run typecheck
 npm run ci:local
 ```
 
-Some integration checks need optional services or environment variables. A configured check is not proof that every optional integration has run; see the dated results and limitations in the [current stage report](docs/current-stage.md).
+Some integration checks require optional services or environment variables. See the dated evidence and limitations in the [current stage report](docs/current-stage.md); a configured check does not mean every optional integration has run.
 
----
+## Project docs
 
-### Reference: screenshots shown in the preview
+- [Current stage and validation evidence](docs/current-stage.md)
+- [Known issues](docs/known-issues.md)
+- [Architecture and proposed direction](architecture.md)
+- [Product idea brief](docs/mirofish/startup-idea.md)
+- [Environment variables](.env.example)
+
+There is no checked-in `CONTRIBUTING.md` or license file, so this README does not claim a formal contribution policy or license. For a substantial change, open an issue to discuss the approach first.
+
+### Preview images
 
 - [Landing page](docs/screenshots/hero-1440.png)
 - [Running browser check](docs/screenshots/console-running.png)
 - [Run console](docs/screenshots/console-1920.png)
 
-The GIF is assembled from these checked-in screenshots; it is a visual preview, not a recording of a live run.
+The GIF above is assembled from these screenshots. It is a visual preview, not a recording of a live run.
