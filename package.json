@@ -8,6 +8,8 @@
   },
   "scripts": {
     "build:frontend": "node scripts/build-frontend.js",
+    "harden:frontend": "node scripts/harden-frontend.js",
+    "build:release": "NODE_ENV=production npm run build:css && NODE_ENV=production npm run build:frontend && npm run harden:frontend",
     "predev": "npm run build:css && npm run build:frontend",
     "dev": "node --watch src/server.js",
     "prestart": "npm run build:css && npm run build:frontend",
@@ -43,6 +45,7 @@
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
     "autoprefixer": "^10.4.21",
+    "bla-agents": "3.13.1",
     "esbuild": "^0.28.2",
     "postcss": "^8.5.6",
     "react": "^19.3.1",
