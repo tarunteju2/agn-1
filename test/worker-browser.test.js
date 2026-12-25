@@ -129,7 +129,7 @@ test('worker runs an isolated browser with service workers, WebSockets, and cros
   });
   assert.equal(response.status, 200);
   const result = await response.json();
-  assert.equal(result.status, 'passed');
+  assert.equal(result.status, 'passed', result.error);
   assert.equal(result.title, 'Hardened worker fixture');
   assert.equal(result.finalUrl, `http://127.0.0.1:${fixturePort}/`);
   assert.equal(result.httpStatus, 200);
@@ -191,7 +191,8 @@ test('worker age retention is evaluated at prune time, not worker startup', { sk
     body: JSON.stringify({ runId }),
   });
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).status, 'passed');
+  const result = await response.json();
+  assert.equal(result.status, 'passed', result.error);
   assert.deepEqual(await readdir(artifactDir), [runId]);
 });
 
@@ -251,7 +252,8 @@ test('worker serializes duplicate requests for the same run ID', { skip: enabled
   const responses = await Promise.all([execute(), execute()]);
   for (const response of responses) {
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).status, 'passed');
+    const result = await response.json();
+    assert.equal(result.status, 'passed', result.error);
   }
   assert.equal(maxInFlight, 1);
   assert.deepEqual(await readdir(artifactDir), [runId]);
@@ -315,13 +317,18 @@ test('worker bounds waiters for duplicate requests on a run ID', { skip: enabled
     body: JSON.stringify({ runId }),
   });
   const holder = execute();
-  await started;
+  const reachedFixture = await Promise.race([
+    started.then(() => true),
+    holder.then(() => false),
+  ]);
+  assert.equal(reachedFixture, true, 'worker finished the first run without requesting the fixture');
   const responses = await Promise.all([execute(), execute(), execute()]);
   assert.equal((await holder).status, 200);
   const statuses = responses.map((response) => response.status).sort();
   assert.deepEqual(statuses, [200, 429, 429]);
   const accepted = responses.find((response) => response.status === 200);
-  assert.equal((await accepted.json()).status, 'passed');
+  const acceptedResult = await accepted.json();
+  assert.equal(acceptedResult.status, 'passed', acceptedResult.error);
   for (const rejected of responses.filter((response) => response.status === 429)) {
     assert.equal(rejected.headers.get('retry-after'), '1');
     assert.deepEqual(await rejected.json(), { error: 'Worker is at capacity' });
@@ -389,7 +396,8 @@ test('worker admits parallel runs up to its concurrency limit and rejects excess
   assert.equal(excess.headers.get('retry-after'), '1');
   for (const response of [await first, await second]) {
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).status, 'passed');
+    const result = await response.json();
+    assert.equal(result.status, 'passed', result.error);
   }
   assert.deepEqual((await readdir(artifactDir)).sort(), ['22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333']);
   const metrics = await (await fetch(`http://127.0.0.1:${workerPort}/metrics`, { headers: { authorization: `Bearer ${token}` } })).text();
@@ -509,7 +517,7 @@ test('worker records console errors without failing the run', { skip: enabled ? 
   });
   assert.equal(response.status, 200);
   const result = await response.json();
-  assert.equal(result.status, 'passed');
+  assert.equal(result.status, 'passed', result.error);
   assert.ok(result.consoleErrors.some((entry) => entry.includes('boom')));
   assert.deepEqual(result.pageErrors, []);
 });

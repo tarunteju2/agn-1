@@ -293,6 +293,9 @@ services:
       - no-new-privileges:true
       - seccomp=./infra/security/playwright-seccomp.json
     cap_drop: [ALL]
+    # Chromium's sandbox chroots into an empty dir before dropping privileges.
+    # The pinned Playwright seccomp profile only allows chroot with this capability.
+    cap_add: [SYS_CHROOT]
     networks: [fleet, sut]
     cpus: 2
     mem_limit: 2g
