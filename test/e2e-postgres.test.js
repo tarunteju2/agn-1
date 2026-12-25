@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { applyMigrations } from '../src/migrations.js';
 import { createPostgresStore } from '../src/postgres-store.js';
 import { createApi } from '../src/server.js';
+import { createApiPrincipalResolver } from '../src/api-principals.js';
 import { createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -164,6 +165,92 @@ test('e2e API routes multiple principals through isolated PostgreSQL tenant stor
   assert.equal(await storeB.get(runA.id), null);
   assert.equal((await fetch(`${base}/runs/${runA.id}`, { headers: { authorization: `Bearer ${tokenB}` } })).status, 404);
   assert.equal((await fetch(`${base}/runs/${runB.id}`, { headers: { authorization: `Bearer ${token}` } })).status, 404);
+});
+
+test('e2e persisted principal authenticates into a dynamic PostgreSQL tenant store', { skip }, async (t) => {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const defaultTenant = `e2e-dyn-default-${suffix}`;
+  const dynamicTenant = `e2e-dyn-${suffix}`;
+  const principalId = randomUUID();
+  const principalToken = randomBytes(32).toString('base64url');
+  const digest = createHash('sha256').update(principalToken).digest();
+  await getAdminPool().query(
+    'INSERT INTO tenants (id, display_name) VALUES ($1, $2), ($3, $4)',
+    [defaultTenant, defaultTenant, dynamicTenant, dynamicTenant],
+  );
+  await getAdminPool().query(
+    `INSERT INTO api_principals (id, tenant_id, key_prefix, token_digest, principal_role, scopes)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [principalId, dynamicTenant, 'agn_test_', digest, 'operator', ['runs:read', 'runs:write']],
+  );
+  const defaultStore = createPostgresStore({ connectionString: databaseUrl, tenantId: defaultTenant, max: 2 });
+  const dynamicStores = new Map();
+  let factoryCalls = 0;
+  const resolver = createApiPrincipalResolver({ connectionString: databaseUrl, logger: { error() {} } });
+  const api = createApi({
+    token,
+    workerToken,
+    tenantId: defaultTenant,
+    store: defaultStore,
+    principalResolver: resolver,
+    storeFactory: async (tenantId) => {
+      factoryCalls += 1;
+      assert.equal(tenantId, dynamicTenant);
+      assert.equal(dynamicStores.has(tenantId), false);
+      const store = createPostgresStore({ connectionString: databaseUrl, tenantId, max: 2 });
+      dynamicStores.set(tenantId, store);
+      return store;
+    },
+    execute: async () => {},
+    scheduleRuns: false,
+    logger: { error() {}, info() {} },
+  });
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  const { port } = api.server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+    await resolver.close().catch(() => {});
+    await Promise.all([
+      defaultStore.close(),
+      ...[...dynamicStores.values()].map((store) => store.close()),
+    ]);
+    await Promise.all([clearTenant(defaultTenant), clearTenant(dynamicTenant)]).catch(() => {});
+    await getAdminPool().query(
+      'DELETE FROM tenants WHERE id = ANY($1::text[])',
+      [[defaultTenant, dynamicTenant]],
+    ).catch(() => {});
+  });
+
+  const created = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite: 'smoke' }),
+  });
+  assert.equal(created.status, 202);
+  const run = await created.json();
+  assert.equal(factoryCalls, 1);
+  assert.equal((await dynamicStores.get(dynamicTenant).get(run.id)).id, run.id);
+
+  const listed = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json()).map((entry) => entry.id), [run.id]);
+
+  await getAdminPool().query('UPDATE api_principals SET revoked_at = now() WHERE id = $1', [principalId]);
+  const revoked = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(revoked.status, 401);
+
+  await getAdminPool().query('UPDATE api_principals SET revoked_at = NULL WHERE id = $1', [principalId]);
+  await getAdminPool().query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [dynamicTenant]);
+  const suspended = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(suspended.status, 403);
 });
 
 test('e2e API + PostgreSQL dispatcher completes a queued run', { skip }, async (t) => {

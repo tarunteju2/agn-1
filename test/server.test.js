@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApi, createConfiguredStore, executeOnWorker, parseApiPrincipals, parseGithubTenants, parseWorkerUrls, rateLimitKey, reconcileArtifacts, reconcileStatusReports, restoreRuns, startArtifactReconciliation } from '../src/server.js';
 import { RetryableError } from '../src/dispatcher.js';
+import { createRateLimiter } from '../src/rate-limiter.js';
+import { createGitHubInstallationRegistry } from '../src/github-installations.js';
 
 const token = 'a'.repeat(64);
 const suite = 'smoke';
@@ -221,6 +223,157 @@ test('isolates run creation, listing, and lookup by API principal tenant', async
   assert.deepEqual(persisted.get('local').map((run) => run.tenantId), ['local']);
   assert.deepEqual(persisted.get('acme').map((run) => run.tenantId), ['acme', 'acme']);
   assert.equal(persisted.get('acme').at(-1).status, 'canceled');
+});
+
+test('authenticates persisted API principals through a store factory and keeps static principals first', async (t) => {
+  const persistedToken = 'd'.repeat(64);
+  const principalId = '11111111-1111-4111-8111-111111111111';
+  const resolvedTokens = [];
+  const storesCreated = [];
+  const createdStores = [];
+  const persisted = [];
+  const dynamicStore = { persist: async (run) => persisted.push(structuredClone(run)) };
+  const { base } = await withApi(t, {
+    principalResolver: {
+      async resolve(resolvedToken) {
+        resolvedTokens.push(resolvedToken);
+        if (resolvedToken !== persistedToken) return null;
+        return { tenantId: 'acme', principalId, role: 'operator', scopes: ['runs:write'], status: 'active' };
+      },
+    },
+    storeFactory: async (scopedTenantId) => {
+      storesCreated.push(scopedTenantId);
+      return dynamicStore;
+    },
+    onStoreCreated: async (scopedTenantId, createdStore) => { createdStores.push([scopedTenantId, createdStore]); },
+    scheduleRuns: false,
+  });
+
+  assert.equal((await fetch(`${base}/metrics`, { headers: auth })).status, 200);
+  assert.deepEqual(resolvedTokens, []);
+
+  const created = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${persistedToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(created.status, 202);
+  const run = await created.json();
+  assert.deepEqual(persisted.map((stored) => stored.tenantId), ['acme']);
+  assert.deepEqual(storesCreated, ['acme']);
+  assert.deepEqual(createdStores, [['acme', dynamicStore]]);
+
+  const listed = await fetch(`${base}/runs`, { headers: { authorization: `Bearer ${persistedToken}` } });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json()).map((entry) => entry.id), [run.id]);
+  assert.deepEqual(storesCreated, ['acme']);
+  assert.deepEqual(createdStores, [['acme', dynamicStore]]);
+  assert.deepEqual(resolvedTokens, [persistedToken, persistedToken]);
+});
+
+test('fails closed for non-active or invalid persisted principal claims', async (t) => {
+  const tokens = {
+    unknown: 'u'.repeat(64),
+    suspended: 's'.repeat(64),
+    archived: 'h'.repeat(64),
+    invalidRole: 'r'.repeat(64),
+    invalidStatus: 'i'.repeat(64),
+    invalidTenant: 't'.repeat(64),
+    malformed: 'm'.repeat(64),
+    unavailable: 'e'.repeat(64),
+    active: 'v'.repeat(64),
+  };
+  const activeClaim = { tenantId: 'acme', principalId: '11111111-1111-4111-8111-111111111111', role: 'operator', scopes: [], status: 'active' };
+  const { base } = await withApi(t, {
+    principalResolver: {
+      async resolve(resolvedToken) {
+        if (resolvedToken === tokens.unavailable) throw new Error('database unavailable');
+        if (resolvedToken === tokens.suspended) return { ...activeClaim, status: 'suspended' };
+        if (resolvedToken === tokens.archived) return { ...activeClaim, status: 'archived' };
+        if (resolvedToken === tokens.invalidRole) return { ...activeClaim, role: 'owner' };
+        if (resolvedToken === tokens.invalidStatus) return { ...activeClaim, status: 'pending' };
+        if (resolvedToken === tokens.invalidTenant) return { ...activeClaim, tenantId: '../acme' };
+        if (resolvedToken === tokens.malformed) return {};
+        if (resolvedToken === tokens.active) return activeClaim;
+        return null;
+      },
+    },
+    authRateLimit: 100,
+  });
+  const call = (resolvedToken) => fetch(`${base}/audit-events`, {
+    headers: { authorization: `Bearer ${resolvedToken}` },
+  });
+  assert.equal((await call(tokens.unknown)).status, 401);
+  assert.equal((await call(tokens.suspended)).status, 403);
+  assert.equal((await call(tokens.archived)).status, 403);
+  assert.equal((await call(tokens.invalidRole)).status, 503);
+  assert.equal((await call(tokens.invalidStatus)).status, 503);
+  assert.equal((await call(tokens.invalidTenant)).status, 503);
+  assert.equal((await call(tokens.malformed)).status, 503);
+  const unavailable = await call(tokens.unavailable);
+  assert.equal(unavailable.status, 503);
+  const body = await unavailable.text();
+  assert.deepEqual(JSON.parse(body), { error: 'Authentication unavailable' });
+  assert.equal(body.includes(tokens.unavailable), false);
+  assert.equal((await call(tokens.active)).status, 503);
+});
+
+test('retries dynamic tenant store creation after runtime wiring fails', async (t) => {
+  const persistedToken = 'q'.repeat(64);
+  let factoryCalls = 0;
+  let wiringCalls = 0;
+  let closeCalls = 0;
+  const persisted = [];
+  const { base } = await withApi(t, {
+    principalResolver: {
+      async resolve(resolvedToken) {
+        if (resolvedToken !== persistedToken) return null;
+        return { tenantId: 'acme', principalId: '11111111-1111-4111-8111-111111111111', role: 'operator', scopes: [], status: 'active' };
+      },
+    },
+    storeFactory: async () => {
+      factoryCalls += 1;
+      return { persist: async (run) => persisted.push(run), close: async () => { closeCalls += 1; } };
+    },
+    onStoreCreated: async () => {
+      wiringCalls += 1;
+      if (wiringCalls === 1) throw new Error('runtime wiring failed');
+    },
+    scheduleRuns: false,
+  });
+  const create = () => fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${persistedToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal((await create()).status, 503);
+  assert.equal(factoryCalls, 1);
+  assert.equal(wiringCalls, 1);
+  assert.equal(closeCalls, 1);
+  assert.equal((await create()).status, 202);
+  assert.equal(factoryCalls, 2);
+  assert.equal(wiringCalls, 2);
+  assert.equal(persisted.length, 1);
+});
+
+test('rate limits invalid bearer attempts before persisted principal lookup', async (t) => {
+  const attempts = [];
+  const { base } = await withApi(t, {
+    principalResolver: {
+      async resolve(resolvedToken) {
+        attempts.push(resolvedToken);
+        return null;
+      },
+    },
+    authRateLimit: 1,
+    rateLimitWindowMs: 10_000,
+  });
+  const call = (resolvedToken) => fetch(`${base}/audit-events`, {
+    headers: { authorization: `Bearer ${resolvedToken}` },
+  });
+  assert.equal((await call('x'.repeat(64))).status, 401);
+  assert.equal((await call('y'.repeat(64))).status, 429);
+  assert.deepEqual(attempts, ['x'.repeat(64)]);
 });
 
 test('parses a worker fleet URL list and rejects unsafe entries', () => {
@@ -830,6 +983,92 @@ test('rejects invalid rate-limit configuration', () => {
   assert.throws(() => createApi({ ...baseOptions, webhookRateLimit: 0 }), /Rate limit settings/);
   assert.throws(() => createApi({ ...baseOptions, authRateLimit: 0 }), /Rate limit settings/);
   assert.throws(() => createApi({ ...baseOptions, authRateLimit: 1.5 }), /Rate limit settings/);
+  assert.throws(() => createApi({ ...baseOptions, rateLimiter: 'shared' }), /rateLimiter must be a function/);
+});
+
+test('enforces a shared injected rate limiter across API instances with standard headers', async (t) => {
+  let clock = 1_000;
+  const sharedLimiter = createRateLimiter({ valkeyUrl: '', windowMs: 10_000, now: () => clock });
+  const sharedOptions = {
+    rateLimiter: sharedLimiter,
+    rateLimitWindowMs: 10_000,
+    runCreateRateLimit: 1,
+    authRateLimit: 100,
+  };
+  const first = await withApi(t, sharedOptions);
+  const second = await withApi(t, sharedOptions);
+  const create = (base) => fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+
+  const accepted = await create(first.base);
+  assert.equal(accepted.status, 202);
+  assert.equal(accepted.headers.get('x-ratelimit-limit'), '1');
+  assert.equal(accepted.headers.get('x-ratelimit-remaining'), '0');
+  assert.equal(accepted.headers.get('x-ratelimit-reset'), '11');
+
+  const limited = await create(second.base);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('retry-after'), '10');
+  assert.equal(limited.headers.get('x-ratelimit-limit'), '1');
+  assert.equal(limited.headers.get('x-ratelimit-remaining'), '0');
+  assert.equal((await limited.json()).error, 'Too many requests');
+
+  clock += 10_000;
+  assert.equal((await create(first.base)).status, 202);
+});
+
+test('fails closed when the injected rate limiter throws or returns an invalid result', async (t) => {
+  const failing = await withApi(t, {
+    rateLimiter: async () => { throw new Error('Valkey unavailable'); },
+    logger: { error() {} },
+  });
+  const failed = await fetch(`${failing.base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.json()).error, 'Rate limit unavailable');
+  assert.equal(failing.persisted.length, 0);
+
+  const invalid = await withApi(t, {
+    rateLimiter: async () => ({ allowed: false }),
+    logger: { error() {} },
+  });
+  const rejected = await fetch(`${invalid.base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  });
+  assert.equal(rejected.status, 503);
+  assert.equal(invalid.persisted.length, 0);
+});
+
+test('passes tenant and installation key overrides to the injected rate limiter', async (t) => {
+  const calls = [];
+  const { base } = await withApi(t, {
+    githubWebhookSecret: webhookSecret,
+    githubInstallationId: 77,
+    rateLimiter: async (scope, request, limit, keyOverride) => {
+      calls.push({ scope, limit, keyOverride });
+      return { allowed: true };
+    },
+  });
+  assert.equal((await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite }),
+  })).status, 202);
+  assert.deepEqual(calls.filter((call) => call.scope === 'run-create'), [{ scope: 'run-create', limit: 10, keyOverride: 'tenant:local' }]);
+  assert.deepEqual(calls.filter((call) => call.scope === 'tenant-api'), [{ scope: 'tenant-api', limit: 300, keyOverride: 'tenant:local' }]);
+
+  const body = JSON.stringify({ ...pullRequestPayload, installation: { id: 77 } });
+  assert.equal((await postWebhook(base, { body })).status, 202);
+  assert.deepEqual(calls.filter((call) => call.scope === 'webhook'), [{ scope: 'webhook', limit: 60, keyOverride: undefined }]);
+  assert.deepEqual(calls.filter((call) => call.scope === 'webhook-installation'), [{ scope: 'webhook-installation', limit: 60, keyOverride: 'installation:77' }]);
 });
 
 test('rejects oversized request body', async (t) => {
@@ -1719,4 +1958,220 @@ test('request log omits query string', async (t) => {
     assert.ok(!entry.path.includes('secret-value'), 'token absent from log');
     assert.ok(entry.requestId, 'request id present');
   }
+});
+
+test('parses numeric GitHub repository routes and rejects duplicate IDs', () => {
+  const parsed = parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', installationId: 77, repositories: [{ name: 'acme/app', id: 1001 }] },
+    { tenantId: 'beta', repositories: [{ fullName: 'beta/site', repositoryId: 2002 }] },
+  ]));
+  assert.deepEqual(parsed.get('acme/app'), { tenantId: 'acme', installationId: 77, repositoryId: 1001 });
+  assert.deepEqual(parsed.get('beta/site'), { tenantId: 'beta', repositoryId: 2002 });
+  assert.throws(() => parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: [{ name: 'acme/app', id: 1001 }] },
+    { tenantId: 'beta', repositories: [{ name: 'beta/site', id: 1001 }] },
+  ])), /duplicate repository IDs/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: [{ name: 'acme/app', id: 0 }] },
+  ])), /repository ID must be a positive integer/);
+  assert.throws(() => parseGithubTenants(JSON.stringify([
+    { tenantId: 'acme', repositories: [{ id: 1001 }] },
+  ])), /repository name is invalid/);
+});
+
+test('routes numeric GitHub webhooks by immutable installation and repository IDs', async (t) => {
+  const persisted = new Map([['local', []], ['acme', []], ['beta', []]]);
+  const stores = new Map([...persisted].map(([tenant]) => [tenant, {
+    persist: async (run) => persisted.get(tenant).push(structuredClone(run)),
+  }]));
+  const registry = createGitHubInstallationRegistry();
+  registry.bindSync({ installationId: 77, repositoryId: 1001, tenantId: 'acme' });
+  registry.bindSync({ installationId: 88, repositoryId: 2002, tenantId: 'beta' });
+  const { base, api } = await withApi(t, {
+    tenantId: 'local',
+    stores,
+    githubWebhookSecret: webhookSecret,
+    githubInstallationRegistry: registry,
+    scheduleRuns: false,
+  });
+  const deliver = ({ delivery, installationId, repositoryId, fullName }) => {
+    const repository = { ...(repositoryId === undefined ? {} : { id: repositoryId }), full_name: fullName };
+    const body = JSON.stringify({
+      action: 'opened',
+      ...(installationId === undefined ? {} : { installation: { id: installationId } }),
+      repository,
+      pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+    });
+    return postWebhook(base, { delivery, body });
+  };
+
+  const accepted = await deliver({ delivery: 'delivery-numeric-1', installationId: 77, repositoryId: 1001, fullName: 'acme/renamed' });
+  assert.equal(accepted.status, 202);
+  const run = await accepted.json();
+  assert.equal(api.runs.get(run.id).tenantId, 'acme');
+  assert.equal(api.runs.get(run.id).repositoryId, 1001);
+  assert.equal(api.runs.get(run.id).repository, 'acme/renamed');
+  assert.equal(persisted.get('acme').length, 1);
+  assert.equal(persisted.get('acme')[0].repositoryId, 1001);
+  assert.equal(persisted.get('beta').length, 0);
+  assert.equal(persisted.get('local').length, 0);
+
+  const wrongInstallation = await deliver({ delivery: 'delivery-numeric-2', installationId: 88, repositoryId: 1001, fullName: 'acme/renamed' });
+  assert.equal(wrongInstallation.status, 403);
+  const unbound = await deliver({ delivery: 'delivery-numeric-3', installationId: 77, repositoryId: 9999, fullName: 'acme/renamed' });
+  assert.equal(unbound.status, 403);
+  const missingRepositoryId = await deliver({ delivery: 'delivery-numeric-4', installationId: 77, fullName: 'acme/renamed' });
+  assert.equal(missingRepositoryId.status, 403);
+  const missingInstallation = await deliver({ delivery: 'delivery-numeric-5', repositoryId: 1001, fullName: 'acme/renamed' });
+  assert.equal(missingInstallation.status, 403);
+  assert.equal(api.runs.size, 1);
+});
+
+test('GitHub lifecycle webhooks disable bindings, invalidate tokens, and cancel queued runs', async (t) => {
+  const persisted = new Map([['local', []], ['acme', []], ['beta', []]]);
+  const stores = new Map([...persisted].map(([tenant]) => [tenant, {
+    persist: async (run) => persisted.get(tenant).push(structuredClone(run)),
+  }]));
+  const deletedTokens = [];
+  const registry = createGitHubInstallationRegistry({ tokenCache: { async delete(id) { deletedTokens.push(id); } } });
+  registry.bindSync({ installationId: 41, repositoryId: 9001, tenantId: 'acme' });
+  registry.bindSync({ installationId: 41, repositoryId: 9002, tenantId: 'acme' });
+  registry.bindSync({ installationId: 82, repositoryId: 9100, tenantId: 'beta' });
+  const { base, api } = await withApi(t, {
+    tenantId: 'local',
+    stores,
+    githubWebhookSecret: webhookSecret,
+    githubInstallationRegistry: registry,
+    scheduleRuns: false,
+  });
+  const pull = ({ delivery, installationId, repositoryId }) => postWebhook(base, {
+    delivery,
+    body: JSON.stringify({
+      action: 'opened',
+      installation: { id: installationId },
+      repository: { id: repositoryId, full_name: 'acme/app' },
+      pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+    }),
+  });
+  const lifecycle = (delivery, event, payload) => postWebhook(base, { delivery, event, body: JSON.stringify(payload) });
+
+  const first = await (await pull({ delivery: 'delivery-life-1', installationId: 41, repositoryId: 9001 })).json();
+  const second = await (await pull({ delivery: 'delivery-life-2', installationId: 41, repositoryId: 9002 })).json();
+  const beta = await (await pull({ delivery: 'delivery-life-3', installationId: 82, repositoryId: 9100 })).json();
+
+  const suspended = await lifecycle('delivery-life-suspend', 'installation', { action: 'suspend', installation: { id: 41 } });
+  assert.equal(suspended.status, 202);
+  assert.deepEqual(await suspended.json(), { status: 'accepted', installationId: 41, canceledRuns: 2 });
+  assert.equal(api.runs.get(first.id).status, 'canceled');
+  assert.equal(api.runs.get(second.id).status, 'canceled');
+  assert.equal(api.runs.get(beta.id).status, 'queued');
+  assert.deepEqual(deletedTokens, [41]);
+  assert.equal((await pull({ delivery: 'delivery-life-denied', installationId: 41, repositoryId: 9001 })).status, 403);
+
+  const unsuspended = await lifecycle('delivery-life-unsuspend', 'installation', { action: 'unsuspend', installation: { id: 41 } });
+  assert.deepEqual(await unsuspended.json(), { status: 'accepted', installationId: 41, canceledRuns: 0 });
+  const third = await (await pull({ delivery: 'delivery-life-4', installationId: 41, repositoryId: 9001 })).json();
+  const fourth = await (await pull({ delivery: 'delivery-life-5', installationId: 41, repositoryId: 9002 })).json();
+
+  const removedRepository = await lifecycle('delivery-life-repo-removed', 'installation_repositories', {
+    action: 'removed', installation: { id: 41 }, repositories_removed: [{ id: 9002, full_name: 'acme/renamed' }],
+  });
+  assert.deepEqual(await removedRepository.json(), { status: 'accepted', installationId: 41, canceledRuns: 1 });
+  assert.equal(api.runs.get(fourth.id).status, 'canceled');
+  assert.equal(api.runs.get(third.id).status, 'queued');
+  assert.deepEqual(deletedTokens, [41, 41]);
+  assert.equal((await pull({ delivery: 'delivery-life-repo-denied', installationId: 41, repositoryId: 9002 })).status, 403);
+  assert.equal((await pull({ delivery: 'delivery-life-repo-ok', installationId: 41, repositoryId: 9001 })).status, 202);
+
+  const deleted = await lifecycle('delivery-life-deleted', 'installation', { action: 'deleted', installation: { id: 41 } });
+  const deletedBody = await deleted.json();
+  assert.equal(deletedBody.status, 'accepted');
+  assert.ok(deletedBody.canceledRuns >= 1);
+  assert.ok(deletedTokens.includes(41));
+  assert.equal(api.runs.get(third.id).status, 'canceled');
+  assert.equal(api.runs.get(beta.id).status, 'queued');
+  assert.equal((await pull({ delivery: 'delivery-life-deleted-denied', installationId: 41, repositoryId: 9001 })).status, 403);
+
+  const ignored = await lifecycle('delivery-life-created', 'installation', { action: 'created', installation: { id: 99 } });
+  assert.equal(ignored.status, 202);
+  assert.deepEqual(await ignored.json(), { status: 'ignored' });
+});
+
+test('GitHub lifecycle webhooks abort and cancel active runs', async (t) => {
+  const registry = createGitHubInstallationRegistry();
+  registry.bindSync({ installationId: 51, repositoryId: 9501, tenantId: 'local' });
+  const canceledCallbacks = [];
+  const aborted = [];
+  let started;
+  const startedRun = new Promise((resolve) => { started = resolve; });
+  const { base, api } = await withApi(t, {
+    githubWebhookSecret: webhookSecret,
+    githubInstallationRegistry: registry,
+    cancelExecution: (runId) => canceledCallbacks.push(runId),
+    execute: (run, signal) => new Promise((resolve) => {
+      started(run.id);
+      signal.addEventListener('abort', () => { aborted.push(run.id); resolve(); });
+    }),
+  });
+  const accepted = await postWebhook(base, {
+    delivery: 'delivery-active-1',
+    body: JSON.stringify({
+      action: 'opened',
+      installation: { id: 51 },
+      repository: { id: 9501, full_name: 'acme/app' },
+      pull_request: { number: 42, head: { sha: 'd'.repeat(40) } },
+    }),
+  });
+  assert.equal(accepted.status, 202);
+  const { id } = await accepted.json();
+  await startedRun;
+  await waitFor(() => api.runs.get(id)?.status === 'running');
+  const suspended = await postWebhook(base, {
+    delivery: 'delivery-active-suspend',
+    event: 'installation',
+    body: JSON.stringify({ action: 'suspend', installation: { id: 51 } }),
+  });
+  assert.equal(suspended.status, 202);
+  assert.equal((await suspended.json()).canceledRuns, 1);
+  await waitFor(() => api.runs.get(id)?.status === 'canceled');
+  assert.ok(canceledCallbacks.includes(id));
+  assert.ok(aborted.includes(id));
+});
+
+test('GitHub webhook accepts primary or previous signature secrets without logging them', async (t) => {
+  const previousSecret = 'e'.repeat(64);
+  const logs = [];
+  const logger = {
+    info: (...args) => logs.push(JSON.stringify(args)),
+    error: (...args) => logs.push(JSON.stringify(args)),
+  };
+  const { base, api } = await withApi(t, {
+    githubWebhookSecret: [webhookSecret, previousSecret],
+    logger,
+    scheduleRuns: false,
+  });
+  const body = JSON.stringify(pullRequestPayload);
+  assert.equal((await postWebhook(base, { delivery: 'delivery-rotate-1', body, signature: sign(webhookSecret, body) })).status, 202);
+  assert.equal((await postWebhook(base, { delivery: 'delivery-rotate-2', body, signature: sign(previousSecret, body) })).status, 202);
+  assert.equal((await postWebhook(base, { delivery: 'delivery-rotate-3', body, signature: sign('f'.repeat(64), body) })).status, 401);
+  assert.equal(api.runs.size, 2);
+  const serialized = JSON.stringify([...api.runs.values()]);
+  for (const secret of [webhookSecret, previousSecret]) {
+    assert.equal(logs.join('').includes(secret), false);
+    assert.equal(serialized.includes(secret), false);
+  }
+  assert.throws(() => createApi({
+    token,
+    workerToken: 'b'.repeat(64),
+    store: { persist: async () => {} },
+    execute: async () => {},
+    githubWebhookSecret: [webhookSecret, previousSecret, 'g'.repeat(64)],
+  }), /GITHUB_WEBHOOK_SECRET/);
+  assert.throws(() => createApi({
+    token,
+    workerToken: 'b'.repeat(64),
+    store: { persist: async () => {} },
+    execute: async () => {},
+    githubWebhookSecret: [webhookSecret, webhookSecret],
+  }), /distinct/);
 });

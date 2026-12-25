@@ -1,6 +1,17 @@
 # Progress
 
-## Current Session
+## Current Phase 1 update — 2026-12-25
+
+Local worktree evidence only; external staging exit gate remains open.
+
+- **1A:** Persisted principal lookup and tenant registry are wired into API authentication and runtime store seeding. PostgreSQL integration and principal-lookup tests passed locally. Production migration ownership by `agn_migrator` remains unverified.
+- **1B:** GitHub installation bindings, token cache, and HMAC helpers are wired into webhook ingress. Numeric installation/repository binding resolution, `GITHUB_WEBHOOK_SECRET_PREVIOUS` rotation, lifecycle-triggered token invalidation, and cancellation of matching active runs are implemented. Bindings and lifecycle state remain in-memory; live GitHub App ingress is not proven.
+- **1C:** `redis@6.4.0` is pinned; `src/valkey-rate-limiter.js` and the async shared limiter are wired at API, webhook, auth, and run-create call sites with per-tenant/per-installation keys and fail-closed 503 behavior when `VALKEY_URL` is configured. No live Valkey server or real multi-replica cutoff test was run; active-run concurrency remains process-local, and the Temporal fairness proposal is not implemented.
+- **1D:** Compose worker hardening now sets `user: pwuser`, `AGN_CHROMIUM_SANDBOX: "true"`, `shm_size: 2gb`, and attaches `infra/security/playwright-seccomp.json`. Hardened-container launch, runtime sandbox behavior, and egress denial remain unverified; the Playwright image is still mutable and below the roadmap target.
+- **1E:** Proposal-only staging manifest, CI gap analysis, and six-gate checklist remain; no external staging deployment or two-tenant gate run completed.
+- **Verification:** with disposable PostgreSQL at `postgresql://tarun@localhost:5432/agn_test`, `npm test` completed 247 tests: 235 passed, 0 failed, 12 skipped. Default `npm test` without external services: 247 tests, 211 passed, 0 failed, 36 skipped. `npm run typecheck` passed. Skips are optional Temporal/worker-browser suites. These checks are not staging evidence.
+
+## Prior session — 2026-11-27
 
 **Date:** 2026-11-27
 **Status:** Phase 0 CI is green after merging PR #1. The workflow passed unit, PostgreSQL, browser, Compose configuration/runtime smoke, Temporal, Docker build, and image-scan jobs. The API image now includes the Compose migration scripts, and the image-scan job reclaims Docker disk space before rebuilding scan images. The Tailwind 3 transitive Picomatch advisory remains development-only and is handled by the scoped audit check. Phase 1 per-tenant API store routing was merged in PR #7; local CI and all eight GitHub CI jobs passed, including PostgreSQL multi-tenant end-to-end coverage. GitHub webhook tenant routing was then merged in PR #9 (`d07a04e`) after GitHub Actions run `46045905512` passed all eight jobs: pull-request webhooks route each repository through its `GITHUB_TENANTS`-mapped tenant store with per-route or global installation binding and default-tenant fallback.
@@ -22,6 +33,17 @@
 - Covered routing, route-level/global installation enforcement, default-tenant fallback, cross-tenant delivery handling, and constructor rejection of routes without a configured tenant store in webhook unit tests alongside configuration parse tests. Local validation: full unit suite 198 tests / 179 passed / 19 environment-dependent skips; the PostgreSQL integration file also ran against a disposable local PostgreSQL 17 cluster (5/5 passing), and `npm run ci:local` finished RESULT: PASS.
 - Merged PR #9 (`d07a04e`) after GitHub Actions run `46045905512` passed all eight jobs, with its unit job covering the new repository-tenant webhook routing suite.
 - Added `AUTH_RATE_LIMIT` for process-local fixed-window throttling of costly authenticated routes while preserving unauthenticated, static, health, and run polling behavior. Added configuration wiring, focused route-budget tests, Compose/.env documentation, and updated S9 documentation. Local validation: `npm test` passed 180 with 19 environment-dependent skips; `npm run ci:local` passed.
+
+## Historical Phase 1 workstream snapshot — 2026-12-24 (superseded by 2026-12-25 update)
+
+Local worktree evidence only; external staging exit gate remains open.
+
+- **1A:** Tenant registry and SECURITY DEFINER principal lookup artifacts are present. PostgreSQL integration and adversarial probes passed locally. Lookup is not wired into the server auth path; migration owner `agn_migrator` remains unverified in production.
+- **1B:** Local in-memory immutable-ID binding, token-cache, and HMAC helpers plus focused tests are present. They are not wired into webhook ingress; lifecycle events do not invalidate cached tokens, state is not durable, and no live App ingress was exercised.
+- **1C:** Rate-limiter module and Temporal fairness proposal exist. Lane reports typecheck pass and focused tests 5/5 against shared in-memory fake state; no Valkey package/server or real multi-replica test was verified. Integration remains pending; live API still uses process-local limits.
+- **1D:** Chromium sandbox enforcement and seccomp profile are present. Current Compose does not attach the profile; staging egress/sandbox behavior remains unverified.
+- **1E:** Proposal-only staging manifest, CI gap analysis, and six-gate checklist are present. No external staging deployment or two-tenant gate run completed.
+- **Verification:** with disposable PostgreSQL at `127.0.0.1:55432`, `npm test` passed 214 of 226 tests, failed 0, skipped 12; `npm run typecheck` passed. Skips are optional Temporal/worker-browser suites. These checks are not staging evidence.
 
 ## Completed
 
