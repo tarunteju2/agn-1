@@ -1,6 +1,6 @@
 # Playwright runner hardening plan
 
-Status: phase 1D design handoff with local Compose attachment; runtime validation still pending. Do not treat this document as deployed isolation. The `worker` service in `docker-compose.yml` now sets `user: pwuser`, `AGN_CHROMIUM_SANDBOX: "true"`, `shm_size: 2gb`, and `seccomp=./infra/security/playwright-seccomp.json`; container launch and egress behavior under that profile are not verified, and no second runner definition should be added.
+Status: phase 1D design handoff with Compose attachment; a smoke run under the profile passed locally and in CI `compose-runtime-smoke` on 2026-12-25, but full runtime validation is pending. Do not treat this document as deployed isolation. The `worker` service in `docker-compose.yml` now sets `user: pwuser`, `AGN_CHROMIUM_SANDBOX: "true"`, `shm_size: 2gb`, `cap_add: [SYS_CHROOT]`, and `seccomp=./infra/security/playwright-seccomp.json`; egress behavior under that profile is not verified, and no second runner definition should be added.
 
 ## Audit snapshot
 
@@ -13,7 +13,7 @@ Status: phase 1D design handoff with local Compose attachment; runtime validatio
 
 ## Existing Compose boundary and migration conflict
 
-`docker-compose.yml` already defines `worker`; do not add another service there. Existing worker has `init: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, read-only root, and attaches to `fleet` plus `sut`, not the `control` network used by Postgres. It now sets `shm_size: 2gb` and attaches `seccomp=./infra/security/playwright-seccomp.json`; it has no `/mnt/ramdisk`. Compose defines no Valkey service (`VALKEY_URL` is an opt-in external URL), Postgres and any operator-provisioned Valkey must stay off runner networks, and API and Temporal UI published ports bind to `127.0.0.1`. These are existing/local properties, not proof of Phase 1D completion or runtime verification.
+`docker-compose.yml` already defines `worker`; do not add another service there. Existing worker has `init: true`, `cap_drop: [ALL]`, `cap_add: [SYS_CHROOT]`, `no-new-privileges:true`, read-only root, and attaches to `fleet` plus `sut`, not the `control` network used by Postgres. It now sets `shm_size: 2gb` and attaches `seccomp=./infra/security/playwright-seccomp.json`; it has no `/mnt/ramdisk`. Compose defines no Valkey service (`VALKEY_URL` is an opt-in external URL), Postgres and any operator-provisioned Valkey must stay off runner networks, and API and Temporal UI published ports bind to `127.0.0.1`. These are existing/local properties, not proof of Phase 1D completion or runtime verification.
 
 When adopting roadmap `compose.yaml` v2, migrate the existing worker rather than duplicating it. Validate the complete stack and connectivity before switching files: current network names/layout (`control`, `fleet`, `sut`, `edge`) differ from target `control_net` / `runner_net`, and runner needs narrowly scoped access to dispatch, SUT, and artifact endpoints without reaching Postgres or Valkey.
 
@@ -23,7 +23,7 @@ A proposal skeleton now exists at `infra/staging/COMPOSE-MANIFEST-SKELETON.yaml`
 
 1. Bind every published development port explicitly to `127.0.0.1`; leave stateful services unpublished unless local operator access requires a loopback-only port.
 2. Define `control_net` with `internal: true`. Put Postgres and Valkey there; keep runner off that network. Define isolated `runner_net` for runner plus only required dispatch/SUT/artifact endpoints. Never attach runner to a DB/Valkey network and never set `ipc: host`.
-3. Runner runtime: `user: pwuser`, `init: true`, dedicated `shm_size: "2gb"`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true, seccomp=./infra/security/playwright-seccomp.json]`, and read-only root filesystem where compatible.
+3. Runner runtime: `user: pwuser`, `init: true`, dedicated `shm_size: "2gb"`, `cap_drop: [ALL]`, `cap_add: [SYS_CHROOT]` for the pinned seccomp profile's `chroot` rule, `security_opt: [no-new-privileges:true, seccomp=./infra/security/playwright-seccomp.json]`, and read-only root filesystem where compatible.
 4. Keep Chromium sandbox enabled. Wire `AGN_CHROMIUM_SANDBOX: "true"`; launch helper enforces the literal option and fails if this variable is set to another value.
 5. Add `tmpfs: [/mnt/ramdisk:rw,noexec,nosuid,size=1g]` for transient browser/agent artifacts. Do not place secret-equivalent traces in a public volume.
 6. On any MCP/agent browsing path, pass `--no-webmcp` and verify resulting browser launch arguments. Current smoke runner does not expose an MCP browsing path.
@@ -37,12 +37,12 @@ A proposal skeleton now exists at `infra/staging/COMPOSE-MANIFEST-SKELETON.yaml`
 ## Supply-chain gaps to close
 
 - Runner base is a mutable version tag, not an immutable digest; Playwright image and npm package are currently 1.56.1, below roadmap target.
-- `.github/workflows/ci.yml` pins GitHub Actions by major tags (`@v4`), not full commit SHAs.
+- `.github/workflows/ci.yml` pins GitHub Actions by major tags (for example `actions/checkout@v5`), not full commit SHAs.
 - CI builds runner image and runs Trivy 0.58.1, but scan is advisory (`--exit-code 0`) and ignores unfixed findings. No blocking severity baseline is enforced.
 - CI emits an npm CycloneDX SBOM; no runner-container SBOM generation/attestation is present in the workflow.
 - A disabled draft supply-chain workflow exists, but no Cosign signing, build provenance attestation, or image-admission signature verification is executable/enforced.
 - No container push/promotion path is defined in CI; image build/scan are local CI tags. Add digest promotion only after scan gates, SBOM/provenance publication, and signature verification are wired.
-- Seccomp is sourced and pinned, and Compose now attaches it to the worker; runtime behavior under `pwuser`, `chromiumSandbox: true`, `shm_size: 2gb`, and the attached profile remains to be verified in Docker/Linux CI.
+- Seccomp is sourced and pinned, and Compose attaches it to the worker. The pinned profile allows `chroot` only with `CAP_SYS_CHROOT`, so Compose grants `cap_add: [SYS_CHROOT]`; a smoke run under `pwuser`, `chromiumSandbox: true`, `shm_size: 2gb`, and the attached profile passed locally and in the CI `compose-runtime-smoke` job on 2026-12-25. Egress-denial probes and load testing remain pending.
 
 ## Verification gate for v2
 
