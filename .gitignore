@@ -26,3 +26,11 @@ test-results/
 .claude/worktrees/
 .firecrawl/
 HANDOFF-*.md
+.gstack/
+.archify/
+.tmp-dbg-artifacts/
+
+# Generated frontend assets (npm run build:css / build:frontend)
+public/client.js
+public/client.js.map
+public/tailwind.generated.css
