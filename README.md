@@ -1,143 +1,116 @@
 # Agnos
 
-Runnable local foundation for autonomous AI QA platform. Architecture: [`architecture.md`](./architecture.md). Current stage and readiness: [`docs/current-stage.md`](./docs/current-stage.md).
+**Know when a change breaks the experience.** Agnos is an early-stage, local-first foundation for autonomous software quality assurance—built to run browser checks, capture useful evidence, and make failures easier to investigate.
 
-## Run local end-to-end slice
+<p align="center">
+  <img src="docs/screenshots/agnos-demo.gif" width="820" alt="Agnos interface preview cycling through the landing page and browser run console">
+</p>
 
-Requires Node.js 22+. Browser worker uses Playwright; install Chromium once. No Docker required for native local mode.
+> [!WARNING]
+> **Agnos is not production-ready.** Today’s working slice runs a fixed browser smoke check against a configured test site. AI-driven exploration, self-healing tests, and repair proposals are not implemented.
 
-```sh
-cp .env.example .env
-# Replace both placeholders with distinct secrets:
-# API_TOKEN=$(openssl rand -hex 32)
-# WORKER_TOKEN=$(openssl rand -hex 32)
-# Alternatively, replace API_TOKEN with tenant-bound role principals (JSON; tenantId may vary by principal):
-# API_TOKEN=
-# API_TOKENS='[{"token":"<64-hex-token>","tenantId":"local","role":"read-only"}]'
-npm ci
-npx playwright install chromium
+**Explore:** [What works today](#what-you-can-try-today) · [Run locally](#try-it-locally) · [Project status](#project-status)
+
+---
+
+## Why Agnos?
+
+Browser tests can catch real user-facing regressions, but a failed check is only useful if a team can understand what happened. Agnos is exploring a more evidence-centered workflow: run checks in a controlled browser, preserve the outcome, and give developers a practical place to inspect it.
+
+The long-term idea is to connect code changes to relevant browser journeys and reduce the manual work of keeping those checks trustworthy. That is the direction of the project—not a description of capabilities that already ship.
+
+## What you can try today
+
+- Start a deterministic smoke run locally or accept a signed GitHub pull-request webhook.
+- Run the check in a separate Playwright worker against a configured target.
+- Follow run status, browse history, and cancel a run from the local console.
+- Inspect a structured result, browser trace, and failure screenshot.
+- Use local JSONL storage, or configure PostgreSQL for durable run and audit data with tenant-scoped access controls.
+- Optionally report results to GitHub and use Temporal orchestration.
+
+**The boundary today:** this is one fixed smoke suite, not a general-purpose test runner. Agnos does not yet generate tests, autonomously explore applications, heal broken tests, or fix application code. PostgreSQL-backed tenant controls are implemented, but they do not establish production-grade multi-tenant isolation.
+
+## How a run works
+
+```mermaid
+flowchart LR
+  A[Operator or GitHub pull request] --> B[Agnos API]
+  B --> C[Run record]
+  B --> D[Playwright worker]
+  D --> E[Configured test site]
+  D --> F[Result and browser evidence]
+  F --> G[Local console or optional GitHub status]
 ```
 
-`API_TOKENS` may contain principals for multiple tenant IDs. The API creates a tenant-bound store for each configured tenant and scopes authenticated run, audit, metric, and cancellation operations to the principal's tenant. In JSONL mode, `TENANT_ID` uses `STATE_FILE`; other tenant IDs use `STATE_FILE.<tenantId>`. `GITHUB_TENANTS` optionally maps GitHub repositories to tenants as a JSON array of `{ "tenantId": "...", "repositories": ["owner/name", ...], "installationId": 123 }` entries: a matching pull request is created in that entry's tenant store, its installation ID must match the entry's ID when set (otherwise the global `GITHUB_INSTALLATION_ID`), and unmapped repositories fall back to the default `TENANT_ID`; delivery deduplication stays tenant-scoped. Every tenant still shares one webhook secret and one GitHub App credential set, `RUN_ORCHESTRATOR=temporal` supports one tenant per API process, and tenant membership lifecycle remains static configuration rather than managed identity.
+The API accepts and tracks a run; the worker performs the browser check and saves its evidence. PostgreSQL and Temporal are optional modes, not prerequisites for the basic local setup. The [architecture document](architecture.md) describes the broader proposed system and clearly includes work that has not been built.
 
-In three terminals from project directory, start fixture, worker, and API. Scope worker environment to worker settings only; do not pass API, database, GitHub, or provider credentials to it:
+## Try it locally
 
-```sh
-set -a; . ./.env; set +a; npm run fixture
-set -a; . ./.env; set +a
-env -i PATH="$PATH" HOME="$HOME" TMPDIR="${TMPDIR:-/tmp}" \
-  SUT_BASE_URL="$SUT_BASE_URL" \
-  WORKER_HOST="${WORKER_HOST:-127.0.0.1}" WORKER_PORT="${WORKER_PORT:-4100}" \
-  ARTIFACT_DIR="${ARTIFACT_DIR:-./data/artifacts}" \
-  ARTIFACT_RETENTION_RUNS="${ARTIFACT_RETENTION_RUNS:-50}" \
-  ARTIFACT_RETENTION_DAYS="${ARTIFACT_RETENTION_DAYS:-30}" \
-  ARTIFACT_MAX_BYTES="${ARTIFACT_MAX_BYTES:-2147483648}" \
-  WORKER_MAX_CONCURRENCY="${WORKER_MAX_CONCURRENCY:-1}" \
-  WORKER_MAX_QUEUE="${WORKER_MAX_QUEUE:-8}" \
-  WORKER_MAX_LOCK_WAITERS="${WORKER_MAX_LOCK_WAITERS:-8}" \
-  BROWSER_LAUNCH_TIMEOUT_MS="${BROWSER_LAUNCH_TIMEOUT_MS:-30000}" \
-  bash -c 'IFS= read -r -s -p "Worker token: " WORKER_TOKEN || { printf "\\n" >&2; exit 1; }; printf "\\n"; [ -n "$WORKER_TOKEN" ] || { printf "Worker token is required\\n" >&2; exit 1; }; export WORKER_TOKEN; exec node src/worker.js'
-set -a; . ./.env; set +a; npm start
-```
+**You’ll need:** Node.js 22 or later and Chromium installed through Playwright. Docker is not required for native local mode.
 
-Enter worker token at hidden prompt. It stays out of command arguments and shell history, but remains in worker process environment and may be visible to sufficiently privileged same-host process inspection.
+1. Create local configuration:
 
-Submit run, copy `id` from response, poll status:
+   ```sh
+   cp .env.example .env
+   ```
 
-```sh
-curl -sS -H "Authorization: Bearer $API_TOKEN" -H 'content-type: application/json' \
-  -d '{"suite":"smoke"}' http://127.0.0.1:4000/runs
-curl -sS -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:4000/runs/<run-id>
-curl -sS -X POST -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:4000/runs/<run-id>/cancel
-# Download a listed artifact (for example, result.json):
-curl -sS -OJ -H "Authorization: Bearer ***" \
-  http://127.0.0.1:4000/runs/<run-id>/artifacts/result.json
-```
+2. In `.env`, set distinct, random values for `API_TOKEN` and `WORKER_TOKEN`. Keep this file local; do not commit it.
 
-## Frontend
+3. Install dependencies and the browser:
 
-The API serves static shells for the landing page (`/`), token login (`/login`), and authenticated run console (`/console`) from `public/`. The same-origin esbuild bundle is served at `/client.js` with `/tailwind.generated.css`; it is built from `frontend/main.jsx`, and the console is rendered and controlled by React components in `frontend/console.jsx`. The console uses the shared styles and reduced-motion rules in `public/styles.css` and `public/theme.css`; it has no inline scripts or styles and remains compatible with the strict CSP. It launches the fixed smoke suite, follows dispatch, cancels active runs, lists run history, downloads artifacts, shows the audit trail, and lists dead-lettered GitHub status reports with a confirmed retry action. Login validates `GET /health`, keeps the token in `sessionStorage`, and never stores it in URLs or `localStorage`. Console requests—including artifact downloads—send the token only in the `Authorization` header. No user accounts or cookies yet. `npm start` and `npm run dev` build the frontend bundle automatically; open <http://127.0.0.1:4000/>.
+   ```sh
+   npm ci
+   npx playwright install chromium
+   ```
 
-Run console component and interaction tests with `npm run test:console`. These Playwright tests use a same-origin static test server and mock only API responses. The configured SUT smoke browser suite remains `npm run test:browser` with `SUT_BASE_URL` set.
+4. In three terminals, from the repository root, start the fixture, worker, and API:
 
-Run API tests with `npm test`. `WORKER_BROWSER_TEST=1 npm test` also runs the hardened-worker Chromium tests; `TEST_DATABASE_URL=... npm test` runs the PostgreSQL integration and API-plus-PostgreSQL end-to-end tests. `npm run test:browser` runs the standalone Playwright suite against `SUT_BASE_URL`. The current default `npm test` run reports 247 tests total: 211 pass, 36 skipped, and 0 failed. The 2026-11-08 matrix is historical: 137 tests total; preserve that date when comparing older results. With a disposable PostgreSQL 17 instance and `TEST_DATABASE_URL`, the current run reports 247 tests total: 235 pass, 12 skipped, and 0 failed. `WORKER_BROWSER_TEST=1` remains opt-in; Temporal tests require `TEMPORAL_ADDRESS`. `npm run ci:local` passes with frontend typecheck/builds, console browser tests, syntax checks, audit, default tests, and Compose validation for default, `temporal`, and `backup` profiles; its browser-worker and PostgreSQL sections remain skipped unless explicitly configured. The five live Temporal tests run when `TEMPORAL_ADDRESS` points at a live frontend and passed against a local headless dev server on `127.0.0.1:7233`; they include a mid-execution cancellation. The four `test/e2e-postgres.test.js` tests passed in three consecutive runs. Per-file counts include `test/server.test.js` 99, `test/e2e-postgres.test.js` 6, `test/temporal.test.js` 5, `test/temporal-recovery.test.js` 8, `test/redact.test.js` 8, `test/worker-browser.test.js` 8, `test/api-principal-lookup.test.js` 7, `test/github-installations.test.js` 9, `test/rate-limiter.test.js` 8, and `test/tenant-registry.test.js` 9. `npm run ci:local` runs syntax checks, `npm audit`, `npm test`, and Compose validation for the default, `temporal`, and `backup` profiles in one command. CI (`.github/workflows/ci.yml`) runs a high-severity dependency audit, unit tests, PostgreSQL integration tests, the browser worker and suite, Compose config validation for three profiles, a default-stack Compose runtime smoke run, live Temporal tests, image builds, SBOM generation, and an advisory Trivy image scan, with per-job timeouts; it triggers on pushes to `main` and `phase-0-baseline` and on pull requests. The repository is at `github.com/tarunteju2/agn-1`; remote run `42519700839` completed all seven jobs that existed on 2026-11-08, and after adding `compose-runtime-smoke`, runs `51708492144` (PR) and `51708482412` (push) passed all eight jobs on 2026-12-25. Every job's commands, the image builds, and the full `temporal` Compose boot were also executed locally, and `npm audit` reported zero vulnerabilities at that time. As of 2026-11-17, full `npm audit --audit-level=high` reports high-severity development-dependency findings in Tailwind 3's transitive glob-scanning chain; production-only `npm audit --omit=dev --audit-level=high` passes. See `docs/known-issues.md`.
+   ```sh
+   npm run fixture
+   npm run worker
+   npm start
+   ```
 
-To use PostgreSQL instead of JSONL, apply versioned migrations as an admin role, create the non-superuser application role, then run the API as that role:
+   The worker prompts for its token without displaying it.
 
-```sh
-export ADMIN_DATABASE_URL='postgres://admin:password@127.0.0.1:5432/agnos'
-export APP_DATABASE_PASSWORD="$(openssl rand -hex 32)"
-npm run db:init
-npm run db:role
-export DATABASE_URL="postgres://agnos_app:${APP_DATABASE_PASSWORD}@127.0.0.1:5432/agnos"
-npm start
-```
+5. Open <http://127.0.0.1:4000/> and use the local fixture as the smoke-test target.
 
-`db:init` applies `db/migrations/*.sql` in order under an advisory lock and records each version and SHA-256 checksum in `schema_migrations`. Re-running is safe; a changed applied migration is rejected. `db:role` creates or updates `agnos_app` with `NOSUPERUSER`, `NOBYPASSRLS`, no role memberships, `SELECT`, `INSERT`, and `UPDATE` on `runs`, and `SELECT`/`INSERT` on `audit_events`. It refuses to run if the app role owns either table or forced RLS is missing. On startup the API also refuses a PostgreSQL role that is a superuser, has `BYPASSRLS`, owns either table, or is a member of a privileged role, and verifies RLS, forced RLS, and the tenant policy on both tables.
+For the complete environment settings, isolated worker setup, PostgreSQL, Temporal, GitHub integration, and Compose instructions, see the [current stage report](docs/current-stage.md).
 
-PostgreSQL mode uses leased claims, persists attempt counts, retries transient worker failures with exponential backoff, extends running leases with a heartbeat fenced by the current worker ID and attempt, and requeues expired leases. When every healthy fleet worker is at capacity, the worker pool returns no lease and the dispatcher defers the claimed run with `next_attempt_at = now() + RUN_RETRY_BASE_MS` (raised to at least one poll interval) without consuming an attempt (PostgreSQL store only; JSONL mode keeps the ordinary retryable-failure path). Run listing, single-run reads, cancellation lookup, and artifact lookup query PostgreSQL, so separate API processes share run state. Cancellation sends a tenant-scoped PostgreSQL notification; the owning process aborts its local worker request immediately, with the heartbeat as fallback if the listener is unavailable. Tune with `RUN_MAX_ATTEMPTS`, `RUN_RETRY_BASE_MS`, `RUN_LEASE_MS`, and `RUN_HEARTBEAT_MS`. PostgreSQL connections use configurable connection, statement/query, and idle timeouts (`DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `DB_IDLE_TIMEOUT_MS`; see `.env.example`).
+## Project status
 
-PostgreSQL integration tests run when `TEST_DATABASE_URL` is set to an admin URL: `TEST_DATABASE_URL=... npm test`. They create a temporary `NOBYPASSRLS` role, verify tenant isolation as that role, assert tenant-scoped cancellation notification delivery, and verify migration 009's persisted delivery-ID length constraint through both store validation and direct SQL. The latest disposable PostgreSQL 17 run reports 247 tests total: 235 pass, 12 skipped, and 0 failed. The 12 skips are seven browser-worker tests and five Temporal tests; enable them with `WORKER_BROWSER_TEST=1` and `TEMPORAL_ADDRESS`. The API-plus-PostgreSQL end-to-end file (`test/e2e-postgres.test.js`) is 6 tests and passed in the current local PostgreSQL run. Capacity deferral is unit-tested, its PostgreSQL `defer()` path is integration-tested, and a live API-plus-PostgreSQL drill with a fake worker reporting full capacity left the run `queued` with `attempts=0` and no execute call, then completed after capacity was freed. A worker HTTP `429` is classified as deferrable capacity, so it also returns a PostgreSQL run to `queued` without consuming an attempt. A multi-worker fleet at capacity was not exercised.
+Agnos is a working foundation under active development. The Phase 1 foundation is in progress; its exit gate is still open. A live GitHub App integration and an externally deployed multi-tenant environment have not been verified. Tenant membership is not a managed identity lifecycle, Temporal mode supports one tenant per API process, and some runtime coordination remains process-local.
 
-## Temporal mode
+Use only operator-controlled test applications and synthetic data. Browser traces and screenshots can contain sensitive page content, so treat saved artifacts as sensitive. The worker has defensive controls, but this project has not been security-reviewed or load-tested for production use. **Do not expose the API or worker publicly.**
 
-`RUN_ORCHESTRATOR` selects the orchestration adapter: `postgres` (default) or `temporal`. Temporal mode requires `DATABASE_URL` and `TEMPORAL_ADDRESS`, and never starts the PostgreSQL dispatcher. PostgreSQL remains the source of truth for run state. One workflow runs per run with workflow ID equal to the run ID on task queue `agnos-runs`. Start a local Temporal dev server on `127.0.0.1:7233`, then:
+## Contributing and project docs
+
+If you’re interested in autonomous QA, browser-test reliability, or making this foundation easier to evaluate, the most useful first step is to run the local smoke check and explore the code. Before proposing changes, check the current limitations and stage evidence:
+
+- [Current stage and validation evidence](docs/current-stage.md)
+- [Known issues](docs/known-issues.md)
+- [Architecture and proposed direction](architecture.md)
+- [Product idea brief](docs/mirofish/startup-idea.md)
+- [Local environment variables](.env.example)
+
+There is no checked-in `CONTRIBUTING.md` or license file, so this README does not claim a formal contribution policy or license. Please open an issue to discuss a substantial change before investing in a large implementation.
+
+## Development checks
 
 ```sh
-# DATABASE_URL must already point at PostgreSQL.
-export TEMPORAL_ADDRESS=127.0.0.1:7233
-export RUN_ORCHESTRATOR=temporal
-npm start
+npm test
+npm run typecheck
+npm run ci:local
 ```
 
-The API starts a workflow when a run is created; a start failure marks the run failed and returns `503`. Queued runs restored at boot get idempotent workflow starts, with boot-time failures logged. A periodic expired-lease recovery loop (`TEMPORAL_RECOVERY_MS`, default 30000, range 5000-3600000) requeues or starts recovered runs. Cancellation stays PostgreSQL-authoritative, with a best-effort Temporal workflow cancel. SDK packages are pinned to `@temporalio/client`, `@temporalio/worker`, `@temporalio/workflow`, and `@temporalio/activity` 1.25.0. In Compose, `docker compose --profile temporal up --build` starts optional Temporal services; set `RUN_ORCHESTRATOR=temporal` and `TEMPORAL_ADDRESS=temporal:7233`. Compose config validation passes for both profiles. The Temporal auto-setup image configuration was boot-tested standalone on 2026-11-06 against a disposable PostgreSQL container: gRPC became ready and the `default` namespace was describable. The full `temporal` profile with API, worker, fixture, PostgreSQL, Temporal, and Temporal UI booted end-to-end on 2026-11-08: `POST /runs` returned `202`, the run reached `passed` in about two seconds, `result.json` downloaded with HTTP 200, and Temporal reported workflow ID equal to the run ID, type `runWorkflow`, task queue `agnos-runs`, status `COMPLETED`, result `passed`. The first boot exposed that the Alpine API image cannot load Temporal's glibc-only native core bridge; `Dockerfile.api` now uses `node:22-bookworm-slim`. A live native drill on 2026-11-06 also passed with a non-superuser `agnos_app` role: a second run canceled immediately ended `canceled` in PostgreSQL with `cancel_requested_at` set and no live lease; Temporal also recorded `COMPLETED` with result `canceled` because cancellation is finalized inside a non-cancellable scope, not `CANCELED`. Residual Temporal risks: cancellation is cooperative, the recovery loop is unit-tested rather than fault-injected, and no live GitHub App was exercised.
+Some integration checks need optional services or environment variables. A configured check is not proof that every optional integration has run; see the dated results and limitations in the [current stage report](docs/current-stage.md).
 
-Logical backups use `pg_dump` custom format. `BACKUP_DATABASE_URL` (or `ADMIN_DATABASE_URL`) is required; `BACKUP_DIR` defaults to `./data/backups`, and `BACKUP_RETENTION` defaults to 7 files:
+---
 
-```sh
-BACKUP_DATABASE_URL="$ADMIN_DATABASE_URL" npm run db:backup
-```
+### Reference: screenshots shown in the preview
 
-The helper writes `agnos-<timestamp>.dump` with a mode-restricted directory and sets the dump file to `0600`, removes partial output on failure, rejects empty output, and prunes older `.dump` files. Credentials pass through `PG*` environment variables, not argv. It requires `pg_dump` on the host. Live backups were executed on 2026-11-02 (8,294-byte custom-format dump) and re-executed on 2026-11-03 (12,959-byte dump) against disposable PostgreSQL 17.11 clusters; retention pruning was verified.
+- [Landing page](docs/screenshots/hero-1440.png)
+- [Running browser check](docs/screenshots/console-running.png)
+- [Run console](docs/screenshots/console-1920.png)
 
-A restore drill uses `pg_restore` with `--clean --if-exists --exit-on-error --single-transaction`. The target and file are explicit, and `RESTORE_CONFIRM=restore` is required because the target's existing objects are dropped:
-
-```sh
-RESTORE_DATABASE_URL='postgres://admin:password@127.0.0.1:5432/agnos_drill' \
-RESTORE_FILE="$PWD/data/backups/agnos-<timestamp>.dump" \
-RESTORE_CONFIRM=restore npm run db:restore
-```
-
-Use a scratch database, not the live one. The whole clean-and-restore runs in one transaction (`--single-transaction`), so a failed restore rolls back instead of leaving a partially restored target. Restore drills were executed on 2026-11-02 and 2026-11-03: the dump restored into a scratch database with run rows, all six migration versions, and forced RLS intact; a second restore over the populated target also succeeded. There is still no schedule, PITR, encryption, or off-host copy.
-
-## Compose
-
-`.env` must contain two distinct random 32+ character tokens, `POSTGRES_PASSWORD`, and `APP_DATABASE_PASSWORD`. `API_PORT` is optional and defaults to `4000`. Compose runs a one-shot `migrate` service that applies migrations as the PostgreSQL admin and creates the non-superuser `agnos_app` role; the API then connects as `agnos_app`. The API environment is an explicit allowlist; admin database credentials stay confined to the `migrate` service. Optional `GITHUB_WEBHOOK_SECRET_PREVIOUS`, `VALKEY_URL`, `RATE_LIMIT_MODE`, `VALKEY_CONNECT_TIMEOUT_MS`, and `TRUST_PROXY` values are passed through; Compose bundles no Valkey service, so an operator must provision one reachable over a Compose network before setting `VALKEY_URL`. The API is attached to the internal `control` and `fleet` networks plus a non-internal `edge` network used only for its loopback-published port; PostgreSQL stays on `control`, and the worker stays on `fleet` plus `sut`, so the worker cannot resolve or reach the database service. Start with `docker compose up --build`. The full stack was booted locally on 2026-11-04 with throwaway credentials and `API_PORT=14000`: migrations and app-role setup completed, a smoke run passed, `result.json` downloaded, and a run survived an API restart. After the API image was switched to default UID 1001, the stack was rebuilt and re-verified: `migrate` exited 0, both services ran as 1001, a smoke run passed, and the artifact download returned 200. The worker now runs with an init process and waits for a fixture HTTP healthcheck before starting; a later boot with both changes also passed a smoke run and artifact download. On 2026-11-08 the default profile was re-verified on the Debian-slim API image: migrations exited 0, a smoke run passed in 911 ms, and `result.json` downloaded with HTTP 200. The API image runs as UID 1001 by default and the worker uses the same UID for `/artifacts`; image-level ownership and the edge network were required for the named volumes and host port to work. Optional `temporal` and `temporal-ui` services sit behind the `temporal` profile: gRPC is not host-published, and the UI is loopback-published on `127.0.0.1:${TEMPORAL_UI_PORT:-8233}`. The default API keeps the PostgreSQL dispatcher because `RUN_ORCHESTRATOR` resolves empty in Compose. The API now has an authenticated `/health` Compose healthcheck. An optional `backup` profile service dumps the database every `BACKUP_INTERVAL_SECONDS` (default 21600) to the `pg_backups` volume as `0600` custom-format files, prunes to `BACKUP_RETENTION` (default 7), and logs each attempt; it was verified end-to-end on 2026-11-08, and dumps remain local (no encryption, off-host copy, or PITR). `docker compose config` passes for the default, `temporal`, and `backup` profiles with throwaway env. The full `temporal` profile with API, worker, fixture, PostgreSQL, Temporal, and Temporal UI booted end-to-end on 2026-11-08 and completed a smoke run through Temporal after the API image moved to `node:22-bookworm-slim`. CI runs remotely on GitHub Actions: run `42519700839` completed all seven jobs successfully on 2026-11-08 (the first run's browser job failed only because `ubuntu-latest` had moved to Ubuntu 26.04, so every job now pins `ubuntu-24.04`). Image signing and load testing remain absent. The bundled fixture sets `FIXTURE_HOST=0.0.0.0` so the worker can reach `fixture:4173`; the Compose worker target is `COMPOSE_SUT_BASE_URL` (default `http://fixture:4173`), independent of the native `SUT_BASE_URL`. Configure an operator-owned SUT service explicitly before using Compose with any other target.
-
-## Implemented
-
-- Loopback-bound API, bearer auth requiring an exact `Bearer <token>` header and comparing SHA-256 digests with a constant-time check, response security headers, bounded JSON bodies.
-- Static landing, token login, and run console pages with strict CSP; the console creates the fixed smoke run, polls status, cancels active runs, lists history, downloads artifacts, shows recent audit events, and retries dead-lettered GitHub status reports with the bearer token kept in session storage.
-- Fixed `smoke` suite input; client cannot pass URL, shell command, repository, or arbitrary suite.
-- Signed GitHub PR webhook ingress (`POST /webhooks/github`) with HMAC-SHA256 verification, delivery-id deduplication, event/action filtering, repository-to-tenant routing through `GITHUB_TENANTS` with per-route or global installation binding, repository-name validation that rejects traversal-shaped owner/repo segments, and bounded payloads. In PostgreSQL mode a cross-process delivery insert race returns the winning run after a tenant-scoped lookup, so one replayed delivery can still create runs for different tenants. Disabled unless `GITHUB_WEBHOOK_SECRET` is set; `GITHUB_WEBHOOK_SECRET_PREVIOUS` is also accepted during rotation. Installation lifecycle events invalidate cached tokens, remove bindings when an installation is suspended/removed or a repository is removed, and cancel matching active runs. Bindings and lifecycle state are in-memory, and live GitHub App ingress is not verified.
-- Optional GitHub App commit-status reporting: RS256 App JWT, cached installation token resolved per run (so `GITHUB_TENANTS` routes can each report through their bound installations), validated status payload, pending status when a PR run is accepted, and final status for the PR head SHA. Rate-limited and transient GitHub responses retry with bounded backoff; status updates for one run are ordered. After five failed final-status deliveries the run is dead-lettered with its last error; authenticated `GET /github/status-reports/dead-letters` lists them and `POST /runs/<id>/status-report/retry` resets and republishes. Descriptions include pass duration and avoid exposing failure details. Requires `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_FILE`, and `GITHUB_INSTALLATION_ID` together, or the first two plus per-route installation IDs in `GITHUB_TENANTS` when no global ID applies; `PUBLIC_BASE_URL` adds run links, which still require bearer authentication.
-- Local append-only JSONL run store and optional PostgreSQL store (`DATABASE_URL`) with tenant column, forced RLS, delivery uniqueness, versioned migrations (`schema_migrations`), and upsert lifecycle; status/list endpoints.
-- PostgreSQL application role `agnos_app` is non-owner, `NOSUPERUSER`, `NOBYPASSRLS`, has no role memberships, and receives only `runs` and `audit_events` DML grants (`INSERT`/`SELECT` on audit events; no update or delete). API startup rejects privileged, owner, or privileged-member database roles and verifies `relrowsecurity`, `relforcerowsecurity`, and the tenant policy on both `runs` and `audit_events`. Integration tests connect as a temporary non-superuser role and assert role safety, RLS isolation, and cross-tenant insert rejection; live PostgreSQL runs on 2026-11-02 and 2026-11-03 passed all three integration tests.
-- PostgreSQL dispatch uses leased claims (`FOR UPDATE SKIP LOCKED`), bounded retries with exponential backoff for transient worker failures, lease heartbeats, expired-lease recovery, and attempt persistence. Heartbeat requires the current worker ID and attempt, so a stale heartbeat cannot extend a newer attempt's lease. Completion and requeue require the claiming worker ID, attempt number, and unexpired lease, so a stale worker cannot overwrite a newer attempt. Completion records the accepted attempt, so retrying the same claim returns the existing terminal row instead of failing after a lost acknowledgement; the dispatcher reads back that row and still publishes the GitHub status. Durable-mode `GET /runs`, `GET /runs/<id>`, cancellation lookup, and artifact lookup read PostgreSQL instead of the process-local Map; `GET /runs` returns the newest 100 tenant rows oldest first. Boot still restores full history for webhook delivery lookup. `RUN_MAX_ATTEMPTS` (default 2), `RUN_RETRY_BASE_MS` (default 1000), `RUN_LEASE_MS` (default 120000), `RUN_HEARTBEAT_MS` (default: one quarter of the lease), and `RUN_CONCURRENCY` (default 1, up to 64 concurrent in-flight runs per API process) tune it. `WORKER_URLS` accepts a comma-separated worker fleet; duplicate URLs are collapsed after normalization, the API probes each worker's authenticated `/health` every `WORKER_HEALTH_MS` (default 10000), routes to the least-loaded healthy worker with local in-flight reservations, and falls back across all workers when every probe fails. When every healthy worker is at its reported capacity, the pool returns no lease; the dispatcher then defers the run without consuming an attempt (PostgreSQL mode only). `WORKER_URL` is the single-worker fallback. At boot and every `ARTIFACT_RECONCILE_MS` (default 300000) the API also reconciles on-disk artifacts for terminal runs whose persisted artifact list is empty: it is add-only, terminal-run-only, skips runs that already list artifacts, and reads only the local filesystem, so evidence written just before a lost completion response remains downloadable. In PostgreSQL mode, terminal GitHub runs record final-status delivery; at boot and every `GITHUB_RECONCILE_MS` (default 300000) the API republishes unreported terminal-run statuses, up to 20 per pass and bounded to five attempts per run. JSONL mode has no durable status-report reconciliation. JSONL mode retains the serialized in-process queue and marks interrupted runs on restart, except runs with a cancellation request, which become canceled. The API-to-worker request is bounded by `EXECUTE_TIMEOUT_MS` (default 120000, range 5000-600000).
-- Optional Temporal orchestration adapter (`RUN_ORCHESTRATOR=temporal`, default `postgres`) with one workflow per run, workflow ID equal to the run ID, and task queue `agnos-runs`. Temporal mode requires `DATABASE_URL` and `TEMPORAL_ADDRESS`, keeps PostgreSQL as the source of truth, and never starts the PostgreSQL dispatcher. A workflow owns the attempt loop, retry backoff, capacity deferral, and cancellation finalization; each attempt is one PostgreSQL-backed claim. Start failure marks the run failed and returns `503`; queued runs at boot get idempotent starts. A periodic expired-lease recovery loop (`TEMPORAL_RECOVERY_MS`, default 30000, range 5000-3600000) requeues or starts recovered runs. Cancellation remains PostgreSQL-authoritative plus a best-effort Temporal cancel; a mid-execution cancellation observed on heartbeat is covered by a live test, and the recovery loop is unit-tested. Packages are pinned to `@temporalio/client|worker|workflow|activity` 1.25.0. Residual risks: cancellation is cooperative, the recovery loop is not fault-injected, and no live GitHub App was exercised.
-- Durable audit trail in PostgreSQL (`audit_events`): append-only for the app role, tenant-scoped RLS, `INSERT`/`SELECT` grants only, and forced row-level security. The API records run creation, cancellation outcomes, artifact download outcomes, and GitHub status-report retries with request ID and minimal metadata (no artifact content or tokens). Authenticated `GET /audit-events` returns the newest 100 tenant events. Artifact downloads fail closed: if an audit insert fails while a store exposes `recordAudit`, the API returns `503` with `{ "error": "Audit unavailable" }` before serving any artifact bytes, for every outcome (run not found, not listed, path escape, run directory unsafe, file missing, succeeded). Run creation also fails closed for both the API and webhook path: `503` is returned before the run is created. The documented trade-off is that an accepted audit row can precede a failed persist. Cancellation and status-report retry audits remain best effort. JSONL mode has no audit store.
-- Authenticated `POST /runs/<id>/cancel` cancels queued runs immediately and marks running runs with `cancelRequestedAt`; completion is forced to `canceled` even if the worker returns a result. Queued cancellation runs the terminal completion hook, so completion metrics and the GitHub final status are recorded immediately. The API aborts its active worker request and, in Temporal mode, requests a best-effort Temporal workflow cancel; another API process receives a tenant-scoped PostgreSQL notification and aborts its local request, with the heartbeat as fallback. The worker closes that run's browser context when the client connection drops. A wedged or external worker process is not forcibly killed.
-- Structured JSON logs for API and worker: one line per API request with `requestId`, method, path, status, and duration, plus lifecycle/error records. Known secrets, authorization/bearer values, password/token/secret keys, database URLs, and configured secret values are redacted before serialization; strings are capped at 2,000 characters. `x-request-id` remains on every API response. No tracing, log shipping, or retention yet.
-- Authenticated `GET /health` checks the durable store when supported and reports `503` rather than `ok` during a database outage. Every API response carries an `x-request-id` (a valid supplied value is echoed, otherwise a UUID is generated), and unexpected handler errors log that ID. Authenticated `GET /metrics` exposes process-local Prometheus counters for accepted/completed runs, run-duration sum/count, and uptime. PostgreSQL dispatcher completions and cancellations of queued runs flow through the same terminal hook, so they increment these counters too. PostgreSQL mode adds tenant-wide current-status gauges, oldest-queued-run age, and pending/exhausted GitHub final-status reports from one aggregate query, plus cancellation-listener connected and reconnect-count gauges; if the aggregate query fails, queue metrics are omitted and the scrape still succeeds. The worker exposes its own authenticated `/metrics`: `agnos_worker_runs_total`, admission rejections, active/queued gauges, browser warmth, and uptime. Process counters reset when a process restarts; there are no dashboards, traces, or alerts.
-- Schema includes `workflow_id`, which Temporal mode populates with the run ID. Planned `idempotency_key`, `environment_lease`, and `cost_budget_cents` fields remain unwired to runtime behavior.
-- Per-run evidence capture: Playwright trace, failure screenshot, result JSON; authenticated `GET /runs/<id>/artifacts/<name>`, allowlisted filenames, path containment, a required real run directory (lstat, symlink rejected and audited as `run_dir_unsafe`), no-follow file opening so a symlink swap between check and read cannot escape the run directory, reconciliation that skips symlinked run directories, count-based and optional age-based retention (`ARTIFACT_RETENTION_RUNS`, `ARTIFACT_RETENTION_DAYS`, with the age cutoff evaluated at each prune pass), and an optional disk budget (`ARTIFACT_MAX_BYTES`) that removes oldest inactive run directories until usage fits. Artifact list appears in each run. Each result carries deterministic evidence — `finalUrl`, `httpStatus`, `readyState`, capped `consoleErrors`, capped `pageErrors`, and same-origin `failedRequests` — and an uncaught page error fails the run. All free-text result fields and failure messages pass through `src/redact.js`, which strips authorization/Bearer values, URL userinfo, JWT shapes, and long hex/base64url runs; traces and screenshots are not redacted.
-- Separate worker service contract with independent secret; loopback bind by default (`WORKER_HOST` override for Compose), a local HTTP target allowlist, and rejection of credential-bearing target URLs. The worker enforces its own admission control: up to `WORKER_MAX_CONCURRENCY` (default 1) browser runs execute concurrently, up to `WORKER_MAX_QUEUE` (default 8) wait, and excess requests receive `429` with `retry-after`. Queued requests drop out when the client disconnects, and artifact pruning excludes active run directories. Each execution clears that run's artifact directory before starting, so a retry that reuses the run ID cannot report a stale screenshot or trace from an earlier attempt. Duplicate requests for the same run ID wait on an in-process per-run lock and execute serially, so concurrent attempts cannot overwrite the same artifact directory; this serialization is per worker process and does not coordinate across worker processes. `WORKER_MAX_LOCK_WAITERS` (default 8, range 0-1024) bounds the per-run lock waiters, and overflow receives `429` with `retry-after`. Authenticated `GET /health` reports active, queued, and configured capacity plus browser warmth. One Chromium process is reused across runs with an isolated context per run and relaunched after a disconnect; a canceled run closes only its context. Chromium launch is bounded by `BROWSER_LAUNCH_TIMEOUT_MS` (default 30000, range 1000-300000), so a hung launch fails the run instead of leaving the worker falsely warm. The browser context blocks service workers, closes WebSocket routes, aborts every request outside the configured SUT origin across pages, and rejects redirected top-level navigation.
-- Deterministic smoke test and local fixture for safe demo.
-
-## Not implemented
-
-PITR, backup encryption, and off-host storage (a logical backup, scratch restore drill, and scheduled local `backup` Compose service were exercised, but backups are not replicated or encrypted), distributed active-run coordination and Temporal fairness, persisted tenant membership/lifecycle, durable installation lifecycle state, per-installation GitHub credentials, multi-tenant Temporal orchestration, AST impact planning, Kubernetes/preview factory, CoW databases and PII scrub pipeline, KMS/BYOK gateway, durable object storage, pre-warmed Kubernetes runner fleet and autoscaling, network-level egress controls, trace/screenshot redaction and artifact encryption, image signing, AI exploration/healing, repair proposals, numeric SLOs, external staging validation, and production operations. Tenant-bound API principals, persisted principal lookup and tenant registry, role-based write authorization, per-tenant API stores, repository-mapped webhook routing with installation lifecycle cancellation, PostgreSQL RLS, and an optional shared Valkey rate limiter with fail-closed behavior are implemented; these do not establish production multi-tenant isolation. No live Valkey server or multi-replica cutoff test was run, active-run concurrency remains process-local, and webhook installation state is in-memory. Temporal is an optional orchestration adapter but not the default; its recovery loop and mid-execution cancellation are tested, and cancellation remains cooperative. GitHub App behavior was tested against a mock API, not a live App. Architecture describes later capabilities as target state; no cloud services or external multi-tenant staging environment have been provisioned.
-
-## Safety limits
-
-This is development software, not production-ready. It rejects `NODE_ENV=production`. Local JSONL persistence is single-process and has no concurrency-safe locking, tenant isolation, retention/backup, or durable queue semantics. PostgreSQL mode enables forced RLS and the API must connect as the non-owner `agnos_app` role; startup rejects a superuser, `BYPASSRLS`, table-owner, or privileged-member role and verifies RLS, forced RLS, and the tenant policy on both tables. Do not weaken that check or point `DATABASE_URL` at a privileged role, because that bypasses tenant isolation. Audit events are append-only through the app role but have no retention policy or export path; keep the role grants as `INSERT`/`SELECT` only. PostgreSQL dispatch is leased, heartbeat-extended, retry-aware, cancellation-aware, and fences stale completion/requeue by worker, attempt, and live lease; terminal completion is idempotent for the accepted attempt. Durable-mode run listing and reads also query PostgreSQL. PostgreSQL queries are bounded by configurable connection, statement/query, and idle timeouts. Temporal mode adds a durable workflow layer but PostgreSQL remains the source of truth; Temporal cancellation is best effort, execution cancellation is cooperative, and the recovery loop is unit-tested rather than fault-injected. Boot still restores full history, and webhook delivery replay consults PostgreSQL after a cross-process insert race while same-process concurrency still returns an accepted placeholder. Cancellation cancels queued runs immediately, marks running runs, aborts the active API-to-worker request, and signals the worker's browser to close on disconnect; another API process receives a tenant-scoped PostgreSQL notification, with the heartbeat as fallback. It is still cooperative: a wedged worker or non-cooperating worker process is not forcibly killed, and a failed notification listener falls back to heartbeat timing. JSONL mode remains in-process: queued runs are requeued after restart, running runs without a cancellation request are marked interrupted, and running runs are not resumed. Artifacts (traces, screenshots, HTML snapshots) can capture page content and credentials; result text is redacted but `trace.zip` and screenshots are not, so treat the artifact volume as sensitive, serve it only through the authenticated endpoint, and use synthetic data. Playwright worker is a separate process/service but native local mode is not an OS sandbox; the non-Temporal Docker configuration was booted locally on 2026-11-04 and the full `temporal` Compose profile on 2026-11-08, but neither has been security-reviewed or load-tested. The worker reuses one Chromium process across runs, so contexts are isolated but a browser crash or compromise affects the whole worker; `WORKER_MAX_CONCURRENCY` defaults to 1 for that reason. Worker capacity, the same-run execution lock, and fleet reservations are process-local; health probes are periodic snapshots and do not coordinate across API processes, and separate workers do not share the same-run lock. Capacity deferral is retry-based on dispatcher polling and consumes no attempt, so a permanently full fleet leaves runs queued indefinitely by design; JSONL mode has no defer path and still exhausts retry attempts. Compose CPU, memory, and PID values are declared and the stack was booted locally, but the limits were not load-tested. The Compose worker now runs as `pwuser` with `AGN_CHROMIUM_SANDBOX=true`, `shm_size: 2gb`, and the repository Playwright seccomp profile attached; the profile permits `chroot` only with `CAP_SYS_CHROOT`, so Compose adds `cap_add: [SYS_CHROOT]` on top of `cap_drop: [ALL]`. With that grant the hardened worker completed a smoke run locally and in the CI `compose-runtime-smoke` job on 2026-12-25; egress isolation and resource limits are still not load-tested. Setting `VALKEY_URL` enables the shared rate limiter and fails closed at startup or request time if Valkey is unavailable; without it, API limits stay process-local fixed-window. `TRUST_PROXY=1` is safe only behind a trusted proxy that overwrites `X-Forwarded-For`. Worker limits navigation and requests by origin and blocks service workers and WebSocket routes in the browser, but DNS rebinding to local aliases, browser-internal traffic, and browser/platform edge cases require network-layer egress enforcement before running untrusted code. Metrics are process-local and require the API bearer token; do not publish them publicly. Structured logs redact known secrets and sensitive keys, but run IDs, repository names, artifact names, and request paths remain observable; treat log output as internal operational data. Use only local, operator-controlled test app and synthetic data. Do not expose API/worker publicly.
+The GIF is assembled from these checked-in screenshots; it is a visual preview, not a recording of a live run.
