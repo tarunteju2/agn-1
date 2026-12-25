@@ -73,3 +73,13 @@
 **Decision:** `.gitignore` covers private keys, service-account JSON, `.vscode/`, `.arena/`, `graphify-out/`, and Playwright output.
 **Reason:** Prevent committed credentials and untracked local state from entering history.
 **Evidence:** `.gitignore`.
+
+## 2026-12-25 — Browser bundle hardening
+
+**Decision:** The shipped console bundle (`public/client.js`) is hardened at build time with BLA (`bla-agents` 3.13.1, `balanced` intensity) by `scripts/harden-frontend.js`, and `Dockerfile.api` builds the bundle with `NODE_ENV=production` and deletes `public/client.js.map`.
+**Reason:** The bundle is the only artifact an outsider can read; the old image build also shipped the full original source inside the unserved sourcemap. Server source stays untouched because the repository is public.
+**Evidence:** `scripts/harden-frontend.js`, `package.json` (`harden:frontend`, `build:release`), `Dockerfile.api` build stage, `test/frontend-hardening.test.js`, `docs/reverse-engineering-hardening.md`; 12/12 `tests/console.spec.js` pass against the hardened bundle.
+
+**Decision:** BLA is a devDependency only; the runtime image never installs it, and hardening is skipped with `BLA_SKIP_FRONTEND_HARDENING=1`.
+**Reason:** The shield is a build step, not a runtime dependency, and must be trivially disableable if it ever breaks a release.
+**Evidence:** `Dockerfile.api` runtime stage (`npm ci --omit=dev`), `scripts/harden-frontend.js` env guard.

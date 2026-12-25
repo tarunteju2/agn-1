@@ -6,8 +6,12 @@ COPY public ./public
 COPY frontend ./frontend
 COPY components ./components
 COPY lib ./lib
-COPY scripts/build-frontend.js ./scripts/build-frontend.js
-RUN npm run build:css && npm run build:frontend
+COPY scripts/build-frontend.js scripts/harden-frontend.js ./scripts/
+# Prod build: no sourcemaps, and the served bundle is BLA-hardened (see docs/reverse-engineering-hardening.md).
+ENV NODE_ENV=production
+RUN npm run build:css && npm run build:frontend \
+    && npm run harden:frontend \
+    && rm -f public/client.js.map
 
 FROM node:22-bookworm-slim
 WORKDIR /app

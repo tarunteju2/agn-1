@@ -19,3 +19,10 @@ test-results
 coverage
 *.log
 .DS_Store
+HANDOFF-*.md
+.gstack
+.remember
+.archify
+.claude
+.tmp-dbg-artifacts
+.playwright-footer-results
