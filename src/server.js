@@ -1351,7 +1351,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
       tenantRegistry = createTenantRegistry({ connectionString: databaseUrl });
       principalResolver = createApiPrincipalResolver({ connectionString: databaseUrl, logger });
       const seeded = await tenantRegistry.seed(tenantIds);
-      for (const tenant of seeded) logger.log(`Seeded tenant ${tenant.id} from configuration`);
+      for (const tenant of seeded) logger.info(`Seeded tenant ${tenant.id} from configuration`);
       for (const scopedTenantId of tenantIds) {
         const tenant = await tenantRegistry.get(scopedTenantId);
         if (tenant?.status === 'archived') throw new Error(`Tenant ${scopedTenantId} is archived but still configured`);

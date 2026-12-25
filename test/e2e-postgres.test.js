@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { applyMigrations } from '../src/migrations.js';
 import { createPostgresStore } from '../src/postgres-store.js';
 import { createApi } from '../src/server.js';
 import { createApiPrincipalResolver } from '../src/api-principals.js';
 import { createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
+import { ensureAppRole } from '../src/db-role.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const skip = databaseUrl ? false : 'TEST_DATABASE_URL not set';
@@ -438,4 +445,100 @@ test('e2e cancelling a queued run before the dispatcher starts never executes', 
   assert.equal(stored.status, 'canceled');
   assert.equal(stored.attempts, 0);
   assert.ok(stored.cancelRequestedAt);
+});
+
+async function freePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+test('e2e server process starts with DATABASE_URL, seeds the configured tenant, and serves health', { skip, timeout: 60_000 }, async (t) => {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const tenant = `e2e-boot-${suffix}`;
+  const role = `agnos_boot_${suffix.replaceAll('-', '_')}`;
+  const password = randomBytes(24).toString('hex');
+  const admin = await getAdminPool().connect();
+  try {
+    await ensureAppRole(admin, { role, password });
+  } finally {
+    admin.release();
+  }
+
+  const roleUrl = new URL(databaseUrl);
+  roleUrl.username = role;
+  roleUrl.password = password;
+  const port = await freePort();
+  const workerPort = await freePort();
+  const scratch = await mkdtemp(join(tmpdir(), 'agnos-boot-'));
+  const env = Object.fromEntries(Object.entries({
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR,
+    NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    API_TOKEN: token,
+    WORKER_TOKEN: workerToken,
+    WORKER_URL: `http://127.0.0.1:${workerPort}`,
+    DATABASE_URL: roleUrl.toString(),
+    TENANT_ID: tenant,
+    STATE_FILE: join(scratch, 'runs.jsonl'),
+    ARTIFACT_DIR: join(scratch, 'artifacts'),
+  }).filter(([, value]) => value !== undefined));
+
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.js', import.meta.url))], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  let exited = null;
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+  const exitPromise = new Promise((resolve) => {
+    child.once('exit', (code, signal) => {
+      exited = { code, signal };
+      resolve(exited);
+    });
+  });
+  t.after(async () => {
+    if (!exited) {
+      child.kill('SIGTERM');
+      const killTimer = setTimeout(() => { if (!exited) child.kill('SIGKILL'); }, 5_000);
+      await exitPromise;
+      clearTimeout(killTimer);
+    }
+    await clearTenant(tenant).catch(() => {});
+    await getAdminPool().query('DELETE FROM tenants WHERE id = $1', [tenant]).catch(() => {});
+    await getAdminPool().query(`DROP OWNED BY "${role}"`).catch(() => {});
+    await getAdminPool().query(`DROP ROLE IF EXISTS "${role}"`).catch(() => {});
+    await rm(scratch, { recursive: true, force: true }).catch(() => {});
+  });
+
+  const base = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 30_000;
+  let healthy = false;
+  while (Date.now() < deadline && !exited) {
+    try {
+      const response = await fetch(`${base}/health`, { headers: auth });
+      if (response.status === 200) {
+        healthy = true;
+        break;
+      }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(healthy, `server did not become healthy (exit ${JSON.stringify(exited)})\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  await waitFor(() => stdout.includes(`Seeded tenant ${tenant} from configuration`), 5_000, 'tenant seed log line');
+  assert.deepEqual(await (await fetch(`${base}/health`, { headers: auth })).json(), { status: 'ok' });
+  const seeded = await getAdminPool().query('SELECT status FROM tenants WHERE id = $1', [tenant]);
+  assert.deepEqual(seeded.rows, [{ status: 'active' }]);
 });
