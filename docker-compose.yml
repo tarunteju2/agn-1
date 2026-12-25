@@ -21,6 +21,7 @@ services:
       WORKER_REQUIRE_HTTPS: ${WORKER_REQUIRE_HTTPS:-0}
       WORKER_TOKEN: ${WORKER_TOKEN:?Set WORKER_TOKEN in .env}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      GITHUB_WEBHOOK_SECRET_PREVIOUS: ${GITHUB_WEBHOOK_SECRET_PREVIOUS:-}
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
       GITHUB_APP_PRIVATE_KEY_FILE: ${GITHUB_APP_PRIVATE_KEY_FILE:-}
       GITHUB_INSTALLATION_ID: ${GITHUB_INSTALLATION_ID:-}
@@ -39,6 +40,17 @@ services:
       RUN_RETRY_BASE_MS: ${RUN_RETRY_BASE_MS:-}
       RUN_LEASE_MS: ${RUN_LEASE_MS:-}
       RUN_HEARTBEAT_MS: ${RUN_HEARTBEAT_MS:-}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-}
+      RUN_CREATE_RATE_LIMIT: ${RUN_CREATE_RATE_LIMIT:-}
+      WEBHOOK_RATE_LIMIT: ${WEBHOOK_RATE_LIMIT:-}
+      AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-}
+      RATE_LIMIT_MAX_KEYS: ${RATE_LIMIT_MAX_KEYS:-}
+      # Optional operator-provisioned Valkey/Redis connection for shared limits. No Valkey service is bundled.
+      VALKEY_URL: ${VALKEY_URL:-}
+      RATE_LIMIT_MODE: ${RATE_LIMIT_MODE:-}
+      VALKEY_CONNECT_TIMEOUT_MS: ${VALKEY_CONNECT_TIMEOUT_MS:-}
+      # Set to 1 only when a trusted reverse proxy overwrites X-Forwarded-For.
+      TRUST_PROXY: ${TRUST_PROXY:-0}
       WORKER_HEALTH_MS: ${WORKER_HEALTH_MS:-}
       DB_CONNECTION_TIMEOUT_MS: ${DB_CONNECTION_TIMEOUT_MS:-}
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-}
@@ -255,9 +267,11 @@ services:
     depends_on:
       fixture:
         condition: service_healthy
+    user: pwuser
     environment:
       WORKER_TOKEN: ${WORKER_TOKEN:?Set WORKER_TOKEN in .env}
       SUT_BASE_URL: ${COMPOSE_SUT_BASE_URL:-http://fixture:4173}
+      AGN_CHROMIUM_SANDBOX: "true"
       WORKER_HOST: 0.0.0.0
       WORKER_PORT: 4100
       ARTIFACT_DIR: /artifacts
@@ -274,10 +288,14 @@ services:
     tmpfs:
       - /tmp:size=256m,noexec,nosuid
       - /home/pwuser:size=64m,noexec,nosuid
-    shm_size: 1gb
+    shm_size: 2gb
     security_opt:
       - no-new-privileges:true
+      - seccomp=./infra/security/playwright-seccomp.json
     cap_drop: [ALL]
+    # Chromium's sandbox chroots into an empty dir before dropping privileges.
+    # The pinned Playwright seccomp profile only allows chroot with this capability.
+    cap_add: [SYS_CHROOT]
     networks: [fleet, sut]
     cpus: 2
     mem_limit: 2g

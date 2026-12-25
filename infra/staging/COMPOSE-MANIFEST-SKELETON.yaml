@@ -1,0 +1,193 @@
+# PROPOSAL ONLY - NOT FOR DEPLOYMENT.
+# Local-development Compose skeleton; not an external staging or production manifest.
+# Pin every third-party image to a reviewed @sha256 digest before use.
+# TODO(coordination-needed-with-tenant-platform-data-lane): agree DB bootstrap,
+# role seed, database ownership, and migration handoff before adding init scripts.
+
+networks:
+  control_net:
+    driver: bridge
+    internal: true
+  ingress_net:
+    driver: bridge
+  runner_net:
+    driver: bridge
+    # Runner network is separate from postgres/valkey/KMS and may reach only
+    # approved run services plus required test targets. Enforce egress policy.
+
+services:
+  postgres:
+    image: postgres:18.7-alpine # TODO: replace tag with reviewed @sha256 digest.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_USER: pg_bootstrap_admin
+      POSTGRES_PASSWORD: "${DB_BOOTSTRAP_PASSWORD:?set DB_BOOTSTRAP_PASSWORD}"
+      POSTGRES_DB: agn1_control
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      # Reference only. Do not create this file in this task.
+      # TODO(coordination-needed-with-tenant-platform-data-lane): define init-roles.sql.
+      # It must create agn_migrator as table owner and agn_app as a non-owner
+      # runtime role with NOSUPERUSER NOBYPASSRLS, plus temporal_svc and its DBs.
+      - ./infra/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pg_bootstrap_admin -d agn1_control"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - control_net
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine # TODO: replace tag with reviewed @sha256 digest.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${VALKEY_PASSWORD:?set VALKEY_PASSWORD}"
+    environment:
+      VALKEY_PASSWORD: "${VALKEY_PASSWORD:?set VALKEY_PASSWORD}"
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$${VALKEY_PASSWORD}\" ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - control_net
+
+  temporal:
+    image: temporalio/auto-setup:1.33.0 # TODO: replace tag with reviewed digest.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7233:7233"
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: temporal_svc
+      POSTGRES_PWD: "${TEMPORAL_DB_PASSWORD:?set TEMPORAL_DB_PASSWORD}"
+      DBNAME: temporal
+      VISIBILITY_DBNAME: temporal_visibility
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/config/dynamicconfig.yaml
+      # TODO(coordination-needed-with-tenant-platform-data-lane): provision
+      # temporal_svc credentials and temporal databases through role bootstrap.
+    volumes:
+      # TODO: add reviewed dynamic config with matching.enableFairness=true.
+      - ./infra/temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig.yaml:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - control_net
+      - runner_net
+
+  temporal-ui:
+    image: temporalio/ui:2.61.0 # TODO: replace tag with reviewed @sha256 digest.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8233:8080"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: "http://127.0.0.1:3000"
+    depends_on:
+      - temporal
+    networks:
+      - control_net
+      - ingress_net
+
+  artifacts-s3:
+    image: chrislusf/seaweedfs:4.48 # TODO: verify tag and pin reviewed digest.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8333:8333"
+    command: ["mini"]
+    volumes:
+      - seaweed_data:/data
+    networks:
+      - control_net
+      - runner_net
+
+  byok-gateway:
+    # Placeholder for local mock/KMS adapter; keep KMS secrets out of runner.
+    image: agn1-byok-gateway:draft
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4001:8080"
+    environment:
+      AGN_GATEWAY_MODE: mock
+      VALKEY_URL: "redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD}@valkey:6379"
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      valkey:
+        condition: service_healthy
+    networks:
+      - control_net
+      - runner_net
+
+  control-plane:
+    # TODO: replace placeholder with reviewed API/worker service definition.
+    image: agn1-control-plane:draft
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      DATABASE_URL: "postgresql://agn_app:${AGN_APP_PASSWORD:?set AGN_APP_PASSWORD}@postgres:5432/agn1_control"
+      VALKEY_URL: "redis://:${VALKEY_PASSWORD:?set VALKEY_PASSWORD}@valkey:6379"
+      TEMPORAL_ADDRESS: temporal:7233
+      S3_ENDPOINT: http://artifacts-s3:8333
+      BYOK_GATEWAY_URL: http://byok-gateway:8080/v1
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    networks:
+      - control_net
+      - ingress_net
+
+  runner-pool:
+    # Build base note: mcr.microsoft.com/playwright:v1.66.0-noble, pinned by digest.
+    # The image must use non-root pwuser; launch Chromium with chromiumSandbox:true.
+    # TODO: provide runner Dockerfile and reviewed user-namespace seccomp profile.
+    image: agn1-runner:draft
+    init: true # Compose supplies tini as PID 1 to reap Chromium processes.
+    user: pwuser
+    shm_size: "2gb"
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      S3_ENDPOINT: http://artifacts-s3:8333
+      BYOK_GATEWAY_URL: http://byok-gateway:8080/v1
+      AGN_CHROMIUM_SANDBOX: "true"
+      AGN_DISABLE_WEBMCP: "true"
+      PLAYWRIGHT_CLI_WORKSPACE: /mnt/ramdisk/.playwright-cli
+      # No DB, Valkey, KMS, GitHub, or provider credentials in runner env.
+    cap_drop: ["ALL"]
+    security_opt:
+      - no-new-privileges:true
+      # TODO: add reviewed seccomp profile permitting Chromium user namespaces.
+    tmpfs:
+      - /mnt/ramdisk:rw,noexec,nosuid,size=1g
+      - /tmp:rw,noexec,nosuid,size=512m
+    depends_on:
+      - temporal
+      - artifacts-s3
+      - byok-gateway
+    networks:
+      - runner_net
+
+volumes:
+  pg_data:
+  seaweed_data:

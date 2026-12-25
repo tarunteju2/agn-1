@@ -99,7 +99,20 @@ Enforce tenant identity in service authorization and PostgreSQL RLS (defense in 
 Single tenant; one GitHub event path; API + Temporal + PostgreSQL; manually configured test target; isolated Playwright worker; deterministic tests; basic artifacts and PR status. No autonomous code changes.
 
 ### Phase 1 — Safe multi-tenancy
-Tenant authorization/RLS tests, Redis coordination, KMS-backed virtual keys and gateway budgets, signed webhook/idempotency, audit events, isolated runner policy, retention controls.
+
+**Status:** In progress. The running path has tenant-bound API principals, persisted tenant registry/principal lookup wired into auth and store setup, role-based write authorization, per-tenant stores, repository-mapped webhook routing with immutable numeric installation bindings, webhook secret rotation, lifecycle-triggered token-cache invalidation and active-run cancellation, and PostgreSQL RLS. Local Phase 1 artifacts include in-memory GitHub installation-binding/token-cache/HMAC helpers, a shared rate-limiter module and Valkey client package (`redis` 6.4.0) wired as an optional fail-closed API/webhook/run-create limiter, a Temporal fairness proposal, Chromium sandbox enforcement plus a Compose-attached seccomp profile with non-root/`shm_size` hardening, and staging/CI preparation. On 2026-12-25 the local PostgreSQL matrix passed 247 tests (235 passed, 0 failed, 12 skipped); the default matrix passed 247 tests (211 passed, 0 failed, 36 skipped); `npm run typecheck` passed. These results do not prove live Valkey behavior, multi-replica cutoffs, live GitHub App ingress, durable installation lifecycle state, hardened-container runtime behavior, egress denial, or external staging. Tenant membership is not yet durably runtime-managed, installation lifecycle/bindings are in-memory, tenants still share configured GitHub credentials/webhook secret, active-run concurrency remains process-local, Temporal remains single-tenant per API process, and external multi-tenant staging has not been validated. The Phase 1 exit gate remains open. See [`docs/current-stage.md`](docs/current-stage.md) for local evidence and [`docs/phase1-integration-sequence.md`](docs/phase1-integration-sequence.md) for dependency order and acceptance evidence.
+
+**Workstreams:**
+
+1. **Tenant registry and database isolation:** Replace static tenant definitions with persisted tenant and principal records. Keep the runtime database role non-superuser, non-owner, and `NOBYPASSRLS`; force RLS on tenant-scoped tables; set tenant context transaction-locally; and test cross-tenant reads and writes, including unset context.
+2. **GitHub installation isolation:** Bind tenants to immutable installation and repository IDs. Use installation-scoped tokens, handle uninstall/suspension/removal, verify and deduplicate webhook deliveries, and keep credentials out of logs and workflow payloads. Decide whether Phase 1 supports one shared SaaS GitHub App only; defer customer-owned Apps and GHES unless required for launch.
+3. **Shared admission and scheduling:** Move API, webhook, and active-run limits to shared coordination before scaling API replicas. Test exact limits across replicas. Evaluate Temporal tenant fairness against the selected hosting model and workload before making it a launch dependency.
+4. **Runner and artifact boundary:** Keep database, coordination, and credential access out of runners. Validate non-root browser execution, restricted egress, artifact authorization, and short artifact retention in the target staging environment. Treat traces and screenshots as sensitive.
+5. **External staging validation:** Exercise two tenants through the real GitHub App ingress and the deployed stack. Verify tenant isolation, installation/repository authorization, delivery replay behavior, shared limits, cancellation/revocation, and artifact access.
+
+**Exit gate:** Do not start Phase 2 until two isolated tenants pass the staging checks above, the runtime role and RLS behavior are verified in the deployed database, and the staging evidence is recorded. Local Compose checks do not prove Kubernetes or microVM isolation.
+
+**Not launch prerequisites by default:** BYOK/model gateway, customer-owned GitHub Apps, PostgreSQL branching, and ephemeral SUT provisioning. Add these only when a Phase 1 product requirement makes them necessary.
 
 ### Phase 2 — Ephemeral environments
 Environment adapter interface; first supported preview topology; scrubbed CoW branch or synthetic test data; lease/TTL/reconciliation; migration and cleanup failure tests.
@@ -112,6 +125,13 @@ Heuristic locator healing, then budgeted model fallback; provenance and confiden
 
 ### Phase 5 — Repair proposals
 Coding agent works in isolated branch/workspace, receives minimized evidence, runs tests in fresh environment, and opens a draft PR. Human approval required for merge and policy changes.
+
+### Open decisions before external staging
+
+- Choose the initial cloud and verify runner isolation capabilities in that cloud. Do not assume nested virtualization or microVM support without a cluster-level test.
+- Choose Temporal Cloud or self-hosted Temporal based on operational ownership, required fairness controls, and measured cost.
+- Confirm whether Phase 1 launches with one shared SaaS GitHub App or also needs customer-owned Apps or GitHub Enterprise Server.
+- Defer the database-branch provider decision until Phase 2 requirements and data-scrubbing behavior are validated.
 
 ## Key decisions and unresolved inputs
 

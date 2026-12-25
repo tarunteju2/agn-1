@@ -21,3 +21,8 @@ graphify-out/
 playwright-report/
 .playwright-footer-results/
 test-results/
+
+# Local agent/worktree scratch
+.claude/worktrees/
+.firecrawl/
+HANDOFF-*.md

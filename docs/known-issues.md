@@ -10,7 +10,7 @@
 | 4 | No CSRF protection on console actions | High | Open — mitigated by bearer header auth (no cookies) |
 | 5 | No HTTPS/mTLS shipped; HSTS only when `TRUST_TLS_PROXY=1` or https `PUBLIC_BASE_URL` | High | Open — TLS termination is deployment work |
 | 6 | `trace.zip` retained on disk unredacted (not downloadable) | Medium | Mitigated — withheld from artifact list until a scrubber exists |
-| 7 | Authenticated read routes (`/audit-events`, `/metrics`, artifact download, cancel/retry) not rate-limited | Low | Open — run creation and webhook limits exist, but rate limiting is process-local and read routes remain unlimited |
+| 7 | Rate limiting is process-local rather than shared across API processes | Low | Open — run creation, webhook delivery, and costly authenticated routes are fixed-window limited; health, run listing/lookup, static assets, and unauthenticated requests are exempt |
 | 8 | CI Trivy job provides advisory image scanning, mounts the Docker socket from a mutable tag, and uses actions pinned to floating majors | Low | Open |
 | 9 | `package.json` `pg` on caret range | Low | Open |
 | 10 | `scripts/ci-local.sh` ships predictable local tokens/passwords | Low | Accepted — env-overridable, local CI only |

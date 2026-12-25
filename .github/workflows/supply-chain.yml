@@ -1,0 +1,18 @@
+# DRAFT - NOT ENABLED. Review and explicit approval required before use.
+# Manual trigger is present only for schema validation; the job-level `if: false`
+# guard must remain until the registry, trust policy, and pinned tools are approved.
+name: DRAFT - Supply Chain (disabled)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  supply-chain-draft:
+    if: false
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Draft placeholder only
+        run: echo 'Disabled skeleton. Add reviewed Syft, scanner, and Cosign steps only after approval.'

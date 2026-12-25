@@ -1,3 +1,16 @@
+# Runner hardening gap analysis (runtime controls belong in the Compose/Kubernetes spec):
+# - This version tag is not digest-pinned and v1.56.1 is below roadmap target v1.66.0;
+#   upgrade @playwright/test and this image together, then pin the reviewed image digest.
+# - Keep pwuser/non-root below. src/browser-environment.js explicitly enables Chromium sandbox;
+#   Compose attaches infra/security/playwright-seccomp.json and adds CAP_SYS_CHROOT because the
+#   profile permits chroot only with that capability. Dockerfile cannot enforce seccomp itself.
+# - Compose sets init: true, shm_size: "2gb", cap_drop: [ALL], cap_add: [SYS_CHROOT],
+#   no-new-privileges:true, and user: pwuser; never use ipc: host. Keep those controls when
+#   migrating Compose files.
+# - Current worker is direct Playwright smoke execution, not MCP/agent browsing. Add
+#   --no-webmcp only to any future MCP/agent browser path.
+# - Never pass PostgreSQL, Valkey, GitHub, or KMS secrets to this image. Future artifact
+#   upload should use short-lived, tenant-prefixed, write-only presigned URLs.
 FROM mcr.microsoft.com/playwright:v1.56.1-noble
 WORKDIR /app
 ENV NODE_ENV=production

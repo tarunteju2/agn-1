@@ -40,6 +40,8 @@ check_syntax() {
     src/postgres-store.js
     src/migrations.js
     src/db-role.js
+    src/rate-limiter.js
+    src/valkey-rate-limiter.js
     scripts/backup-db.js
     scripts/restore-db.js
     scripts/build-frontend.js

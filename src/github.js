@@ -1,4 +1,5 @@
 import { createSign } from 'node:crypto';
+import { createInstallationTokenCache } from './github-installations.js';
 
 const API_VERSION = '2022-11-28';
 const MAX_DESCRIPTION = 140;
@@ -56,7 +57,7 @@ function stateFor(status) {
   return 'error';
 }
 
-export function createGitHubApp({ appId, privateKey, apiBase = 'https://api.github.com', now = Date.now, fetchImpl = fetch, retryDelayMs = 250, maxAttempts = 3 }) {
+export function createGitHubApp({ appId, privateKey, apiBase = 'https://api.github.com', now = Date.now, fetchImpl = fetch, retryDelayMs = 250, maxAttempts = 3, tokenCache = null }) {
   if (!/^[1-9]\d*$/.test(String(appId))) throw new Error('GITHUB_APP_ID must be a positive integer');
   if (typeof privateKey !== 'string' || !/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(privateKey)) throw new Error('GitHub App private key is invalid');
   if (!Number.isSafeInteger(retryDelayMs) || retryDelayMs < 0) throw new Error('GitHub retry delay must be a non-negative integer');
@@ -65,7 +66,9 @@ export function createGitHubApp({ appId, privateKey, apiBase = 'https://api.gith
   if (base.username || base.password) throw new Error('GitHub API base URL must not contain credentials');
   if (base.protocol !== 'https:' && !(base.protocol === 'http:' && LOCAL_HOSTS.has(base.hostname))) throw new Error('GitHub API base URL must use HTTPS');
   const baseHref = base.href.endsWith('/') ? base.href : `${base.href}/`;
-  const tokens = new Map();
+  const tokens = tokenCache ?? createInstallationTokenCache({ now });
+  if (!['get', 'set', 'delete'].every((method) => typeof tokens[method] === 'function')) throw new Error('GitHub installation token cache must implement get, set, and delete');
+  const tokenRequests = new Map();
 
   function appJwt() {
     const issuedAt = Math.floor(now() / 1000);
@@ -99,17 +102,28 @@ export function createGitHubApp({ appId, privateKey, apiBase = 'https://api.gith
 
   async function installationToken(installationId) {
     if (!Number.isSafeInteger(installationId) || installationId < 1) throw new Error('Invalid GitHub installation ID');
-    const cached = tokens.get(installationId);
-    if (cached && cached.expiresAt - 60_000 > now()) return cached.token;
-    const response = await githubFetch(`/app/installations/${installationId}/access_tokens`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${appJwt()}`, accept: 'application/vnd.github+json', 'x-github-api-version': API_VERSION },
-    });
-    const data = await response.json().catch(() => null);
-    if (!data || typeof data.token !== 'string' || !data.token || data.token.length > 4_096) throw new Error('GitHub installation token response is invalid');
-    const expiresAt = Date.parse(data.expires_at);
-    tokens.set(installationId, { token: data.token, expiresAt: Number.isFinite(expiresAt) ? expiresAt : now() + 300_000 });
-    return data.token;
+    const cached = await tokens.get(installationId);
+    if (cached) return cached.token;
+    const pending = tokenRequests.get(installationId);
+    if (pending) return pending;
+
+    const request = (async () => {
+      try {
+        const response = await githubFetch(`/app/installations/${installationId}/access_tokens`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${appJwt()}`, accept: 'application/vnd.github+json', 'x-github-api-version': API_VERSION },
+        });
+        const data = await response.json().catch(() => null);
+        if (!data || typeof data.token !== 'string' || !data.token || data.token.length > 4_096) throw new Error('GitHub installation token response is invalid');
+        const expiresAt = Date.parse(data.expires_at);
+        await tokens.set(installationId, { token: data.token, expiresAt: Number.isFinite(expiresAt) ? expiresAt : now() + 300_000 });
+        return data.token;
+      } finally {
+        tokenRequests.delete(installationId);
+      }
+    })();
+    tokenRequests.set(installationId, request);
+    return request;
   }
 
   async function createCommitStatus({ installationId, repository, sha, state, description, context = 'Agnos/smoke', targetUrl }) {

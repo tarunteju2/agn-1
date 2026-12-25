@@ -1,11 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { applyMigrations } from '../src/migrations.js';
 import { createPostgresStore } from '../src/postgres-store.js';
 import { createApi } from '../src/server.js';
+import { createApiPrincipalResolver } from '../src/api-principals.js';
 import { createDispatcher, RetryableError, CapacityError } from '../src/dispatcher.js';
+import { ensureAppRole } from '../src/db-role.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const skip = databaseUrl ? false : 'TEST_DATABASE_URL not set';
@@ -164,6 +172,92 @@ test('e2e API routes multiple principals through isolated PostgreSQL tenant stor
   assert.equal(await storeB.get(runA.id), null);
   assert.equal((await fetch(`${base}/runs/${runA.id}`, { headers: { authorization: `Bearer ${tokenB}` } })).status, 404);
   assert.equal((await fetch(`${base}/runs/${runB.id}`, { headers: { authorization: `Bearer ${token}` } })).status, 404);
+});
+
+test('e2e persisted principal authenticates into a dynamic PostgreSQL tenant store', { skip }, async (t) => {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const defaultTenant = `e2e-dyn-default-${suffix}`;
+  const dynamicTenant = `e2e-dyn-${suffix}`;
+  const principalId = randomUUID();
+  const principalToken = randomBytes(32).toString('base64url');
+  const digest = createHash('sha256').update(principalToken).digest();
+  await getAdminPool().query(
+    'INSERT INTO tenants (id, display_name) VALUES ($1, $2), ($3, $4)',
+    [defaultTenant, defaultTenant, dynamicTenant, dynamicTenant],
+  );
+  await getAdminPool().query(
+    `INSERT INTO api_principals (id, tenant_id, key_prefix, token_digest, principal_role, scopes)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [principalId, dynamicTenant, 'agn_test_', digest, 'operator', ['runs:read', 'runs:write']],
+  );
+  const defaultStore = createPostgresStore({ connectionString: databaseUrl, tenantId: defaultTenant, max: 2 });
+  const dynamicStores = new Map();
+  let factoryCalls = 0;
+  const resolver = createApiPrincipalResolver({ connectionString: databaseUrl, logger: { error() {} } });
+  const api = createApi({
+    token,
+    workerToken,
+    tenantId: defaultTenant,
+    store: defaultStore,
+    principalResolver: resolver,
+    storeFactory: async (tenantId) => {
+      factoryCalls += 1;
+      assert.equal(tenantId, dynamicTenant);
+      assert.equal(dynamicStores.has(tenantId), false);
+      const store = createPostgresStore({ connectionString: databaseUrl, tenantId, max: 2 });
+      dynamicStores.set(tenantId, store);
+      return store;
+    },
+    execute: async () => {},
+    scheduleRuns: false,
+    logger: { error() {}, info() {} },
+  });
+  await new Promise((resolve) => api.server.listen(0, '127.0.0.1', resolve));
+  const { port } = api.server.address();
+  const base = `http://127.0.0.1:${port}`;
+  t.after(async () => {
+    await new Promise((resolve) => api.server.close(resolve));
+    await resolver.close().catch(() => {});
+    await Promise.all([
+      defaultStore.close(),
+      ...[...dynamicStores.values()].map((store) => store.close()),
+    ]);
+    await Promise.all([clearTenant(defaultTenant), clearTenant(dynamicTenant)]).catch(() => {});
+    await getAdminPool().query(
+      'DELETE FROM tenants WHERE id = ANY($1::text[])',
+      [[defaultTenant, dynamicTenant]],
+    ).catch(() => {});
+  });
+
+  const created = await fetch(`${base}/runs`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${principalToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ suite: 'smoke' }),
+  });
+  assert.equal(created.status, 202);
+  const run = await created.json();
+  assert.equal(factoryCalls, 1);
+  assert.equal((await dynamicStores.get(dynamicTenant).get(run.id)).id, run.id);
+
+  const listed = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(listed.status, 200);
+  assert.deepEqual((await listed.json()).map((entry) => entry.id), [run.id]);
+
+  await getAdminPool().query('UPDATE api_principals SET revoked_at = now() WHERE id = $1', [principalId]);
+  const revoked = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(revoked.status, 401);
+
+  await getAdminPool().query('UPDATE api_principals SET revoked_at = NULL WHERE id = $1', [principalId]);
+  await getAdminPool().query("UPDATE tenants SET status = 'suspended' WHERE id = $1", [dynamicTenant]);
+  const suspended = await fetch(`${base}/runs`, {
+    headers: { authorization: `Bearer ${principalToken}` },
+  });
+  assert.equal(suspended.status, 403);
 });
 
 test('e2e API + PostgreSQL dispatcher completes a queued run', { skip }, async (t) => {
@@ -351,4 +445,100 @@ test('e2e cancelling a queued run before the dispatcher starts never executes', 
   assert.equal(stored.status, 'canceled');
   assert.equal(stored.attempts, 0);
   assert.ok(stored.cancelRequestedAt);
+});
+
+async function freePort() {
+  const probe = createServer();
+  await new Promise((resolve, reject) => {
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
+test('e2e server process starts with DATABASE_URL, seeds the configured tenant, and serves health', { skip, timeout: 60_000 }, async (t) => {
+  await ensureMigrations();
+  const suffix = `${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+  const tenant = `e2e-boot-${suffix}`;
+  const role = `agnos_boot_${suffix.replaceAll('-', '_')}`;
+  const password = randomBytes(24).toString('hex');
+  const admin = await getAdminPool().connect();
+  try {
+    await ensureAppRole(admin, { role, password });
+  } finally {
+    admin.release();
+  }
+
+  const roleUrl = new URL(databaseUrl);
+  roleUrl.username = role;
+  roleUrl.password = password;
+  const port = await freePort();
+  const workerPort = await freePort();
+  const scratch = await mkdtemp(join(tmpdir(), 'agnos-boot-'));
+  const env = Object.fromEntries(Object.entries({
+    PATH: process.env.PATH,
+    HOME: process.env.HOME,
+    TMPDIR: process.env.TMPDIR,
+    NODE_ENV: 'test',
+    HOST: '127.0.0.1',
+    PORT: String(port),
+    API_TOKEN: token,
+    WORKER_TOKEN: workerToken,
+    WORKER_URL: `http://127.0.0.1:${workerPort}`,
+    DATABASE_URL: roleUrl.toString(),
+    TENANT_ID: tenant,
+    STATE_FILE: join(scratch, 'runs.jsonl'),
+    ARTIFACT_DIR: join(scratch, 'artifacts'),
+  }).filter(([, value]) => value !== undefined));
+
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../src/server.js', import.meta.url))], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stdout = '';
+  let stderr = '';
+  let exited = null;
+  child.stdout.setEncoding('utf8').on('data', (chunk) => { stdout += chunk; });
+  child.stderr.setEncoding('utf8').on('data', (chunk) => { stderr += chunk; });
+  const exitPromise = new Promise((resolve) => {
+    child.once('exit', (code, signal) => {
+      exited = { code, signal };
+      resolve(exited);
+    });
+  });
+  t.after(async () => {
+    if (!exited) {
+      child.kill('SIGTERM');
+      const killTimer = setTimeout(() => { if (!exited) child.kill('SIGKILL'); }, 5_000);
+      await exitPromise;
+      clearTimeout(killTimer);
+    }
+    await clearTenant(tenant).catch(() => {});
+    await getAdminPool().query('DELETE FROM tenants WHERE id = $1', [tenant]).catch(() => {});
+    await getAdminPool().query(`DROP OWNED BY "${role}"`).catch(() => {});
+    await getAdminPool().query(`DROP ROLE IF EXISTS "${role}"`).catch(() => {});
+    await rm(scratch, { recursive: true, force: true }).catch(() => {});
+  });
+
+  const base = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 30_000;
+  let healthy = false;
+  while (Date.now() < deadline && !exited) {
+    try {
+      const response = await fetch(`${base}/health`, { headers: auth });
+      if (response.status === 200) {
+        healthy = true;
+        break;
+      }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.ok(healthy, `server did not become healthy (exit ${JSON.stringify(exited)})\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  await waitFor(() => stdout.includes(`Seeded tenant ${tenant} from configuration`), 5_000, 'tenant seed log line');
+  assert.deepEqual(await (await fetch(`${base}/health`, { headers: auth })).json(), { status: 'ok' });
+  const seeded = await getAdminPool().query('SELECT status FROM tenants WHERE id = $1', [tenant]);
+  assert.deepEqual(seeded.rows, [{ status: 'active' }]);
 });

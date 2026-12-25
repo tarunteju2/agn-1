@@ -14,5 +14,8 @@ export function browserEnvironment(env = process.env, platform = process.platfor
 }
 
 export function launchWithSafeEnvironment(chromium, options, env = process.env, platform = process.platform) {
-  return chromium.launch({ ...options, env: browserEnvironment(env, platform) });
+  if (env.AGN_CHROMIUM_SANDBOX !== undefined && env.AGN_CHROMIUM_SANDBOX !== 'true') {
+    throw new Error('AGN_CHROMIUM_SANDBOX must be "true" when configured');
+  }
+  return chromium.launch({ ...options, chromiumSandbox: true, env: browserEnvironment(env, platform) });
 }
